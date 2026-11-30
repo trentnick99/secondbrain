@@ -47,7 +47,7 @@ screen() {
 shot 01-home
 screen 02-capture-hand-off "capture?text=Have%20Stock%202%20work%20the%20remix%20by%20end%20of%20shift" 11
 screen 03-capture-safety "capture?text=Pre-use%20inspection%20on%20the%20walkie%20stacker%20before%20Black%20Friday" 11
-screen 04-matrix matrix
+screen 04-capture-asap "capture?text=Restock%20the%20water%20on%20aisle%2012%20ASAP" 11
 screen 05-tasks tasks
 screen 06-team associates
 screen 07-notes notes
