@@ -47,7 +47,7 @@ enum Theme {
         case .holiday: return purple
         case .salesEvent: return pink
         case .seasonal: return success
-        case .operations: return color(for: .schedule)
+        case .operations: return blue
         case .safety: return warning
         case .fiscal: return accent
         case .store: return brown
