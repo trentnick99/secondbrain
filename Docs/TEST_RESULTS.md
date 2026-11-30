@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-11-30 (build 18: due today, no matrix; build 19: note photos)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 190 / 190, adding `TodayDetectionTests`: 8 urgent phrasings, 8 shift phrasings with their times, shorthand, "before the truck", a safety hazard, and phrases that must not get a date |
+| **SecondBrainTests** (SwiftData integration) | ✅ build 18 (run 46442685493). ✅ build 19 (run 46472688420), adding `NotePhotoTests`: photos capped at 2048 px, location removed, order and delete, orphans removed only when old, Delete all data removes photos |
+| **SecondBrainUITests** | ✅ 20 / 20 on build 18 (run 46464221584, Apple silicon), including an ASAP capture that shows "“ASAP” → due today" and lands in Tasks › Today. Two earlier Intel runs were cut off by GitHub partway through the UI tests (no time limit was hit); one also caught a real test bug (the Today chip reads "Today 8"), fixed. |
+| Signed release + TestFlight upload | ✅ **Build 18 uploaded** (run 46471003493). The run that would have been build 17 sat queued for an Apple-silicon Mac and was cancelled. |
+| On-device checks still to do | Note photos from the camera and library, photos covered in the app switcher, no photo in the Notes list or Home, and saving a photo-only note |
+
 ## Cloud Mac (GitHub Actions) — 2026-11-27 (build 16, calmer Home)
 
 | Suite | Result |
