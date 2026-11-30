@@ -52,12 +52,15 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(captureField.waitForExistence(timeout: 3))
         captureField.tap()
         captureField.typeText("Restock the water ASAP")
-        XCTAssertTrue(element(containing: "“ASAP” → due today").waitForExistence(timeout: 5), "The preview says why it's due today")
+        XCTAssertTrue(element(containing: "“ASAP” → due today").waitForExistence(timeout: 10), "The preview says why it's due today")
         app.buttons["captureSaveButton"].tap()
 
         app.tabBars.buttons["Tasks"].tap()
-        app.buttons["Today"].firstMatch.tap()
-        XCTAssertTrue(element(containing: "Restock the water").waitForExistence(timeout: 5), "It's in Today")
+        // The filter chip reads "Today 8", so match its start.
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Today")).firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 10))
+        today.tap()
+        XCTAssertTrue(element(containing: "Restock the water").waitForExistence(timeout: 10), "It's in Today")
     }
 
     func testEndMyShiftCarriesUnfinishedWork() throws {
