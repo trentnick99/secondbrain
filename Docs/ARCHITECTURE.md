@@ -4,7 +4,7 @@
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────┐
-│ App (SwiftUI)        Features/  Dashboard · Capture · Tasks · Eisenhower ·     │
+│ App (SwiftUI)        Features/  Dashboard · Capture · Tasks · Planning ·     │
 │                                 Associates · Notes · Standards · Walk ·        │
 │                                 Huddle · Planning · Shift · Season · Review ·  │
 │                                 Import · Weather · Settings · Onboarding       │
@@ -39,7 +39,7 @@
 - **Business logic lives in the core package** and works on `TaskSnapshot` values, so the planner, notifications, widgets and Siri share one tested code path. It has 184 XCTest cases and builds on macOS and Linux.
 - **All changes go through `TaskActions`**, which records history, handles recurrence, never discards unfinished work, and never assumes a delegation was accepted. `TaskActions.save` is the one save path: it logs failures with `os.Logger`, shows a "Couldn't save" toast through `DataChange.saveFailed`, and fires `DataChange`, which the app hooks to reschedule notifications, reload widgets, refresh the Live Activity and update the Watch (debounced).
 - **Widget actions run in the widget process**, where `DataChange` handlers aren't set up. `CompleteTaskIntent` and `MoveToNextShiftIntent` therefore clear that task's pending reminders themselves; the app reschedules everything when it next becomes active.
-- **Views stay small**: shared rows, cards, swipe/context actions (`TaskInteractions`), the reschedule sheet, quadrant and recurrence pickers.
+- **Views stay small**: shared rows, cards, swipe/context actions (`TaskInteractions`), the reschedule sheet and the recurrence picker.
 
 ## Data model (SwiftData, CloudKit-compatible)
 
@@ -107,7 +107,8 @@ Nothing assumes background execution. Recurring occurrences are created a week a
 | iOS 18 minimum | Mature SwiftData, the `Tab` API, Control Center controls and interactive widgets |
 | Swift 5 language mode | Avoids strict-concurrency churn when moving between Xcode versions. Main-actor isolation is explicit where it matters. |
 | Rule-based intelligence, no generated text | Works offline, is predictable and explainable, has no subscription, and is fully unit-tested. Generated answers were removed because answers not tailored to the store did more harm than good. |
-| Follow-ups as tasks | One pipeline for the dashboard, matrix, reminders, End My Shift and widgets |
+| Follow-ups as tasks | One pipeline for the dashboard, reminders, End My Shift and widgets |
+| No matrix | Build 17 removed the Eisenhower matrix. Lists order by critical, due date and time, then priority. `isUrgent`/`isImportant` and the classifier stay so older tasks and backups load unchanged; nothing shows them |
 | Local package for the engine | Fast tests without a simulator, and a hard boundary between logic and UI |
 | Synchronized folders in the project | New files are picked up automatically, and the project file stays small and stable |
 | Lint in CI | SwiftLint runs a small strict rule set (crash risks and obvious mistakes, not style) on every build: `.swiftlint.yml` |

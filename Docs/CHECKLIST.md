@@ -6,11 +6,11 @@
 | 1 | Inspect existing work: kept the existing `SecondBrainCore` engine (parser, classifier, recurrence, planners) | ✅ |
 | 1 | Architecture: core package + shared SwiftData layer + app + widget extension | ✅ |
 | 2 | Xcode project (app, widgets, unit tests, UI tests; synchronized folders; shared schemes) | ✅ generated + validated |
-| 2 | Design system (charcoal / teal theme, cards, chips, quadrant colors, dark and light) and app icon | ✅ |
+| 2 | Design system (charcoal / teal theme, cards, chips, urgency colors, dark and light) and app icon | ✅ |
 | 3 | SwiftData models (CloudKit-compatible), versioned schema + migration plan, App Group store, failure fallback | ✅ |
 | 4 | Quick Capture (text, dictation, on-device speech, live interpretation, ambiguity confirmation, Inbox) | ✅ |
 | 4 | Task management (all fields, 7 statuses, 4 priorities, subtasks, duplicate, archive, reopen, delete with confirmation, history) | ✅ |
-| 5 | Eisenhower Matrix (overview, drag-and-drop, swipe pager, reasons, safety lock, escalation suggestions, Q4 never auto-deleted) | ✅ |
+| 5 | Eisenhower Matrix: shipped in builds 1–16, removed in build 17 at your request; replaced by due-today detection and priority ordering | ✅ |
 | 6 | Associate follow-ups (request / commitment, sections, search, people, interaction history, related tasks, privacy reminder) | ✅ |
 | 7 | Notes (7 types, tags, pinning, search, checklist → task, link tasks, Find follow-ups) | ✅ |
 | 8 | Daily planner (Top 3) and weekly planner (7 days, move between days) | ✅ |

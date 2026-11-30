@@ -17,7 +17,7 @@ In **App Store Connect › Apps › Coach Spark › TestFlight › Test Informat
 
 ### Beta App Description (paste)
 
-> Coach Spark is a personal organizer for retail store leaders. Capture tasks and follow-ups in plain language and see what matters in an Eisenhower Matrix. You can also run a floor walk, build a 5-minute huddle, plan your shift hour by hour, and hand off to the next coach with End My Shift. Standards keeps reference lists at hand: food safety temperatures with their public sources, quality checks, store process steps, and your own lists. Everything stays on your iPhone, with no accounts and no tracking. This is an independent app, not affiliated with or endorsed by any retailer. Don't store medical, disciplinary or other confidential personnel information.
+> Coach Spark is a personal organizer for retail store leaders. Capture tasks and follow-ups in plain language and see what's due today, overdue first. You can also run a floor walk, build a 5-minute huddle, plan your shift hour by hour, and hand off to the next coach with End My Shift. Standards keeps reference lists at hand: food safety temperatures with their public sources, quality checks, store process steps, and your own lists. Everything stays on your iPhone, with no accounts and no tracking. This is an independent app, not affiliated with or endorsed by any retailer. Don't store medical, disciplinary or other confidential personnel information.
 
 ### What to Test (paste for each build)
 

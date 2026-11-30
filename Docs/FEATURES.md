@@ -5,14 +5,14 @@
 | Step | What you do | What happens |
 |---|---|---|
 | 1. Open the app | Tap the icon at the start of your shift | **Home** shows a greeting, one line of today's counts, End My Shift, four tools, today's top 3 (or suggestions), the next five things due, and your pinned notes |
-| 2. Capture a task | Tap **Capture** on Home (or **+** on Tasks and Notes) and say or type "Make sure dairy is cleaned up before Friday" | The preview shows *Task · Dairy · Due Thu · Q2 Schedule (“before Friday” → due Thu)*. Tap **Save**. |
-| 3. Assign a quadrant | Open **Matrix** and drag the task onto Q1, or long-press › Move to Quadrant | The quadrant is saved as a manual choice and recorded in the task's history |
+| 2. Capture a task | Tap **Capture** on Home (or **+** on Tasks and Notes) and say or type "Make sure dairy is cleaned up before Friday" | The preview shows *Task · Dairy · Due Thu (“before Friday” → due Thu)*. Tap **Save**. |
+| 3. Capture something urgent | "Restock the water ASAP" or "Wet floor by the restrooms" | The preview says *“ASAP” → due today* (or *Safety issue → due today*), so it shows in Home's **Next up** and **Tasks › Today**. Change the date before saving if you meant otherwise. |
 | 4. Record an associate request | **Capture** then "Sarah needs help understanding her schedule. Talk to her tomorrow." | Becomes a **Follow-up** for Sarah, due tomorrow, with the request recorded. Because Sarah is new, the preview asks you to confirm before adding her. |
 | 5. Schedule a reminder | "Call the electrician tomorrow at 2:30pm", or set it in the task's **Reminder** field | A local notification is scheduled for 2:30 PM |
 | 6. Receive a notification | — | The banner arrives even if the app is closed. Long-press for **Mark Complete / Snooze 15 Minutes / Snooze 1 Hour / Tomorrow Morning / Open Task**. |
 | 7. Complete a responsibility | Tap the circle on any row, swipe right, or use the widget checkbox | It's marked complete and logged. For a follow-up, the associate's history shows it resolved. |
-| 8. Review the weekly planner | Home › calendar icon › **Week** | Seven days (your week start, Saturday by default) with quadrant counts per day. Drag tasks between days. |
-| 9. Use End My Shift | Home › **End My Shift** | Shows completed, unfinished, overdue, open commitments, unconfirmed hand-offs, upcoming deadlines, Q2 work and suggested priorities for tomorrow |
+| 8. Review the weekly planner | Home › calendar icon › **Week** | Seven days (your week start, Saturday by default) with a count per day (red when something urgent is due). Drag tasks between days. |
+| 9. Use End My Shift | Home › **End My Shift** | Shows completed, unfinished, overdue, open commitments, unconfirmed hand-offs, upcoming deadlines and suggested priorities for tomorrow |
 | 10. Carry unfinished tasks into your next shift | **Carry all to next shift** (at the top), or per item swipe right for **Done**, left for **Next shift**, or tap ⋯ for **Pick a date** | They move to your next scheduled shift, skipping days off. Each item keeps its time of day and reminder offset, and postponements are counted. Starred suggestions become that shift's top 3. Nothing is discarded. |
 
 ## Your store and your schedule
@@ -20,7 +20,6 @@
 **Store vocabulary.** Capture understands how a store team talks:
 - **Roles:** "the store manager" or "the SM"; the fresh, food, fashion, AP, ACC, front end, digital/OPD, stocking and overnight coaches; "the fresh TL", "my TLs", "team leads".
 - **Areas:** Stocking, Overnight, Fresh, Food, Fashion, Front End, Digital (OPD), Asset Protection (AP) and Auto Care Center (ACC). These also appear first in every department picker, with sub-departments like Dairy and Produce below them.
-- **Store manager requests** count as important in the Matrix.
 
 **Delegating to team leads.** Say it the way you'd say it on the floor, and the hand-off shows in the preview:
 
@@ -111,7 +110,7 @@ Home shows only what needs you right now, so it fits on about one screen:
 - **Toolbar:** the planner on the left and Settings on the right.
 - **Four tools:** **Capture**, **Floor walk**, **Huddle** and **More tools**. More tools holds everything else: Task, Follow-up, Note, Reminder, Standards, Shift timeline, Walk notes, Import notes, Team lead lists, Planner, Season planner, Weekly review and Store terms.
 - **Today's top 3** (or suggestions).
-- **Next up:** the next five things that need you, overdue first, then Do first, follow-ups and the rest due today, without repeating your top 3. **See all** opens Tasks › Today, and **To sort** opens the Inbox when it has items.
+- **Next up:** the next five things that need you, overdue first, then urgent work (including urgent items with no date), the rest due today and follow-ups, without repeating your top 3. **See all** opens Tasks › Today, and **To sort** opens the Inbox when it has items.
 - **Pinned notes**, up to three, when you've pinned any. **See all** opens Notes.
 - At large text sizes, the tools stack in one column.
 
@@ -178,7 +177,7 @@ Tap ✓ if a check is fine or ! if it needs work, and add a note if you like. Yo
 
 ## Shift handoff
 
-At the bottom of **End My Shift**, **Share handoff** sends a short summary by text, email or any app. It lists what's still open (safety and Do First first), what's coming up, and what got done, plus your "Notes for tomorrow". Associate follow-ups stay out unless you turn on **Include associate follow-ups**.
+At the bottom of **End My Shift**, **Share handoff** sends a short summary by text, email or any app. It lists what's still open (safety and high priority first), what's coming up, and what got done, plus your "Notes for tomorrow". Associate follow-ups stay out unless you turn on **Include associate follow-ups**.
 
 ## Severe weather alerts
 
@@ -198,25 +197,25 @@ Set it up in your iPhone's **Settings › Action Button › Shortcut › Coach S
 
 ## Quick Capture
 
-- **Where:** the **+** button on all five tabs, Home's **Capture** tool and **More tools** (Task, Follow-up, Note, Reminder), the Control Center control or Action button, Siri ("Add a task to Coach Spark"), and the widget's Capture link.
+- **Where:** the **+** button on Tasks and Notes, Home's **Capture** tool and **More tools** (Task, Follow-up, Note, Reminder), the Control Center control or Action button, Siri ("Add a task to Coach Spark"), and the widget's Capture link.
 - **Input:** the keyboard, the keyboard's dictation key, or the in-app **mic** button. The mic uses Apple Speech and runs on-device when supported.
-- **Interpretation (on-device, no internet):** title, details, type (task, follow-up, reminder, issue, note, meeting note, idea), associate (matched against your list, or detected from phrases like "check with…" or "Sarah needs…"), roles ("the overnight coach"), department, due date and time, reminder, recurrence, category, priority and Eisenhower quadrant with reasons.
-- **Never invents things:** with no date there's no due date. A new person, a vague date ("next week"), a time without AM/PM, a time that already passed, or a reminder with no time all show a **Check before saving** box. The button changes to **Confirm & Save**. Return saves instantly only when nothing is ambiguous.
+- **Interpretation (on-device, no internet):** title, details, type (task, follow-up, reminder, issue, note, meeting note, idea), associate (matched against your list, or detected from phrases like "check with…" or "Sarah needs…"), roles ("the overnight coach"), department, due date and time, reminder, recurrence, category and priority.
+- **Due today, said out loud:** urgent wording with no date (ASAP, urgent, right away, immediately, now, time sensitive), shift words (this shift, before close, end of the night, before lunch, this AM, this PM), shorthand (tdy, 2day, tonite, later today), "before the truck / walk / visit / huddle", and safety hazards (a spill, a wet floor, a blocked exit) are due today. The preview always says why, such as *“ASAP” → due today*, and a date you give wins. Notes and ideas never get a date.
+- **Never invents things:** with no date and none of those cues there's no due date. A new person, a vague date ("next week"), a time without AM/PM, a time that already passed, or a reminder with no time all show a **Check before saving** box. The button changes to **Confirm & Save**. Return saves instantly only when nothing is ambiguous.
 - **Adjust:** tap **Adjust** to change any field. Fields you change stay as you set them while you keep typing.
 - **Inbox:** saves exactly what you typed, with no dates or people applied. Sort it later with one tap from Tasks › Inbox, where you see the suggestion before applying it.
 
-Examples it understands: *tomorrow, tonight, Friday, next Monday, before Friday, by end of shift, first thing, in 30 minutes, at 3, 2:30pm, Dec 4, 12/4, the 15th, in 3 days, this week, next week, every day, every weekday, every Mon and Thu, every 2 weeks on Tuesday, on the 1st of every month, remind me…, idea:, note:, meeting notes:*.
+Examples it understands: *ASAP, this shift, before close, before lunch, before 10, this AM, tdy, tomorrow, tonight, Friday, next Monday, before Friday, by end of shift, first thing, in 30 minutes, at 3, 2:30pm, Dec 4, 12/4, the 15th, in 3 days, this week, next week, every day, every weekday, every Mon and Thu, every 2 weeks on Tuesday, on the 1st of every month, remind me…, idea:, note:, meeting notes:*.
 
-## Eisenhower Matrix
+## What's due today
 
-- **Urgency and importance are scored separately.** Deadlines, hazards and urgent wording raise *urgency*. Safety, compliance, commitments to people, development, performance results, leadership requests and accountability wording raise *importance*.
-- **A close deadline never makes something important by itself.** "Reprint labels, due today" is Q3 Delegate.
-- **Safety and compliance are always important**, even when due months away. Moving one to Q3 or Q4 asks for confirmation.
-- **Overview:** a 2×2 grid with counts and the first four items, filtered by All open, Today or This week. Drag between quadrants. Tap a quadrant to open a swipeable full-screen pager with swipe actions.
-- **Due-soon banner:** when time makes a task urgent, the app *suggests* moving it and you confirm each one.
-- **Q4:** "Archive all" asks first. Nothing is deleted or archived automatically.
-- **Q3:** **Delegate…** records the person and marks the task *Waiting* until you confirm they accepted.
-- **Why?** Every task shows the reasons for its suggested quadrant, plus **Use suggestion** after a manual override.
+There's no matrix to sort into. What matters on a shift is what's due, so every list puts things in the same order: **critical items first, then by due date and time, then priority**.
+
+- **Overdue** items stay at the top until you finish or move them.
+- **Urgent with no date:** critical or high-priority items without a date still show in Home's **Next up** and in **Tasks › Today** under *Urgent, no date*, so they can't hide.
+- **Priority** (Critical, High, Normal, Low) is the only ranking you set. Long-press any task for **Priority** or **Due today**.
+- **Colors:** a red stripe means overdue or critical, amber means high priority. Everything else stays plain.
+- **Floor walk:** safety misses become high-priority tasks due today.
 
 ## Associate follow-ups
 
@@ -228,20 +227,20 @@ Examples it understands: *tomorrow, tonight, Friday, next Monday, before Friday,
 
 ## Tasks
 
-Fields: title, description, type, status (Inbox, Not Started, In Progress, Waiting on Someone, Completed, Deferred, Archived), priority (Critical, High, Normal, Low), category, urgency and importance (shown as the quadrant), due date and time, reminder, recurrence, associate, department, delegation, follow-up details, subtasks (convertible to tasks), linked notes, calendar link, completion notes and history.
+Fields: title, description, type, status (Inbox, Not Started, In Progress, Waiting on Someone, Completed, Deferred, Archived), priority (Critical, High, Normal, Low), category, due date and time, reminder, recurrence, associate, department, delegation, follow-up details, subtasks (convertible to tasks), linked notes, calendar link, completion notes and history.
 
 Filters: Today, Upcoming, Inbox, Overdue, Waiting, No Date, Completed, Archived. Search covers titles, details, people, departments, requests and commitments.
 
-**Sort the Inbox in one pass:** in the Inbox filter, tap **Sort all**. Each item shows its suggested date, person and quadrant; tap **Apply**, **Skip** or delete it. Nothing changes until you choose.
+**Sort the Inbox in one pass:** in the Inbox filter, tap **Sort all**. Each item shows its suggested date, person and priority; tap **Apply**, **Skip** or delete it. Nothing changes until you choose.
 
-Row actions: swipe right to complete. Swipe left for **Tomorrow** or **Reschedule**. Long-press for Complete, Snooze, Reschedule, Move to Quadrant, Top 3, Delegate, Open, Duplicate, Archive and Delete (with an "Archive instead" option).
+Row actions: swipe right to complete. Swipe left for **Tomorrow** or **Reschedule**. Long-press for Complete, Snooze, Reschedule, Due today, Priority, Top 3, Delegate, Open, Duplicate, Archive and Delete (with an "Archive instead" option).
 
 **Unfinished tasks never disappear when a new day begins.** They become overdue and stay at the top.
 
 ## Planning
 
-- **Daily planner:** a day strip (yesterday through +6 days). Choose **three main priorities**, with ranked suggestions (★). Sections for Q1, Q2 scheduled work, follow-ups, other tasks, recurring, upcoming reminders, calendar events (optional) and completed.
-- **Weekly planner:** seven days from your chosen week start, with per-day quadrant counts and completed and event counts. Drag a task onto another day, or long-press › Move to. Also lists unfinished work from earlier, outstanding associate requests and operational issues.
+- **Daily planner:** a day strip (yesterday through +6 days). Choose **three main priorities**, with ranked suggestions (★). Sections for overdue, due, follow-ups, recurring, upcoming reminders, calendar events (optional) and completed.
+- **Weekly planner:** seven days from your chosen week start, with a count of what's due each day (red when something urgent is due), plus completed and event counts. Drag a task onto another day, or long-press › Move to. Also lists unfinished work from earlier, outstanding associate requests and operational issues.
 
 ## Notes
 
@@ -265,7 +264,7 @@ Daily, weekdays, specific weekdays, every N days/weeks/months, and monthly on a 
 
 - **Small:** today's most important task and the open and due counts.
 - **Medium:** top 3 priorities with **tap-to-complete checkboxes** and a **move to next shift** arrow, the next reminder, counts and a Capture link.
-- **Large:** up to 5 tasks with checkboxes and next-shift arrows, Eisenhower counts and follow-ups.
+- **Large:** up to 5 tasks with checkboxes and next-shift arrows, then follow-ups. Checkboxes are red for overdue and amber for high priority.
 - Completing or moving a task from a widget clears its pending reminders right away; the app reschedules the rest the next time it opens.
 - **Lock Screen:** circular (priority count), rectangular (next reminder or today's primary task) and inline.
 - **Control Center / Action button:** Quick Capture.
@@ -280,7 +279,7 @@ Widgets read the same database through the App Group. They refresh after every c
 
 ## Suggestions (built-in rules, no AI)
 
-Smart capture, Eisenhower suggestions, follow-up detection, the daily briefing, the weekly review (repeatedly postponed tasks, stale inbox items, long waits, items that may no longer be needed) and Top 3 suggestions all run with built-in rules. You don't need an account, a subscription or an internet connection, and nothing is generated by AI. Nothing changes without your confirmation.
+Smart capture, due-today detection, follow-up detection, the daily briefing, the weekly review (repeatedly postponed tasks, stale inbox items, long waits, items that may no longer be needed) and Top 3 suggestions all run with built-in rules. You don't need an account, a subscription or an internet connection, and nothing is generated by AI. Nothing changes without your confirmation.
 
 ## Calendar (optional)
 
