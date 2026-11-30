@@ -2,8 +2,8 @@ import SwiftData
 import SwiftUI
 import SecondBrainCore
 
-/// Note editor: title, type, tags, associate, body, checklist (items convert to tasks), linked tasks,
-/// and "Find follow-ups" which detects commitments in the text and offers them as tasks.
+/// Note editor: title, type, tags, associate, body, photos (shown only here), checklist (items convert
+/// to tasks), linked tasks, and "Find follow-ups" which detects commitments in the text and offers them as tasks.
 struct NoteEditorView: View {
     @Bindable var note: Note
     @Environment(\.modelContext) private var context
@@ -27,6 +27,8 @@ struct NoteEditorView: View {
                     .focused($bodyFocused)
                 SensitiveContentNotice(text: note.title + "\n" + note.body)
             }
+
+            NotePhotosSection(noteID: note.id) { note.updatedAt = Date() }
 
             Section("Checklist") {
                 ForEach(note.sortedChecklist) { item in
@@ -152,7 +154,9 @@ struct NoteEditorView: View {
             && note.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && (note.checklist ?? []).isEmpty
             && (note.linkedTasks ?? []).isEmpty
+            && !NotePhotoStore.hasPhotos(note.id)
         if isEmpty {
+            NotePhotoStore.deleteAll(for: note.id)
             context.delete(note)
         } else if let person = note.associate, note.createdAt > Date().addingTimeInterval(-600),
                   !(person.activity ?? []).contains(where: { $0.summary == "Note: \(note.displayTitle)" }) {

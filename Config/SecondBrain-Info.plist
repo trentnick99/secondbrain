@@ -52,7 +52,7 @@
 		<string>fetch</string>
 	</array>
 	<key>NSCameraUsageDescription</key>
-	<string>Coach Spark uses the camera only when you tap Scan, to read the text on a page of notes. Scans aren't saved.</string>
+	<string>Coach Spark uses the camera only when you tap Scan, to read the text on a page of notes, or Take photo in a note. Scans aren't saved, and photos stay inside that note on this iPhone.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Optional: Coach Spark uses your location once, when you tap “Use my current location”, to set your store's location for severe weather alerts. It isn't tracked.</string>
 	<key>NSSupportsLiveActivities</key>

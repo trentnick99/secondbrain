@@ -64,7 +64,11 @@ struct NotesListView: View {
             .confirmationDialog("Delete this note?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                                 titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
-                    if let note = pendingDelete { context.delete(note); TaskActions.save(context) }
+                    if let note = pendingDelete {
+                        NotePhotoStore.deleteAll(for: note.id)
+                        context.delete(note)
+                        TaskActions.save(context)
+                    }
                     pendingDelete = nil
                 }
             } message: {

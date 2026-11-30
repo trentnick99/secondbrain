@@ -7,6 +7,7 @@
 - **Build 15 (audit stage 5):** Standards check-offs with readings and a task for a miss; sharing lists as text; your store's own season events with prep steps; Sort all for the Inbox; a move-to-next-shift button on widgets; check-offs and season events in backups; Home loads only open and recently finished tasks, so a year of history doesn't slow it; the first database upgrade (V1 → V2), covered by tests.
 - **Build 16:** a calmer Home that fits on about one screen: one line of counts, one status line, compact tools, today's top 3, a single Next up list of five, and pinned notes. Reminders, My area, the week, season events and finished work stay in Tasks, the planner and the Season planner.
 - **Build 17:** Capture catches "due today" wording (ASAP, this shift, before close, before lunch, before the truck, tdy, safety hazards) and says why; the Eisenhower matrix is removed in favor of due date, time and priority.
+- **Build 19:** photos in notes, shown only inside the open note.
 
 ## Next
 

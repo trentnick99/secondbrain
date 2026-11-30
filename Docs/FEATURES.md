@@ -246,6 +246,8 @@ Row actions: swipe right to complete. Swipe left for **Tomorrow** or **Reschedul
 
 Types: general, associate, meeting, department, operational, safety, idea. Each note has a title, body, checklist (tap ↗ to turn an item into a task), tags, department, associate link, pinning, linked tasks and **Create task from this note**. Search covers titles, bodies, tags, people and checklist text.
 
+**Photos:** open a note and use **Add from library** or **Take photo** (up to six at a time from the library). Photos appear only inside the open note: never in the Notes list, on Home, in search results, in sharing or in widgets, and they're covered in the app switcher. Tap one to see it full size or delete it. Each photo is saved at no more than 2048 pixels on its long side, and where it was taken isn't kept. Nothing is saved to your photo library. Photos aren't included in backups, and deleting the note (or Delete all data) deletes them. Don't photograph associates, customers or confidential screens, and follow your store's photo policy.
+
 **Find follow-ups** scans the note for commitments and action items ("I'll get back to Maria Friday", "- [ ] order pallets", "Action item: …"). Each suggestion is shown first and is only created when you choose.
 
 ## Recurring tasks
@@ -291,4 +293,4 @@ There's an optional Face ID or passcode lock, plus a privacy blur in the app swi
 
 **Settings** holds only settings: your schedule, notifications, privacy, suggestions, calendar, your store (role, severe weather alerts, recurring tasks), display, data, and about. Tools are in **More tools** on Home.
 
-**Backups and deleting.** Backups include your tasks, notes, associates, Standards lists and check-offs, Season planner events, schedule, role and settings. Restoring adds what's missing, updates records that are newer in the backup, and never deletes anything. Lists, season events and settings already on the phone are kept as they are. **Delete all data** removes all of that plus every automatic backup on the iPhone; notification and appearance settings stay.
+**Backups and deleting.** Backups include your tasks, notes, associates, Standards lists and check-offs, Season planner events, schedule, role and settings. Note photos aren't included. Restoring adds what's missing, updates records that are newer in the backup, and never deletes anything. Lists, season events and settings already on the phone are kept as they are. **Delete all data** removes all of that, note photos and every automatic backup on the iPhone; notification and appearance settings stay.

@@ -364,7 +364,8 @@ enum BackupService {
     /// record, the content kept in settings (Standards lists, schedule, role, shift plan, floor walk,
     /// store location) and every automatic backup on this iPhone. App preferences stay.
     static func deleteEverything(in context: ModelContext, defaults: UserDefaults = AppGroup.defaults,
-                                 backupsFolder folder: URL? = BackupService.backupsFolder) {
+                                 backupsFolder folder: URL? = BackupService.backupsFolder,
+                                 photosFolder: URL? = NotePhotoStore.rootFolder) {
         try? context.delete(model: ActivityEvent.self)
         try? context.delete(model: ChecklistItem.self)
         try? context.delete(model: TaskItem.self)
@@ -378,6 +379,7 @@ enum BackupService {
         if let folder {
             for file in automaticBackups(in: folder) { try? FileManager.default.removeItem(at: file) }
         }
+        NotePhotoStore.deleteEverything(root: photosFolder)
     }
 }
 

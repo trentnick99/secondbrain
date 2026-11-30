@@ -14,7 +14,9 @@ Coach Spark (formerly Second Brain for Coaches) is a personal organizer for reta
 
 Tasks, notes, follow-ups, your schedule, your role, your Standards lists and the readings you record against them, your store's season events, and similar information you enter are stored on your device in the app's private storage. iCloud sync isn't turned on in current builds; if a future build offers it, data would sync only through your own private iCloud account, which Apple runs, and the developer would have no access to it.
 
-**Backups.** The app keeps up to 14 daily backups in its folder in the Files app (On My iPhone › Coach Spark), and you can export one any time. A backup includes your records, lists, readings, season events, schedule, role and app settings. Backup files are files you control; the optional App Lock doesn't cover them, or widgets, the Watch app or the Lock Screen shift card.
+**Backups.** The app keeps up to 14 daily backups in its folder in the Files app (On My iPhone › Coach Spark), and you can export one any time. A backup includes your records, lists, readings, season events, schedule, role and app settings. Note photos aren't included.
+
+**Note photos.** Photos you add to a note are stored in the app's private storage on your iPhone, protected by iOS while the phone is locked. They're shown only inside that open note, never in lists, previews, sharing, widgets or backups, and they're covered in the app switcher. Each is re-saved at a smaller size without its location or other camera details. Coach Spark never saves to or reads your photo library beyond the photos you pick, and uses the camera only when you tap Take photo. Backup files are files you control; the optional App Lock doesn't cover them, or widgets, the Watch app or the Lock Screen shift card.
 
 The app reminds you not to store medical information, disciplinary records, passwords or other confidential personnel information.
 
@@ -37,7 +39,7 @@ The app isn't directed to children under 13 and doesn't knowingly collect inform
 
 ## Deleting your data
 
-**Settings › Data › Delete all data** (with two confirmations) removes every record, your lists and readings, season events, schedule, role, shift plan, floor walk, store location and every automatic backup on the iPhone. Notification and appearance settings stay. Backups you exported elsewhere aren't touched.
+**Settings › Data › Delete all data** (with two confirmations) removes every record, your lists and readings, note photos, season events, schedule, role, shift plan, floor walk, store location and every automatic backup on the iPhone. Notification and appearance settings stay. Backups you exported elsewhere aren't touched.
 
 Deleting the app removes all of its data from your iPhone.
 
