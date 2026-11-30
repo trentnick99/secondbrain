@@ -46,12 +46,12 @@ public enum ShiftHandoff {
         return lines.joined(separator: "\n")
     }
 
-    /// Safety first, then Do First, then by due date.
+    /// Safety first, then priority, then by due date.
     static func order(_ a: TaskSnapshot, _ b: TaskSnapshot) -> Bool {
         let aSafety = a.category == .safety || a.category == .compliance
         let bSafety = b.category == .safety || b.category == .compliance
         if aSafety != bSafety { return aSafety }
-        if a.quadrant != b.quadrant { return a.quadrant.rawValue < b.quadrant.rawValue }
+        if a.priority != b.priority { return a.priority.rank < b.priority.rank }
         return (a.dueDate ?? .distantFuture) < (b.dueDate ?? .distantFuture)
     }
 

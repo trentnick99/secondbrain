@@ -50,7 +50,6 @@ enum DeepLink {
     static var floorWalk: URL { url("walk") }
     static var walkNotes: URL { url("walknotes") }
     static var tasks: URL { url("tasks") }
-    static var matrix: URL { url("matrix") }
     static var associates: URL { url("associates") }
     static var notes: URL { url("notes") }
     static var shift: URL { url("shift") }

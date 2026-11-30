@@ -11,7 +11,7 @@ public struct ImportedItem: Identifiable, Sendable {
     /// The heading it appeared under, such as "Fresh" or "Total store".
     public let section: String?
     public let relevance: AreaRelevance
-    /// How Quick Capture reads it: title, explicit dates, people, quadrant.
+    /// How Quick Capture reads it: title, explicit dates, people, priority.
     public let parsed: ParsedCapture
 
     /// The area to file it under: "Total Store", the first area, or nil.

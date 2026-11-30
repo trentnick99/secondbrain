@@ -10,6 +10,7 @@ public struct TaskSnapshot: Codable, Identifiable, Hashable, Sendable {
     public var kind: TaskKind
     public var status: TaskStatus
     public var priority: TaskPriority
+    /// Kept so older saved tasks still load. The app no longer shows quadrants or orders by them.
     public var quadrant: Quadrant
     public var category: TaskCategory
     public var dueDate: Date?
@@ -94,16 +95,18 @@ public struct TaskSnapshot: Codable, Identifiable, Hashable, Sendable {
 }
 
 extension Array where Element == TaskSnapshot {
-    /// Standard ordering: quadrant, priority, due date, then creation.
+    /// Standard ordering: critical items first, then by due date and time, then priority, then creation.
     public func sortedForDisplay() -> [TaskSnapshot] {
         sorted { a, b in
-            if a.quadrant.sortIndex != b.quadrant.sortIndex { return a.quadrant.sortIndex < b.quadrant.sortIndex }
-            if a.priority.rank != b.priority.rank { return a.priority.rank < b.priority.rank }
+            let aCritical = a.priority == .critical, bCritical = b.priority == .critical
+            if aCritical != bCritical { return aCritical }
             switch (a.dueDate, b.dueDate) {
             case let (x?, y?) where x != y: return x < y
             case (_?, nil): return true
             case (nil, _?): return false
-            default: return a.createdAt < b.createdAt
+            default:
+                if a.priority.rank != b.priority.rank { return a.priority.rank < b.priority.rank }
+                return a.createdAt < b.createdAt
             }
         }
     }

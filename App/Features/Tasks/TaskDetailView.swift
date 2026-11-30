@@ -2,7 +2,7 @@ import SwiftData
 import SwiftUI
 import SecondBrainCore
 
-/// Full task editor: details, schedule, reminder, Eisenhower classification, associate, follow-up
+/// Full task editor: details, schedule, reminder, priority, associate, follow-up
 /// details, delegation, subtasks, notes, calendar link, recurrence and history.
 struct TaskDetailView: View {
     @Bindable var task: TaskItem
@@ -15,7 +15,6 @@ struct TaskDetailView: View {
     @State private var newSubtask = ""
     @State private var confirmDelete = false
     @State private var showReschedule = false
-    @State private var pendingQuadrant: Quadrant?
     @State private var calendarMessage: String?
     @State private var showSeries = false
     @State private var showDelegate = false
@@ -25,7 +24,6 @@ struct TaskDetailView: View {
             titleSection
             statusSection
             scheduleSection
-            matrixSection
             peopleSection
             if task.kind == .followUp { followUpSection }
             TermsMentionedSection(text: task.title + "\n" + task.details)
@@ -71,7 +69,6 @@ struct TaskDetailView: View {
                 NavigationStack { SeriesEditorView(series: series) }
             }
         }
-        .safetyMoveConfirmation(task: task, pending: $pendingQuadrant)
         .confirmationDialog("Delete this task permanently?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
                 TaskActions.delete(task, in: context)
@@ -170,35 +167,6 @@ struct TaskDetailView: View {
             if task.rescheduleCount >= WeeklyReview.postponedThreshold {
                 Text("Postponed \(task.rescheduleCount) times — consider doing, delegating or dropping it.")
             }
-        }
-    }
-
-    private var matrixSection: some View {
-        Section {
-            QuadrantPicker(quadrant: Binding(
-                get: { task.quadrant },
-                set: { q in
-                    if task.category.isSafetyCritical && !q.isImportant {
-                        pendingQuadrant = q
-                    } else {
-                        TaskActions.setQuadrant(task, q, in: context)
-                    }
-                }))
-            let suggestion = TaskActions.classification(for: task)
-            if task.classificationIsManual {
-                HStack {
-                    Text("Suggested: \(suggestion.quadrant.code) \(suggestion.quadrant.title)").font(.footnote).foregroundStyle(.secondary)
-                    Spacer()
-                    Button("Use suggestion") { TaskActions.useSuggestedQuadrant(task, in: context) }.font(.footnote)
-                }
-            }
-            ForEach(task.classificationIsManual ? ["Set manually"] : task.reasons, id: \.self) { reason in
-                Label(reason, systemImage: "info.circle").font(.caption).foregroundStyle(.secondary)
-            }
-        } header: {
-            Text("Eisenhower Matrix")
-        } footer: {
-            Text(task.quadrant.guidance)
         }
     }
 

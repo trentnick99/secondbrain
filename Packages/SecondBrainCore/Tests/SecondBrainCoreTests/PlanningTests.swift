@@ -15,7 +15,7 @@ final class PlanningTests: XCTestCase {
             Fixtures.task("Check results", quadrant: .schedule, category: .admin, due: Fixtures.date(2026, 11, 24),
                           reminder: Fixtures.date(2026, 11, 24, 7)),
             Fixtures.task("Reprint labels", quadrant: .delegate, due: Fixtures.date(2026, 11, 23), delegatedTo: "Alex"),
-            Fixtures.task("Old binder cleanup", quadrant: .eliminate),
+            Fixtures.task("Old binder cleanup", priority: .low, updatedAt: Fixtures.date(2026, 11, 2)),
             Fixtures.task("Done earlier", status: .completed, completedAt: Fixtures.date(2026, 11, 23, 8)),
             Fixtures.task("Inbox thought", status: .inbox, createdAt: Fixtures.date(2026, 11, 18)),
             Fixtures.task("Daily safety walk", quadrant: .schedule, category: .safety, due: Fixtures.date(2026, 11, 23, 15),
@@ -36,7 +36,7 @@ final class PlanningTests: XCTestCase {
         XCTAssertEqual(a.upcomingReminders.first?.title, "Daily safety walk")
         XCTAssertEqual(a.recurring.map(\.title), ["Daily safety walk"])
         XCTAssertEqual(a.suggestedPriorities.first?.title, "Spill in aisle 9")
-        XCTAssertFalse(a.suggestedPriorities.contains { $0.quadrant == .eliminate })
+        XCTAssertFalse(a.suggestedPriorities.contains { $0.priority == .low }, "Low priority is never suggested")
         XCTAssertGreaterThanOrEqual(a.priorityCount, 2)
     }
 
@@ -85,7 +85,6 @@ final class PlanningTests: XCTestCase {
         XCTAssertTrue(r.outstandingCommitments.map(\.title).contains("Talk to Sarah about schedule"))
         XCTAssertEqual(r.awaitingConfirmation.map(\.title), ["Reprint labels"])
         XCTAssertTrue(r.upcomingDeadlines.map(\.title).contains("Check results"))
-        XCTAssertTrue(r.importantQ2.map(\.title).contains("Prep market visit"))
         XCTAssertEqual(r.suggestedTomorrow.count, 3)
         // Carry-forward candidates include overdue + unfinished, de-duplicated.
         let titles = r.carryForwardCandidates.map(\.title)
@@ -106,7 +105,6 @@ final class PlanningTests: XCTestCase {
         XCTAssertTrue(r.eliminationCandidates.map(\.title).contains("Old binder cleanup"))
         XCTAssertFalse(r.eliminationCandidates.contains { $0.category.isSafetyCritical })
         XCTAssertEqual(r.followUpsResolved.map(\.title), ["Resolved follow-up"])
-        XCTAssertEqual(r.quadrantCounts[.doFirst], 2)
         XCTAssertNotNil(r.completionRate)
     }
 

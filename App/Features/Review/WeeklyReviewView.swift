@@ -38,7 +38,6 @@ struct WeeklyReviewView: View {
                             }
                             .tint(Theme.accent)
                         }
-                        QuadrantBalance(counts: review.quadrantCounts)
                         ShareLink(item: WeeklyRecap.text(review: review, role: RoleStorage.decode(roleJSON), calendar: .current),
                                   subject: Text("Week recap"), preview: SharePreview("Week recap")) {
                             Label("Share recap with your store manager", systemImage: "square.and.arrow.up")
@@ -114,7 +113,6 @@ struct WeeklyReviewView: View {
                                 TaskActions.reschedule(task, to: Date(), in: context)
                                 _ = TaskActions.toggleFocus(task, in: context)
                             }
-                            Button("Delegate") { TaskActions.setQuadrant(task, .delegate, in: context) }
                             Button("Archive") { confirmArchive = task }
                         }
                         .buttonStyle(.bordered)
@@ -142,39 +140,8 @@ struct WeeklyReviewView: View {
             } header: {
                 Text("May no longer be needed · \(list.count)")
             } footer: {
-                Text("Q4 items and stale undated tasks. Nothing is archived or deleted without your OK. Safety items are never listed here.")
+                Text("Low-priority items and stale undated tasks. Nothing is archived or deleted without your OK. Safety items are never listed here.")
             }
         }
-    }
-}
-
-struct QuadrantBalance: View {
-    let counts: [Quadrant: Int]
-
-    var body: some View {
-        let total = max(1, counts.values.reduce(0, +))
-        VStack(alignment: .leading, spacing: 4) {
-            GeometryReader { geo in
-                HStack(spacing: 2) {
-                    ForEach(Quadrant.allCases) { q in
-                        let n = counts[q] ?? 0
-                        if n > 0 {
-                            Rectangle()
-                                .fill(Theme.color(for: q))
-                                .frame(width: max(4, geo.size.width * CGFloat(n) / CGFloat(total)))
-                        }
-                    }
-                }
-            }
-            .frame(height: 10)
-            .clipShape(Capsule())
-            HStack(spacing: 10) {
-                ForEach(Quadrant.allCases) { q in
-                    Text("\(q.code) \(counts[q] ?? 0)").font(.caption2.weight(.semibold)).foregroundStyle(Theme.color(for: q))
-                }
-            }
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Quadrant.allCases.map { "\($0.code) \(counts[$0] ?? 0)" }.joined(separator: ", "))
     }
 }

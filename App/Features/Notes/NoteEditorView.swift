@@ -215,7 +215,7 @@ struct CommitmentSuggestionsSheet: View {
         var parts = [p.kind.title]
         if let name = p.associateName { parts.append(name) }
         if let due = p.dueDate { parts.append(RelativeDateText.dueText(due: due, hasTime: p.hasDueTime, now: Date(), calendar: .current)) }
-        parts.append(p.classification.quadrant.code)
+        if p.priority == .critical || p.priority == .high { parts.append(p.priority.title) }
         return parts.joined(separator: " · ")
     }
 

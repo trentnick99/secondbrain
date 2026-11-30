@@ -85,11 +85,11 @@ public enum Huddle {
         return HuddleScript(heading: heading, sections: sections)
     }
 
-    /// Open priorities for today: chosen priorities, then overdue, then Do First, then suggestions.
+    /// Open priorities for today: chosen priorities, then overdue, urgent work, what's due today, then suggestions.
     public static func topThree(tasks: [TaskSnapshot], now: Date, calendar: Calendar) -> [TaskSnapshot] {
         let agenda = DayAgenda.build(tasks: tasks, day: now, now: now, calendar: calendar)
         var seen = Set<UUID>()
-        return (agenda.topPriorities + agenda.overdue + agenda.urgentImportant + agenda.suggestedPriorities)
+        return (agenda.topPriorities + agenda.overdue + agenda.urgent + agenda.dueToday + agenda.suggestedPriorities)
             .filter { $0.isOpen && seen.insert($0.id).inserted }
             .prefix(3)
             .map { $0 }
@@ -229,7 +229,7 @@ public enum WeeklyRecap {
             let aSafe = a.category == .safety || a.category == .compliance
             let bSafe = b.category == .safety || b.category == .compliance
             if aSafe != bSafe { return aSafe }
-            return a.quadrant.rawValue < b.quadrant.rawValue
+            return a.priority.rank < b.priority.rank
         }
         let overdue = review.overdue.filter(shareable)
         let end = calendar.date(byAdding: .day, value: -1, to: review.weekEnd) ?? review.weekEnd

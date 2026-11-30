@@ -116,7 +116,7 @@ final class NotificationService {
         }
         lastPlanCount = plan.count
 
-        // Badge = items needing attention today (overdue + Q1), when enabled.
+        // Badge = items needing attention today (overdue + urgent), when enabled.
         let badge: Int
         if AppSettings.showBadge {
             badge = DayAgenda.build(tasks: snapshots, day: now, now: now, calendar: .current).priorityCount

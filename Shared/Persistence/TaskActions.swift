@@ -210,7 +210,17 @@ enum TaskActions {
         save(context)
     }
 
-    // MARK: Eisenhower
+    static func setPriority(_ task: TaskItem, _ priority: TaskPriority, in context: ModelContext) {
+        guard task.priority != priority else { return }
+        let old = task.priority
+        task.priority = priority
+        task.updatedAt = Date()
+        log(.priorityChanged, "\(old.title) → \(priority.title)", task: task, in: context)
+        save(context)
+    }
+
+    // MARK: Legacy classification
+    // Urgent/important are still stored so older tasks and backups load. Nothing shows them.
 
     static func setQuadrant(_ task: TaskItem, _ quadrant: Quadrant, in context: ModelContext) {
         let old = task.quadrant

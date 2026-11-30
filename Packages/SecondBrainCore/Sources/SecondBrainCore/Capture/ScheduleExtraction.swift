@@ -191,7 +191,7 @@ enum ScheduleExtraction {
         }
 
         // "at 14:30", "at 3:30" (no meridiem)
-        if let m = scan.firstMatch(#"(?:\bat|\bby|\baround|@)\s*(\d{1,2}):([0-5]\d)\b"#),
+        if let m = scan.firstMatch(#"(?:\bat|\bby|\baround|\bbefore|@)\s*(\d{1,2}):([0-5]\d)\b"#),
            let h = scan.group(m, 1).flatMap({ Int($0) }), let minute = scan.group(m, 2).flatMap({ Int($0) }), h <= 23 {
             scan.consume(m.range)
             let hour = resolveHour(h, ctx: ctx, ambiguities: &ambiguities)
@@ -199,7 +199,7 @@ enum ScheduleExtraction {
         }
 
         // "at 3", "by 5"
-        if let m = scan.firstMatch(#"(?:\bat|\bby|\baround|@)\s*(\d{1,2})\b(?!\s*(?:/|:|%|\.\d|st\b|nd\b|rd\b|th\b|days?\b|weeks?\b|months?\b|hours?\b|minutes?\b|mins?\b|percent|units?\b|cases?\b|pallets?\b|items?\b|people\b|associates?\b))"#),
+        if let m = scan.firstMatch(#"(?:\bat|\bby|\baround|\bbefore|@)\s*(\d{1,2})\b(?!\s*(?:/|:|%|\.\d|st\b|nd\b|rd\b|th\b|days?\b|weeks?\b|months?\b|hours?\b|minutes?\b|mins?\b|percent|units?\b|cases?\b|pallets?\b|items?\b|people\b|associates?\b))"#),
            let h = scan.group(m, 1).flatMap({ Int($0) }), h <= 23 {
             scan.consume(m.range)
             let hour = resolveHour(h, ctx: ctx, ambiguities: &ambiguities)
@@ -219,6 +219,11 @@ enum ScheduleExtraction {
             scan.consume(m.range)
             return TimeHit(minutes: 12 * 60, absolute: nil, label: scan.substring(m.range), impliesToday: false)
         }
+        if let m = scan.firstMatch(#"\b(?:before|by)\s+lunch\b"#) {
+            scan.consume(m.range)
+            notes.append("“\(scan.substring(m.range).trimmingCharacters(in: .whitespaces))” → 12:00 PM")
+            return TimeHit(minutes: 12 * 60, absolute: nil, label: scan.substring(m.range), impliesToday: false)
+        }
         if let m = scan.firstMatch(#"(?:\b(?:at|by|before)\s+)?\bmidnight\b"#) {
             scan.consume(m.range)
             notes.append("“midnight” → 11:59 PM")
@@ -226,7 +231,7 @@ enum ScheduleExtraction {
         }
 
         // end of shift / end of day
-        if let m = scan.firstMatch(#"(?:\b(?:by|at|before|until)\s+)?(?:the\s+)?(?:\bend\s+of\s+(?:my\s+|the\s+)?shift\b|\bbefore\s+i\s+(?:leave|go\s+home|clock\s+out)\b|\beos\b|\bend\s+of\s+(?:the\s+)?day\b|\beod\b|\bcob\b|\bclose\s+of\s+business\b)"#) {
+        if let m = scan.firstMatch(#"(?:\b(?:by|at|before|until)\s+)?(?:the\s+)?(?:\bend\s+of\s+(?:my\s+|the\s+)?shift\b|\b(?:this|my)\s+shift\b|\bbefore\s+i\s+(?:leave|go\s+home|clock\s+out)\b|\beos\b|\bend\s+of\s+(?:the\s+)?(?:day|night)\b|\beod\b|\bcob\b|\bclose\s+of\s+business\b|\b(?:before|by)\s+(?:the\s+)?(?:store\s+)?clos(?:e|es|ing)\b)"#) {
             scan.consume(m.range)
             notes.append("“\(scan.substring(m.range).trimmingCharacters(in: .whitespaces))” → \(RelativeDateText.minutesText(ctx.shiftEndMinutes, calendar: cal)) (shift end)")
             return TimeHit(minutes: ctx.shiftEndMinutes, absolute: nil, label: scan.substring(m.range), impliesToday: false, shiftAnchor: .end)
@@ -239,14 +244,26 @@ enum ScheduleExtraction {
             return TimeHit(minutes: ctx.shiftStartMinutes, absolute: nil, label: scan.substring(m.range), impliesToday: false, shiftAnchor: .start)
         }
 
+        // "this AM", "this p.m."
+        if let m = scan.firstMatch(#"\bthis\s+(a\.?m|p\.?m)\b\.?"#) {
+            let morning = (scan.group(m, 1) ?? "").lowercased().hasPrefix("a")
+            let minutes = morning ? 9 * 60 : 13 * 60
+            scan.consume(m.range)
+            ambiguities.append(CaptureAmbiguity(field: .time, message: "“this \(morning ? "AM" : "PM")” has no exact time — set to \(RelativeDateText.minutesText(minutes, calendar: cal))."))
+            return TimeHit(minutes: minutes, absolute: nil, label: scan.substring(m.range), impliesToday: true)
+        }
+
         // "this afternoon", "tonight", "in the morning"
-        if let m = scan.firstMatch(#"\b(?:(?:this|in\s+the)\s+)?(morning|afternoon|evening)\b|\b(tonight)\b"#) {
-            let word = (scan.group(m, 1) ?? scan.group(m, 2) ?? "").lowercased()
+        if let m = scan.firstMatch(#"\b(?:(this|in\s+the)\s+)?(morning|afternoon|evening)\b|\b(tonight|tonite|2nite)\b"#) {
+            var word = (scan.group(m, 2) ?? scan.group(m, 3) ?? "").lowercased()
+            if word == "tonite" || word == "2nite" { word = "tonight" }
             let mapping: [String: Int] = ["morning": 9 * 60, "afternoon": 13 * 60, "evening": 18 * 60, "tonight": 19 * 60]
             if let minutes = mapping[word] {
                 scan.consume(m.range)
                 ambiguities.append(CaptureAmbiguity(field: .time, message: "“\(word)” has no exact time — set to \(RelativeDateText.minutesText(minutes, calendar: cal))."))
-                return TimeHit(minutes: minutes, absolute: nil, label: scan.substring(m.range), impliesToday: word == "tonight")
+                // "this morning" is today even after 9; "in the morning" can mean tomorrow.
+                let saysThis = scan.group(m, 1)?.lowercased() == "this"
+                return TimeHit(minutes: minutes, absolute: nil, label: scan.substring(m.range), impliesToday: word == "tonight" || saysThis)
             }
         }
         return nil
@@ -300,7 +317,7 @@ enum ScheduleExtraction {
             apply(math.addingDays(2, to: today), m, before: isBefore(m))
         }
         // today / tonight
-        for m in scan.matches(prep + #"\b(today|tonight)\b"#) {
+        for m in scan.matches(prep + #"(?:\blater\s+)?\b(today|tonight|tonite|tdy|2day|2nite)\b"#) {
             apply(today, m, before: isBefore(m))
         }
         // tomorrow

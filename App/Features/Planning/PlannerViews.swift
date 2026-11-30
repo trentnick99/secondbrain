@@ -79,22 +79,18 @@ struct DailyPlannerView: View {
                 if isToday {
                     TaskCard(title: "Overdue", systemImage: "exclamationmark.circle.fill", tint: Theme.danger, tasks: items(agenda.overdue))
                 }
-                TaskCard(title: "Q1 · Do first", systemImage: Quadrant.doFirst.systemImage, tint: Theme.color(for: .doFirst),
-                         tasks: items(agenda.dueToday.filter { $0.quadrant == .doFirst }))
-                TaskCard(title: "Q2 · Scheduled work", systemImage: Quadrant.schedule.systemImage, tint: Theme.color(for: .schedule),
-                         tasks: items(agenda.dueToday.filter { $0.quadrant == .schedule && $0.kind != .followUp }))
+                TaskCard(title: "Due", systemImage: "calendar", tint: Theme.accent,
+                         tasks: items(agenda.dueToday.filter { $0.kind != .followUp && !$0.isRecurring }))
                 TaskCard(title: "Associate follow-ups", systemImage: "person.crop.circle.badge.clock", tint: Theme.accent,
-                         tasks: items(agenda.dueToday.filter { $0.kind == .followUp }), showQuadrant: false)
-                TaskCard(title: "Other tasks", systemImage: "checklist", tint: .secondary,
-                         tasks: items(agenda.dueToday.filter { ($0.quadrant == .delegate || $0.quadrant == .eliminate) && $0.kind != .followUp }))
+                         tasks: items(agenda.dueToday.filter { $0.kind == .followUp }))
                 TaskCard(title: "Recurring", systemImage: "repeat", tint: .secondary,
-                         tasks: items(agenda.dueToday.filter(\.isRecurring)), showQuadrant: false)
+                         tasks: items(agenda.dueToday.filter(\.isRecurring)))
                 if isToday {
                     TaskCard(title: "Upcoming reminders", systemImage: "bell", tint: Theme.accent, tasks: items(agenda.upcomingReminders), limit: 5)
                 }
                 if calendarEnabled { CalendarEventsCard(day: day) }
                 TaskCard(title: "Completed", systemImage: "checkmark.circle.fill", tint: Theme.success,
-                         tasks: items(agenda.completedToday), showQuadrant: false)
+                         tasks: items(agenda.completedToday))
                 if agenda.dueToday.isEmpty && agenda.completedToday.isEmpty {
                     Text("Nothing scheduled for this day.").font(.subheadline).foregroundStyle(.secondary).padding()
                 }
@@ -146,7 +142,7 @@ struct FocusPickerSheet: View {
         NavigationStack {
             List {
                 Section {
-                    Text("Choose up to three. Suggestions (★) weigh quadrant, deadlines, safety and commitments.")
+                    Text("Choose up to three. Suggestions (★) weigh what's overdue or due today, priority, safety and commitments.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 Section("\(selected.count) of 3 selected") {
@@ -259,7 +255,7 @@ struct WeeklyPlannerView: View {
 
                 ForEach(days, id: \.self) { day in
                     let dayTasks = open.filter { t in t.dueDate.map { cal.isDate($0, inSameDayAs: day) } ?? false }
-                        .sorted { a, b in a.quadrant.sortIndex == b.quadrant.sortIndex ? (a.dueDate ?? .distantFuture) < (b.dueDate ?? .distantFuture) : a.quadrant.sortIndex < b.quadrant.sortIndex }
+                        .sorted { a, b in a.priority.rank == b.priority.rank ? (a.dueDate ?? .distantFuture) < (b.dueDate ?? .distantFuture) : a.priority.rank < b.priority.rank }
                     let doneCount = tasks.filter { $0.isCompleted && ($0.completedAt.map { cal.isDate($0, inSameDayAs: day) } ?? false) }.count
                     DaySection(day: day, tasks: dayTasks, doneCount: doneCount, days: days,
                                eventCount: calendarEnabled ? CalendarService.shared.events(on: day).count : 0,
@@ -274,7 +270,7 @@ struct WeeklyPlannerView: View {
                 let overdue = open.filter { $0.isOverdue() }
                 TaskCard(title: "Unfinished from earlier", systemImage: "exclamationmark.circle", tint: Theme.danger, tasks: overdue, limit: 5)
                 TaskCard(title: "Outstanding associate requests", systemImage: "person.crop.circle.badge.clock", tint: Theme.accent,
-                         tasks: open.filter { $0.kind == .followUp && $0.dueDate == nil }, limit: 5, showQuadrant: false)
+                         tasks: open.filter { $0.kind == .followUp && $0.dueDate == nil }, limit: 5)
                 TaskCard(title: "Operational issues", systemImage: "exclamationmark.triangle", tint: Theme.warning,
                          tasks: open.filter { $0.kind == .issue }, limit: 5)
                 Text("Drag a task onto another day to move it, or long-press for options.")
@@ -322,14 +318,12 @@ struct DaySection: View {
                     .foregroundStyle(isToday ? Theme.accent : .primary)
                 Text(RelativeDateText.mediumDate(day, calendar: cal)).font(.caption).foregroundStyle(.secondary)
                 Spacer()
-                ForEach(Quadrant.allCases) { q in
-                    let n = tasks.filter { $0.quadrant == q }.count
-                    if n > 0 {
-                        Text("\(n)").font(.caption2.weight(.bold)).foregroundStyle(Theme.color(for: q))
-                            .padding(.horizontal, 5).padding(.vertical, 1)
-                            .background(Theme.color(for: q).opacity(0.15), in: Capsule())
-                            .accessibilityLabel("\(n) in \(q.code)")
-                    }
+                if !tasks.isEmpty {
+                    let urgent = tasks.filter { $0.priority == .critical || $0.priority == .high }.count
+                    Text("\(tasks.count)").font(.caption2.weight(.bold)).foregroundStyle(urgent > 0 ? Theme.danger : Theme.accent)
+                        .padding(.horizontal, 5).padding(.vertical, 1)
+                        .background((urgent > 0 ? Theme.danger : Theme.accent).opacity(0.15), in: Capsule())
+                        .accessibilityLabel(urgent > 0 ? "\(tasks.count) due, \(urgent) urgent" : "\(tasks.count) due")
                 }
                 if doneCount > 0 { Label("\(doneCount)", systemImage: "checkmark").font(.caption2).foregroundStyle(Theme.success) }
                 if eventCount > 0 { Label("\(eventCount)", systemImage: "calendar").font(.caption2).foregroundStyle(.secondary) }

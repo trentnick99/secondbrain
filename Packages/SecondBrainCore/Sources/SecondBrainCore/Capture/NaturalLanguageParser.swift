@@ -136,6 +136,13 @@ public struct NaturalLanguageParser: Sendable {
             dueDate = nextShiftDay
         }
 
+        // Urgent or safety work with no date is due today. Said in the preview, never silent.
+        if dueDate == nil, recurrence == nil, kind.taskKind != nil,
+           let reason = Self.todayCue(lower: lower, priority: priority) {
+            dueDate = today
+            notes.append(reason)
+        }
+
         if let due = dueDate, let schedule = context.schedule, recurrence == nil,
            !schedule.isWorkday(due, calendar: cal), !(time?.absolute != nil) {
             notes.append("Heads up: you're off \(RelativeDateText.dayLabel(for: due, now: context.now, calendar: cal)) on your schedule.")
@@ -315,6 +322,28 @@ public struct NaturalLanguageParser: Sendable {
         case .meetingNote: return .meeting
         default: return .general
         }
+    }
+
+    /// Why an item with no date should still be due today, in the words shown in the preview:
+    /// "“ASAP” → due today", "“before the truck” → due today", "Safety issue → due today".
+    static func todayCue(lower: String, priority: TaskPriority) -> String? {
+        if Lexicon.containsAny(lower, Lexicon.lowValueWords) { return nil }   // "not urgent", "no rush"
+        let urgent = Lexicon.urgentWords.filter { $0 != "critical" && $0 != "emergency" } + ["due now", "needs to be done now"]
+        if let word = urgent.first(where: { Lexicon.containsAny(lower, [$0]) }) {
+            return "“\(word.count <= 4 ? word.uppercased() : word)” → due today"
+        }
+        if let m = Lexicon.regex(#"\bnow\s*[.!]*\s*$"#)?.firstMatch(in: lower, range: NSRange(lower.startIndex..., in: lower)), m.range.length > 0 {
+            return "“now” → due today"
+        }
+        let event = #"\b(?:before|ahead\s+of)\s+(?:the\s+|my\s+|our\s+)?(?:market\s+|store\s+|dm\s+|rm\s+|district\s+|safety\s+)?(truck|walk|visit|huddle|meeting|tour|opening)\b"#
+        if let regex = Lexicon.regex(event),
+           let m = regex.firstMatch(in: lower, range: NSRange(lower.startIndex..., in: lower)),
+           let range = Range(m.range, in: lower) {
+            let phrase = lower[range].trimmingCharacters(in: .whitespaces)
+            return "“\(phrase)” → due today"
+        }
+        if priority == .critical { return "Safety issue → due today" }
+        return nil
     }
 
     static func inferPriority(text: String, lower: String) -> TaskPriority {

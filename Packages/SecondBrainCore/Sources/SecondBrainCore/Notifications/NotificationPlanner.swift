@@ -228,7 +228,7 @@ public enum NotificationPlanner {
         if let due = task.dueDate {
             parts.append(RelativeDateText.dueText(due: due, hasTime: task.hasDueTime, now: now, calendar: calendar))
         }
-        if task.quadrant == .doFirst { parts.append("Q1 · Do First") }
+        if task.priority == .critical { parts.append("Urgent") }
         if parts.isEmpty { return "Tap to open, or swipe for quick actions." }
         return parts.joined(separator: " · ")
     }

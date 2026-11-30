@@ -5,7 +5,6 @@ import SecondBrainCore
 /// A compact, one-hand-friendly task row with a large completion target.
 struct TaskRowView: View {
     let task: TaskItem
-    var showQuadrant: Bool = true
     var showAssociate: Bool = true
     @Environment(\.modelContext) private var context
 
@@ -23,9 +22,6 @@ struct TaskRowView: View {
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 6) {
-                if showQuadrant && task.isOpen && task.status != .inbox {
-                    QuadrantBadge(quadrant: task.quadrant, compact: true)
-                }
                 if task.priority == .critical || task.priority == .high {
                     Image(systemName: "flag.fill")
                         .font(.caption2)
@@ -35,18 +31,18 @@ struct TaskRowView: View {
             }
         }
         .padding(.vertical, 4)
-        .padding(.leading, showsStripe ? 12 : 0)
+        .padding(.leading, urgency != nil ? 12 : 0)
         .background(alignment: .leading) {
-            // Quadrant stripe: red Do First, blue Schedule, amber Delegate, gray Eliminate.
-            if showsStripe {
-                Capsule().fill(Theme.color(for: task.quadrant)).frame(width: 4).padding(.vertical, 2)
+            // A stripe only when it matters: red for overdue or critical, amber for high priority.
+            if let urgency {
+                Capsule().fill(urgency).frame(width: 4).padding(.vertical, 2)
             }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
-    private var showsStripe: Bool { showQuadrant && task.isOpen && task.status != .inbox }
+    private var urgency: Color? { TaskUrgency.color(for: task) }
 
     @ViewBuilder
     private var metaLine: some View {
@@ -121,7 +117,7 @@ struct CompletionButton: View {
         } label: {
             Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
-                .foregroundStyle(task.isCompleted ? Theme.success : Theme.color(for: task.quadrant).opacity(task.isOpen ? 0.9 : 0.4))
+                .foregroundStyle(task.isCompleted ? Theme.success : (TaskUrgency.color(for: task) ?? .secondary).opacity(task.isOpen ? 0.9 : 0.4))
                 .frame(width: 44, height: 44, alignment: .topLeading)
                 .contentShape(Rectangle())
         }
@@ -131,17 +127,12 @@ struct CompletionButton: View {
     }
 }
 
-struct QuadrantBadge: View {
-    let quadrant: Quadrant
-    var compact: Bool = false
-
-    var body: some View {
-        Text(compact ? quadrant.code : "\(quadrant.code) · \(quadrant.title)")
-            .font(.caption2.weight(.bold))
-            .padding(.horizontal, 6)
-            .padding(.vertical, 3)
-            .foregroundStyle(Theme.color(for: quadrant))
-            .background(Theme.color(for: quadrant).opacity(0.15), in: Capsule())
-            .accessibilityLabel("\(quadrant.code), \(quadrant.title)")
+/// How pressing an open task is, as a color: red when overdue or critical, amber when high priority.
+enum TaskUrgency {
+    static func color(for task: TaskItem, now: Date = Date()) -> Color? {
+        guard task.isOpen, task.status != .inbox else { return nil }
+        if task.priority == .critical || task.isOverdue(now: now) { return Theme.danger }
+        if task.priority == .high { return Theme.warning }
+        return nil
     }
 }

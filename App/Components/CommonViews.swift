@@ -47,7 +47,6 @@ struct TaskCard: View {
     let tasks: [TaskItem]
     var emptyText: String? = nil
     var limit: Int = 6
-    var showQuadrant: Bool = true
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -59,7 +58,7 @@ struct TaskCard: View {
                 } else {
                     ForEach(tasks.prefix(limit)) { task in
                         Button { router.open(.task(task.id)) } label: {
-                            TaskRowView(task: task, showQuadrant: showQuadrant)
+                            TaskRowView(task: task)
                         }
                         .buttonStyle(.plain)
                         .contextMenu { TaskQuickMenu(task: task) }

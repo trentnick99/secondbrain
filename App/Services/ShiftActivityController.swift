@@ -60,7 +60,7 @@ enum ShiftActivityController {
         let agenda = DayAgenda.build(tasks: snapshots, day: now, now: now, calendar: .current)
         let done = agenda.completedToday.count
         var seen = Set<UUID>()
-        let top = (agenda.topPriorities + agenda.overdue + agenda.urgentImportant + agenda.suggestedPriorities)
+        let top = (agenda.topPriorities + agenda.overdue + agenda.urgent + agenda.suggestedPriorities)
             .filter { $0.isOpen && seen.insert($0.id).inserted }
             .prefix(3)
             .map(\.title)

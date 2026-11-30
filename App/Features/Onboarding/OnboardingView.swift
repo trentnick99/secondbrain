@@ -81,7 +81,7 @@ struct OnboardingView: View {
     private var howItWorks: some View {
         pageLayout(icon: "bolt.fill", title: "How it works") {
             step("1", "Tap Capture on Home (or + on Tasks and Notes) and type or speak: “Check with John tomorrow about his schedule.”")
-            step("2", "Coach Spark suggests the person, date, reminder and Eisenhower quadrant. If anything is unclear, it asks before saving — it never invents dates or people.")
+            step("2", "Coach Spark suggests the person, date, reminder and priority. Urgent and safety items with no date are due today. If anything is unclear, it asks before saving — it never invents dates or people.")
             step("3", "Your dashboard, widgets and reminders keep it in front of you.")
             step("4", "At the end of the day, End My Shift shows what's done and carries the rest forward — nothing unfinished disappears.")
         }

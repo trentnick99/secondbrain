@@ -9,7 +9,8 @@ struct WidgetEntry: TimelineEntry {
         let id: UUID
         let title: String
         let subtitle: String
-        let quadrant: Quadrant
+        /// Critical or high priority.
+        let isUrgent: Bool
         let isOverdue: Bool
     }
 
@@ -23,20 +24,18 @@ struct WidgetEntry: TimelineEntry {
     let overdueCount: Int
     let priorityCount: Int
     let dueTodayCount: Int
-    let quadrantCounts: [Quadrant: Int]
     let isAvailable: Bool
 
     static var placeholder: WidgetEntry {
         let id = UUID()
-        let item = Item(id: id, title: "Review safety observations", subtitle: "Today 8:00 AM", quadrant: .doFirst, isOverdue: false)
+        let item = Item(id: id, title: "Review safety observations", subtitle: "Today 8:00 AM", isUrgent: true, isOverdue: false)
         return WidgetEntry(date: Date(), primary: item,
                            top: [item,
-                                 Item(id: UUID(), title: "Follow up on schedule question", subtitle: "Today", quadrant: .schedule, isOverdue: false),
-                                 Item(id: UUID(), title: "Prep visit notes", subtitle: "Thu", quadrant: .schedule, isOverdue: false)],
-                           followUps: [Item(id: UUID(), title: "Availability request", subtitle: "Associate · Tomorrow", quadrant: .schedule, isOverdue: false)],
+                                 Item(id: UUID(), title: "Follow up on schedule question", subtitle: "Today", isUrgent: false, isOverdue: false),
+                                 Item(id: UUID(), title: "Prep visit notes", subtitle: "Thu", isUrgent: false, isOverdue: false)],
+                           followUps: [Item(id: UUID(), title: "Availability request", subtitle: "Associate · Tomorrow", isUrgent: false, isOverdue: false)],
                            nextReminderTitle: "Review safety observations", nextReminderDate: Date().addingTimeInterval(3600),
-                           openCount: 8, overdueCount: 1, priorityCount: 3, dueTodayCount: 4,
-                           quadrantCounts: [.doFirst: 2, .schedule: 4, .delegate: 1, .eliminate: 1], isAvailable: true)
+                           openCount: 8, overdueCount: 1, priorityCount: 3, dueTodayCount: 4, isAvailable: true)
     }
 }
 
@@ -56,7 +55,8 @@ enum WidgetDataLoader {
             if s.kind == .followUp, let name = s.associateName {
                 subtitle = subtitle.isEmpty ? name : "\(name) · \(subtitle)"
             }
-            return WidgetEntry.Item(id: s.id, title: s.title, subtitle: subtitle, quadrant: s.quadrant,
+            return WidgetEntry.Item(id: s.id, title: s.title, subtitle: subtitle,
+                                    isUrgent: s.priority == .critical || s.priority == .high,
                                     isOverdue: s.isOverdue(now: now, calendar: cal))
         }
 
@@ -66,9 +66,6 @@ enum WidgetDataLoader {
         for s in agenda.overdue + agenda.dueToday where top.count < 5 && !top.contains(where: { $0.id == s.id }) {
             top.append(s)
         }
-
-        var counts: [Quadrant: Int] = [:]
-        for q in Quadrant.allCases { counts[q] = snapshots.filter { $0.isOpen && $0.status != .inbox && $0.quadrant == q }.count }
 
         let followUps = snapshots.filter { $0.isOpen && $0.kind == .followUp }.sortedByDue()
 
@@ -83,7 +80,6 @@ enum WidgetDataLoader {
             overdueCount: agenda.overdue.count,
             priorityCount: agenda.priorityCount,
             dueTodayCount: agenda.dueToday.count,
-            quadrantCounts: counts,
             isAvailable: AppGroup.isAvailable
         )
     }

@@ -1,7 +1,7 @@
 import XCTest
 
 /// End-to-end workflow on the simulator with an in-memory store and fictional sample data:
-/// capture → classify → follow-up → matrix → planner → End My Shift → carry forward.
+/// capture → due today → follow-up → planner → End My Shift → carry forward.
 final class SecondBrainUITests: XCTestCase {
     var app: XCUIApplication!
 
@@ -46,12 +46,18 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(element(containing: "Dana").waitForExistence(timeout: 10))
     }
 
-    func testMatrixShowsFourQuadrants() throws {
-        app.tabBars.buttons["Matrix"].tap()
-        for prefix in ["Q1 Do First", "Q2 Schedule", "Q3 Delegate", "Q4 Eliminate"] {
-            let tile = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", prefix)).firstMatch
-            XCTAssertTrue(tile.waitForExistence(timeout: 3), "Missing \(prefix)")
-        }
+    func testAnUrgentCaptureIsDueTodayAndSaysWhy() throws {
+        XCTAssertFalse(app.tabBars.buttons["Matrix"].exists, "The Matrix tab is gone")
+        tapTool("capture")
+        XCTAssertTrue(captureField.waitForExistence(timeout: 3))
+        captureField.tap()
+        captureField.typeText("Restock the water ASAP")
+        XCTAssertTrue(element(containing: "“ASAP” → due today").waitForExistence(timeout: 5), "The preview says why it's due today")
+        app.buttons["captureSaveButton"].tap()
+
+        app.tabBars.buttons["Tasks"].tap()
+        app.buttons["Today"].firstMatch.tap()
+        XCTAssertTrue(element(containing: "Restock the water").waitForExistence(timeout: 5), "It's in Today")
     }
 
     func testEndMyShiftCarriesUnfinishedWork() throws {

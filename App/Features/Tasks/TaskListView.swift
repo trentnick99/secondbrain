@@ -64,7 +64,7 @@ struct TaskListView: View {
                         }
                         .accessibilityIdentifier("sortInboxButton")
                     } footer: {
-                        Text("Captured quickly, not yet sorted. Sorting shows the suggested date, person and quadrant first; nothing changes until you tap Apply.")
+                        Text("Captured quickly, not yet sorted. Sorting shows the suggested date, person and priority first; nothing changes until you tap Apply.")
                     }
                 }
                 ForEach(groups, id: \.title) { group in
@@ -157,8 +157,8 @@ struct TaskListView: View {
         case .today:
             guard t.isOpen, t.status != .inbox else { return false }
             if let due = t.dueDate { return due < endOfToday }
-            if let focus = t.focusDate { return cal.isDate(focus, inSameDayAs: now) }
-            return false
+            if let focus = t.focusDate, cal.isDate(focus, inSameDayAs: now) { return true }
+            return t.priority == .critical || t.priority == .high   // urgent with no date
         case .myArea:
             guard t.isOpen, t.status != .inbox, let role = AppSettings.userRole else { return false }
             return MyArea.belongs(t, to: role)
@@ -198,28 +198,33 @@ struct TaskListView: View {
         switch filter {
         case .today:
             let overdue = items.filter { $0.isOverdue(now: now) }
-            let rest = items.filter { !$0.isOverdue(now: now) }
-            return [TaskGroup(title: "Overdue", tasks: sortByQuadrant(overdue)),
-                    TaskGroup(title: "Today", tasks: sortByQuadrant(rest))].filter { !$0.tasks.isEmpty }
+            let undated = items.filter { $0.dueDate == nil }
+            let rest = items.filter { !$0.isOverdue(now: now) && $0.dueDate != nil }
+            return [TaskGroup(title: "Overdue", tasks: sortByUrgency(overdue)),
+                    TaskGroup(title: "Today", tasks: sortByUrgency(rest)),
+                    TaskGroup(title: "Urgent, no date", tasks: sortByUrgency(undated))].filter { !$0.tasks.isEmpty }
         case .upcoming:
             let byDay = Dictionary(grouping: items) { cal.startOfDay(for: $0.dueDate ?? now) }
             return byDay.keys.sorted().map { day in
                 TaskGroup(title: RelativeDateText.dayLabel(for: day, now: now, calendar: cal) + " · " + RelativeDateText.mediumDate(day, calendar: cal),
-                      tasks: sortByQuadrant(byDay[day] ?? []))
+                      tasks: sortByUrgency(byDay[day] ?? []))
             }
         case .completed:
             let sorted = items.sorted { ($0.completedAt ?? .distantPast) > ($1.completedAt ?? .distantPast) }
             return [TaskGroup(title: "Recently completed", tasks: Array(sorted.prefix(150)))]
         default:
-            return items.isEmpty ? [] : [TaskGroup(title: filter.title, tasks: sortByQuadrant(items))]
+            return items.isEmpty ? [] : [TaskGroup(title: filter.title, tasks: sortByUrgency(items))]
         }
     }
 
-    private func sortByQuadrant(_ items: [TaskItem]) -> [TaskItem] {
+    /// Critical first, then by due date and time, then priority.
+    private func sortByUrgency(_ items: [TaskItem]) -> [TaskItem] {
         items.sorted { a, b in
-            if a.quadrant.sortIndex != b.quadrant.sortIndex { return a.quadrant.sortIndex < b.quadrant.sortIndex }
-            if a.priority.rank != b.priority.rank { return a.priority.rank < b.priority.rank }
-            return (a.dueDate ?? .distantFuture) < (b.dueDate ?? .distantFuture)
+            let aCritical = a.priority == .critical, bCritical = b.priority == .critical
+            if aCritical != bCritical { return aCritical }
+            let aDue = a.dueDate ?? .distantFuture, bDue = b.dueDate ?? .distantFuture
+            if aDue != bDue { return aDue < bDue }
+            return a.priority.rank < b.priority.rank
         }
     }
 
@@ -309,7 +314,7 @@ struct InboxSortSheet: View {
     }
 }
 
-/// Sort the Inbox in one pass: each item shows its suggested date, person and quadrant, and you
+/// Sort the Inbox in one pass: each item shows its suggested date, person and priority, and you
 /// apply, skip or delete it. Nothing changes until you choose.
 struct InboxTriageSheet: View {
     let tasks: [TaskItem]

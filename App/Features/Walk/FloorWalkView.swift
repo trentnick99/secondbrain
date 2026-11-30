@@ -199,7 +199,7 @@ private struct WalkReviewView: View {
                 } header: {
                     Text("Needs work")
                 } footer: {
-                    Text("Ticked items become tasks. Safety items go to Do First. Dates aren't added; set one in Tasks if you need it.")
+                    Text("Ticked items become tasks. Safety items are high priority and due today; others get no date, so set one in Tasks if you need it.")
                 }
             }
             Section {
@@ -230,9 +230,13 @@ private struct WalkReviewView: View {
             draft.category = finding.check.isSafety ? .safety : .operations
             draft.department = finding.fileUnderArea ? finding.area : ""
             draft.details = "From floor walk (\(stamp)): \(finding.check.title)"
+            if finding.check.isSafety {
+                draft.priority = .high
+                draft.dueDate = Calendar.current.startOfDay(for: Date())
+            }
             let classification = EisenhowerClassifier.classify(ClassificationInput(
-                text: finding.title + " " + finding.check.title, category: draft.category, kind: .task, priority: .normal,
-                dueDate: nil, hasDueTime: false, now: Date(), calendar: .current))
+                text: finding.title + " " + finding.check.title, category: draft.category, kind: .task, priority: draft.priority,
+                dueDate: draft.dueDate, hasDueTime: false, now: Date(), calendar: .current))
             draft.quadrant = classification.quadrant
             draft.classificationReasons = classification.reasons
             draft.isSafetyLocked = classification.isSafetyLocked

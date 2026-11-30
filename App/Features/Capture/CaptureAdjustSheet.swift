@@ -106,19 +106,6 @@ struct CaptureAdjustSheet: View {
                             set: { draft.recurrence = $0; draft.locked.insert(.recurrence) }))
                     }
 
-                    Section {
-                        QuadrantPicker(quadrant: bind(\.quadrant, .quadrant))
-                        if draft.isSafetyLocked && !draft.quadrant.isImportant {
-                            Label("Safety & compliance items are normally kept important.", systemImage: "exclamationmark.shield")
-                                .font(.footnote).foregroundStyle(Theme.warning)
-                        }
-                        ForEach(draft.classificationReasons, id: \.self) { reason in
-                            Text(reason).font(.caption).foregroundStyle(.secondary)
-                        }
-                    } header: {
-                        Text("Eisenhower Matrix")
-                    }
-
                     Section("Details") {
                         Picker("Category", selection: bind(\.category, .category)) {
                             ForEach(TaskCategory.allCases) { Label($0.title, systemImage: $0.systemImage).tag($0) }
@@ -158,35 +145,6 @@ struct CaptureAdjustSheet: View {
     }
 }
 
-/// 2×2 quadrant selector.
-struct QuadrantPicker: View {
-    @Binding var quadrant: Quadrant
-
-    var body: some View {
-        Grid(horizontalSpacing: 8, verticalSpacing: 8) {
-            GridRow { cell(.doFirst); cell(.schedule) }
-            GridRow { cell(.delegate); cell(.eliminate) }
-        }
-        .padding(.vertical, 4)
-    }
-
-    private func cell(_ q: Quadrant) -> some View {
-        Button {
-            quadrant = q
-        } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Text("\(q.code) · \(q.title)").font(.subheadline.weight(.semibold))
-                Text(q.subtitle).font(.caption2).foregroundStyle(.secondary)
-            }
-            .frame(maxWidth: .infinity, minHeight: 52, alignment: .leading)
-            .padding(8)
-            .background(Theme.color(for: q).opacity(quadrant == q ? 0.28 : 0.08), in: RoundedRectangle(cornerRadius: 10))
-            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.color(for: q).opacity(quadrant == q ? 0.9 : 0.2), lineWidth: quadrant == q ? 2 : 1))
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(quadrant == q ? .isSelected : [])
-    }
-}
 
 /// Edits a recurrence rule: none, daily, specific weekdays, monthly, with custom intervals.
 struct RecurrenceEditor: View {

@@ -311,7 +311,6 @@ struct ImportNotesView: View {
                     if let area = item.filingArea {
                         chip(StoreAreas.shortName(area), item.isTotalStore ? "building.2" : "square.grid.2x2", Theme.purple)
                     }
-                    QuadrantBadge(quadrant: item.parsed.classification.quadrant, compact: true)
                     if item.parsed.classification.isSafetyLocked {
                         Image(systemName: "exclamationmark.shield").font(.caption).foregroundStyle(Theme.warning)
                             .accessibilityLabel("Safety or compliance")

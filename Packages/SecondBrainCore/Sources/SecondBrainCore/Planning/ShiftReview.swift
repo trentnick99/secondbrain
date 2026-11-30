@@ -10,7 +10,6 @@ public struct ShiftReview: Sendable {
     public var outstandingCommitments: [TaskSnapshot]
     public var awaitingConfirmation: [TaskSnapshot]
     public var upcomingDeadlines: [TaskSnapshot]
-    public var importantQ2: [TaskSnapshot]
     public var suggestedTomorrow: [TaskSnapshot]
 
     /// Unfinished + overdue items, de-duplicated — the ones you might carry into tomorrow.
@@ -54,7 +53,6 @@ public struct ShiftReview: Sendable {
             return due >= tomorrow && due < horizon
         }.sortedByDue()
 
-        let importantQ2 = Array(open.filter { $0.quadrant == .schedule }.sortedByDue().prefix(5))
         let suggestedTomorrow = PriorityRanker.suggestions(from: open, for: tomorrow, now: now, calendar: calendar, limit: 3)
 
         return ShiftReview(
@@ -65,7 +63,6 @@ public struct ShiftReview: Sendable {
             outstandingCommitments: outstandingCommitments,
             awaitingConfirmation: awaitingConfirmation,
             upcomingDeadlines: upcomingDeadlines,
-            importantQ2: importantQ2,
             suggestedTomorrow: suggestedTomorrow
         )
     }

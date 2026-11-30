@@ -7,8 +7,8 @@ public struct DayAgenda: Sendable {
     public var overdue: [TaskSnapshot]
     public var dueToday: [TaskSnapshot]
     public var followUpsDue: [TaskSnapshot]
-    public var urgentImportant: [TaskSnapshot]
-    public var scheduledImportant: [TaskSnapshot]
+    /// Critical or high-priority work that's overdue, due today or has no date.
+    public var urgent: [TaskSnapshot]
     public var upcomingReminders: [TaskSnapshot]
     public var tomorrow: [TaskSnapshot]
     public var restOfWeek: [TaskSnapshot]
@@ -19,9 +19,9 @@ public struct DayAgenda: Sendable {
     public var openCount: Int
     public var suggestedPriorities: [TaskSnapshot]
 
-    /// Count shown on badges / lock screen: overdue + Q1 + due-today critical items.
+    /// Count shown on badges / lock screen: overdue plus urgent work for today.
     public var priorityCount: Int {
-        Set((overdue + urgentImportant).map(\.id)).count
+        Set((overdue + urgent).map(\.id)).count
     }
 
     /// The single most important open item for the day.
@@ -61,14 +61,11 @@ public struct DayAgenda: Sendable {
             return due < dayEnd
         }.sortedByDue()
 
-        let urgentImportant = active.filter { t in
-            guard t.quadrant == .doFirst else { return false }
+        let urgent = active.filter { t in
+            guard t.priority == .critical || t.priority == .high else { return false }
             guard let due = t.dueDate else { return true }
-            return due < dayEnd || math.daysBetween(dayStart, due) <= 1
+            return due < dayEnd
         }.sortedForDisplay()
-
-        let scheduledImportant = active.filter { $0.quadrant == .schedule }
-            .sortedByDue()
 
         let horizon = now.addingTimeInterval(24 * 3600)
         let upcomingReminders = open.filter { t in
@@ -112,8 +109,7 @@ public struct DayAgenda: Sendable {
             overdue: overdue,
             dueToday: dueToday,
             followUpsDue: followUpsDue,
-            urgentImportant: urgentImportant,
-            scheduledImportant: scheduledImportant,
+            urgent: urgent,
             upcomingReminders: upcomingReminders,
             tomorrow: tomorrow,
             restOfWeek: restOfWeek,

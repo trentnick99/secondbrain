@@ -272,14 +272,6 @@ struct InterpretationCard: View {
                     if draft.priority != .normal { tag(draft.priority.title, "flag") }
                 }
             }
-            if draft.createsNote == false {
-                HStack(alignment: .top, spacing: 8) {
-                    QuadrantBadge(quadrant: draft.quadrant)
-                    if let reason = draft.classificationReasons.first {
-                        Text(reason).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
             ForEach(draft.notes, id: \.self) { note in
                 Text(note).font(.caption).foregroundStyle(.secondary)
             }

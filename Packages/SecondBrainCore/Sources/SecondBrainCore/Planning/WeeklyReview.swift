@@ -12,7 +12,6 @@ public struct WeeklyReview: Sendable {
     public var eliminationCandidates: [TaskSnapshot]
     public var followUpsOutstanding: [TaskSnapshot]
     public var followUpsResolved: [TaskSnapshot]
-    public var quadrantCounts: [Quadrant: Int]
     public var dueThisWeek: Int
 
     /// Completed ÷ (completed + still-open items that were due this week). Nil when nothing was due.
@@ -53,15 +52,13 @@ public struct WeeklyReview: Sendable {
         let elimination = open.filter { t in
             if t.category.isSafetyCritical { return false }
             if t.status == .inbox { return false }   // unsorted captures are triaged, not eliminated
-            if t.quadrant == .eliminate { return true }
+            if t.priority == .low && math.daysBetween(t.updatedAt, now) >= 14 { return true }
             return t.dueDate == nil && math.daysBetween(t.updatedAt, now) >= 21 && t.priority != .critical
         }.sorted { $0.updatedAt < $1.updatedAt }
 
         let followUpsOutstanding = open.filter { $0.kind == .followUp }.sortedByDue()
         let followUpsResolved = completed.filter { $0.kind == .followUp }
 
-        var counts: [Quadrant: Int] = [:]
-        for q in Quadrant.allCases { counts[q] = open.filter { $0.quadrant == q }.count }
 
         let dueThisWeek = tasks.filter { t in
             guard let due = t.dueDate, t.status != .archived else { return false }
@@ -79,7 +76,6 @@ public struct WeeklyReview: Sendable {
             eliminationCandidates: elimination,
             followUpsOutstanding: followUpsOutstanding,
             followUpsResolved: followUpsResolved,
-            quadrantCounts: counts,
             dueThisWeek: dueThisWeek
         )
     }

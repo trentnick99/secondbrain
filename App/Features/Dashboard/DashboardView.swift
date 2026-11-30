@@ -240,15 +240,16 @@ struct DashboardView: View {
         .card()
     }
 
-    /// Overdue, then Do first, follow-ups and the rest due today, without what's already in the top 3.
+    /// Overdue, then urgent work (including urgent items with no date), what's due today and follow-ups,
+    /// without what's already in the top 3.
     private func nextUp(_ agenda: DayAgenda) -> [TaskSnapshot] {
         let top = agenda.topPriorities.isEmpty ? agenda.suggestedPriorities : agenda.topPriorities
         var seen = Set(top.map(\.id))
-        return (agenda.overdue + agenda.urgentImportant + agenda.followUpsDue + agenda.dueToday)
+        return (agenda.overdue + agenda.urgent + agenda.dueToday + agenda.followUpsDue)
             .filter { seen.insert($0.id).inserted }
     }
 
-    /// One short list instead of separate Overdue, Do first, Follow-ups and Due today cards.
+    /// One short list instead of separate Overdue, Urgent, Due today and Follow-ups cards.
     private func nextUpCard(_ agenda: DayAgenda, items: ([TaskSnapshot]) -> [TaskItem]) -> some View {
         let list = items(nextUp(agenda))
         let shown = Array(list.prefix(5))
@@ -425,7 +426,7 @@ struct MoreToolsSheet: View {
         NavigationStack {
             List {
                 Section("Capture") {
-                    row("Task", "checklist", Theme.color(for: .schedule), .capture(.task))
+                    row("Task", "checklist", Theme.blue, .capture(.task))
                     row("Follow-up", "person.crop.circle.badge.clock", Theme.purple, .capture(.followUp))
                     row("Note", "note.text", Theme.warning, .capture(.note))
                     row("Reminder", "bell", Theme.pink, .capture(.reminder))
@@ -441,7 +442,7 @@ struct MoreToolsSheet: View {
                     .accessibilityIdentifier("moreTool-Team lead lists")
                 }
                 Section("Plan and review") {
-                    row("Planner", "calendar", Theme.color(for: .schedule), .planner)
+                    row("Planner", "calendar", Theme.blue, .planner)
                     row("Season planner", "leaf", Theme.success, .seasonPlanner)
                     row("Weekly review", "chart.bar.doc.horizontal", Theme.accent, .weeklyReview)
                     row("Store terms", "character.book.closed", Theme.warning, .storeTerms(nil))

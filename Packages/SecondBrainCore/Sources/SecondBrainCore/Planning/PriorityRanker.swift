@@ -7,31 +7,25 @@ public enum PriorityRanker {
         let math = DateMath(calendar: calendar)
         var score = 0.0
 
-        switch task.quadrant {
-        case .doFirst: score += 40
-        case .schedule: score += 25
-        case .delegate: score += 10
-        case .eliminate: score += 0
-        }
-
+        // What's due decides most of it: overdue, then today, then soon.
         if let due = task.dueDate {
             let days = math.daysBetween(day, due)
             if days < 0 {
-                score += 30 + Double(min(-days * 2, 10))
+                score += 60 + Double(min(-days * 2, 10))
             } else if days == 0 {
-                score += 25
+                score += 50
             } else if days == 1 {
-                score += 10
+                score += 20
             } else if days <= 3 {
-                score += 4
+                score += 8
             }
         }
 
         switch task.priority {
-        case .critical: score += 25
-        case .high: score += 12
+        case .critical: score += 35
+        case .high: score += 15
         case .normal: break
-        case .low: score -= 10
+        case .low: score -= 15
         }
 
         if task.kind == .followUp { score += 8 }
@@ -56,7 +50,7 @@ public enum PriorityRanker {
 
     public static func suggestions(from tasks: [TaskSnapshot], for day: Date, now: Date, calendar: Calendar, limit: Int = 3) -> [TaskSnapshot] {
         Array(ranked(tasks, for: day, now: now, calendar: calendar)
-            .filter { !$0.isAwaitingConfirmation && $0.quadrant != .eliminate }
+            .filter { !$0.isAwaitingConfirmation && $0.priority != .low }
             .prefix(limit))
     }
 }

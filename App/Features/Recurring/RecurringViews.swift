@@ -108,15 +108,6 @@ struct SeriesEditorView: View {
                 }
                 Toggle("Remind me", isOn: $series.remind)
             }
-            Section {
-                QuadrantPicker(quadrant: Binding(get: { series.quadrant }, set: { series.quadrant = $0; series.classificationIsManual = true }))
-                if series.classificationIsManual {
-                    Button("Use automatic suggestion per occurrence") { series.classificationIsManual = false }
-                        .font(.footnote)
-                }
-            } header: {
-                Text("Eisenhower Matrix")
-            }
             if !isNew {
                 Section {
                     if series.isDiscontinued {
@@ -134,7 +125,7 @@ struct SeriesEditorView: View {
                 }
                 Section("Recent occurrences") {
                     ForEach(RecurrenceService.occurrences(of: series, in: context).suffix(10).reversed()) { task in
-                        NavigationLink { TaskDetailView(task: task) } label: { TaskRowView(task: task, showQuadrant: false) }
+                        NavigationLink { TaskDetailView(task: task) } label: { TaskRowView(task: task) }
                     }
                 }
             }

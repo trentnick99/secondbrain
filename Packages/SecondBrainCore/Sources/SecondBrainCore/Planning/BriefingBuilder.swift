@@ -58,8 +58,8 @@ public enum BriefingBuilder {
         if let next = agenda.nextReminder, let at = next.reminderDate {
             lines.append("Next reminder \(RelativeDateText.timeText(at, calendar: calendar)): \(next.title).")
         }
-        if let q2 = agenda.scheduledImportant.first {
-            lines.append("Don't lose sight of Q2: \(q2.title).")
+        if let urgent = agenda.urgent.first(where: { $0.dueDate == nil }) {
+            lines.append("Urgent with no date: \(urgent.title).")
         }
         if !agenda.waiting.isEmpty {
             lines.append("\(plural(agenda.waiting.count, "item")) waiting on someone else.")

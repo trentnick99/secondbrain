@@ -249,7 +249,7 @@ struct SettingsView: View {
         } header: {
             Text("Suggestions")
         } footer: {
-            Text("Capture interpretation, Eisenhower suggestions, follow-up detection and reviews run on your iPhone with built-in rules — no AI, account, subscription or internet needed. Suggestions never change anything until you confirm.")
+            Text("Capture interpretation, due dates and priorities, follow-up detection and reviews run on your iPhone with built-in rules — no AI, account, subscription or internet needed. Suggestions never change anything until you confirm.")
         }
     }
 

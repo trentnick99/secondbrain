@@ -3,7 +3,7 @@ import UIKit
 import SecondBrainCore
 
 /// Visual language: "calm and roomy" — soft surfaces, generous spacing and rounded cards under a deep
-/// teal header, with color kept for meaning (badges, quadrants, safety). Deliberately neutral — no
+/// teal header, with color kept for meaning (badges, urgency, safety). Deliberately neutral — no
 /// retailer branding.
 enum Theme {
     static func dynamic(light: UIColor, dark: UIColor) -> Color {
@@ -40,14 +40,7 @@ enum Theme {
     /// Background for a colored tile or badge.
     static func tint(_ color: Color, _ strength: Double = 0.16) -> Color { color.opacity(strength) }
 
-    static func color(for quadrant: Quadrant) -> Color {
-        switch quadrant {
-        case .doFirst: return dynamic(light: rgb(214, 57, 61), dark: rgb(255, 102, 102))
-        case .schedule: return dynamic(light: rgb(38, 110, 214), dark: rgb(102, 163, 255))
-        case .delegate: return dynamic(light: rgb(196, 124, 0), dark: rgb(255, 189, 89))
-        case .eliminate: return dynamic(light: rgb(120, 124, 132), dark: rgb(150, 154, 163))
-        }
-    }
+    static let blue = dynamic(light: rgb(38, 110, 214), dark: rgb(102, 163, 255))
 
     static func color(for kind: RetailMoment.Kind) -> Color {
         switch kind {

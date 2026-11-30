@@ -145,21 +145,9 @@ private struct LargeView: View {
             }
             ForEach(entry.top.prefix(5)) { item in WidgetTaskRow(item: item) }
 
-            Divider()
-            HStack(spacing: 6) {
-                ForEach(Quadrant.allCases) { q in
-                    VStack(spacing: 1) {
-                        Text("\(entry.quadrantCounts[q] ?? 0)").font(.headline.monospacedDigit()).foregroundStyle(Theme.color(for: q))
-                        Text(q.code).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 4)
-                    .background(Theme.color(for: q).opacity(0.12), in: RoundedRectangle(cornerRadius: 8))
-                }
-            }
-            .widgetURL(DeepLink.matrix)
 
             if !entry.followUps.isEmpty {
+                Divider()
                 Text("FOLLOW-UPS").font(.caption2.weight(.heavy)).foregroundStyle(.secondary)
                 ForEach(entry.followUps.prefix(3)) { item in
                     Link(destination: DeepLink.task(item.id)) {
@@ -186,7 +174,7 @@ private struct WidgetTaskRow: View {
             Button(intent: CompleteTaskIntent(taskID: item.id)) {
                 Image(systemName: "circle")
                     .font(.body)
-                    .foregroundStyle(Theme.color(for: item.quadrant))
+                    .foregroundStyle(item.isOverdue ? Theme.danger : item.isUrgent ? Theme.warning : .secondary)
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Complete \(item.title)")

@@ -3,7 +3,7 @@ import SwiftUI
 import SecondBrainCore
 
 /// Standard swipe actions and context menu for task rows (complete, tomorrow, reschedule, snooze,
-/// move quadrant, top 3, delegate, duplicate, archive, delete-with-confirmation).
+/// due today, priority, top 3, delegate, duplicate, archive, delete-with-confirmation).
 struct TaskInteractions: ViewModifier {
     let task: TaskItem
     @Environment(\.modelContext) private var context
@@ -11,7 +11,6 @@ struct TaskInteractions: ViewModifier {
     @State private var showReschedule = false
     @State private var showDelegate = false
     @State private var confirmDelete = false
-    @State private var pendingQuadrant: Quadrant?
 
     func body(content: Content) -> some View {
         content
@@ -53,7 +52,6 @@ struct TaskInteractions: ViewModifier {
             } message: {
                 Text("Archiving keeps it in your history. Deleting can't be undone.")
             }
-            .safetyMoveConfirmation(task: task, pending: $pendingQuadrant)
     }
 
     @ViewBuilder
@@ -66,17 +64,18 @@ struct TaskInteractions: ViewModifier {
                 }
             } label: { Label("Snooze Reminder", systemImage: "bell.badge") }
             Button { showReschedule = true } label: { Label("Reschedule…", systemImage: "calendar") }
-            Menu {
-                ForEach(Quadrant.allCases) { q in
-                    Button {
-                        if task.category.isSafetyCritical && !q.isImportant {
-                            pendingQuadrant = q
-                        } else {
-                            TaskActions.setQuadrant(task, q, in: context)
-                        }
-                    } label: { Label("\(q.code) · \(q.title)", systemImage: q.systemImage) }
+            if !(task.dueDate.map { Calendar.current.isDateInToday($0) } ?? false) {
+                Button { TaskActions.reschedule(task, to: Date(), in: context) } label: {
+                    Label("Due today", systemImage: "calendar.badge.exclamationmark")
                 }
-            } label: { Label("Move to Quadrant", systemImage: "square.grid.2x2") }
+            }
+            Menu {
+                ForEach(TaskPriority.allCases) { p in
+                    Button { TaskActions.setPriority(task, p, in: context) } label: {
+                        Label(p.title, systemImage: task.priority == p ? "checkmark" : "flag")
+                    }
+                }
+            } label: { Label("Priority", systemImage: "flag") }
             Button {
                 if !TaskActions.toggleFocus(task, in: context) { router.showToast("You already have 3 priorities today") }
             } label: {
@@ -104,42 +103,6 @@ struct TaskInteractions: ViewModifier {
 
 extension View {
     func taskInteractions(_ task: TaskItem) -> some View { modifier(TaskInteractions(task: task)) }
-}
-
-/// Asks before moving a safety or compliance task into a "not important" quadrant.
-struct SafetyMoveConfirmation: ViewModifier {
-    let task: TaskItem
-    @Binding var pending: Quadrant?
-    @Environment(\.modelContext) private var context
-
-    func body(content: Content) -> some View {
-        content.confirmationDialog(
-            "Safety & compliance work is always treated as important.",
-            isPresented: Binding(get: { pending != nil }, set: { if !$0 { pending = nil } }),
-            titleVisibility: .visible
-        ) {
-            if let q = pending {
-                Button("Move to \(q.code) \(q.title) anyway") {
-                    TaskActions.setQuadrant(task, q, in: context)
-                    pending = nil
-                }
-                Button("Keep it important") {
-                    let keep = Quadrant(urgent: q.isUrgent, important: true)
-                    TaskActions.setQuadrant(task, keep, in: context)
-                    pending = nil
-                }
-            }
-            Button("Cancel", role: .cancel) { pending = nil }
-        } message: {
-            Text("A distant deadline doesn't make it unimportant.")
-        }
-    }
-}
-
-extension View {
-    func safetyMoveConfirmation(task: TaskItem, pending: Binding<Quadrant?>) -> some View {
-        modifier(SafetyMoveConfirmation(task: task, pending: pending))
-    }
 }
 
 /// Quick reschedule choices plus a full date picker.

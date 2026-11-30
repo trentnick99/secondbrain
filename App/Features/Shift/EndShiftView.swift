@@ -61,7 +61,6 @@ struct EndShiftView: View {
                 shiftSection("Outstanding associate commitments", items(review.outstandingCommitments).filter { t in !carryCandidates.contains { $0.id == t.id } })
                 delegatedSection(items(review.awaitingConfirmation))
                 shiftSection("Upcoming deadlines", items(review.upcomingDeadlines))
-                shiftSection("Important Q2 work", items(review.importantQ2))
 
                 Section {
                     ForEach(items(review.suggestedTomorrow)) { task in
@@ -85,7 +84,7 @@ struct EndShiftView: View {
 
                 Section("Completed today · \(review.completedToday.count)") {
                     if showCompleted {
-                        ForEach(items(review.completedToday)) { TaskRowView(task: $0, showQuadrant: false) }
+                        ForEach(items(review.completedToday)) { TaskRowView(task: $0) }
                     } else if !review.completedToday.isEmpty {
                         Button("Show completed") { showCompleted = true }
                     } else {
