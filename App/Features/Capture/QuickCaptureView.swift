@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
 import SecondBrainCore
@@ -20,6 +21,10 @@ struct QuickCaptureView: View {
     @State private var textBeforeDictation = ""
     @State private var showAdjust = false
     @State private var saveTrigger = 0
+    /// Photos waiting to be added to the note when it's saved. Only a count is shown here.
+    @State private var pendingPhotos: [UIImage] = []
+    @State private var photoItems: [PhotosPickerItem] = []
+    @State private var showCamera = false
     @FocusState private var focused: Bool
 
     private let parser = NaturalLanguageParser()
@@ -31,6 +36,7 @@ struct QuickCaptureView: View {
                     inputField
                     SensitiveContentNotice(text: text)
                     kindChips
+                    if draft.createsNote || !pendingPhotos.isEmpty { photoRow }
                     if !draft.isEmpty {
                         InterpretationCard(draft: draft, onAdjust: { showAdjust = true })
                         if draft.needsReview { ambiguityList }
@@ -78,8 +84,60 @@ struct QuickCaptureView: View {
             guard !newValue.isEmpty else { return }
             text = textBeforeDictation.isEmpty ? newValue : textBeforeDictation + " " + newValue
         }
+        .onChange(of: photoItems) { _, items in
+            guard !items.isEmpty else { return }
+            Task {
+                for item in items {
+                    if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
+                        pendingPhotos.append(NotePhotoStore.downscaled(image))
+                    }
+                }
+                photoItems = []
+            }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker { image in pendingPhotos.append(NotePhotoStore.downscaled(image)) }
+                .ignoresSafeArea()
+        }
         .onDisappear { speech.reset() }
         .sensoryFeedback(.success, trigger: saveTrigger)
+    }
+
+    /// Add photos to a note while writing it. No thumbnails: a picture only ever shows inside the saved note.
+    private var photoRow: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                PhotosPicker(selection: $photoItems, maxSelectionCount: max(1, 6 - pendingPhotos.count), matching: .images) {
+                    Label("Add photo", systemImage: "photo.on.rectangle")
+                }
+                .disabled(pendingPhotos.count >= 6)
+                .accessibilityIdentifier("capturePhotoLibrary")
+                if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                    Button { showCamera = true } label: { Label("Take photo", systemImage: "camera") }
+                        .disabled(pendingPhotos.count >= 6)
+                        .accessibilityIdentifier("capturePhotoCamera")
+                }
+                Spacer(minLength: 0)
+            }
+            .font(.subheadline.weight(.semibold))
+            .buttonStyle(.bordered)
+            if !pendingPhotos.isEmpty {
+                HStack {
+                    Label("\(pendingPhotos.count) photo\(pendingPhotos.count == 1 ? "" : "s") will be added to the note",
+                          systemImage: "paperclip")
+                        .font(.footnote)
+                        .foregroundStyle(draft.createsNote ? Color.secondary : Theme.warning)
+                    Spacer(minLength: 8)
+                    Button("Remove") { pendingPhotos = [] }
+                        .font(.footnote.weight(.semibold))
+                        .accessibilityIdentifier("capturePhotoRemove")
+                }
+                if !draft.createsNote {
+                    Text("Photos are kept only with notes. Choose Note to keep them.")
+                        .font(.footnote).foregroundStyle(Theme.warning)
+                }
+            }
+        }
     }
 
     // MARK: Input
@@ -213,7 +271,14 @@ struct QuickCaptureView: View {
         speech.reset()
         if let result = CaptureSaver.save(draft, in: context) {
             saveTrigger += 1
-            router.showToast(result.confirmation)
+            var message = result.confirmation
+            if case .note(let note) = result, !pendingPhotos.isEmpty {
+                let saved = pendingPhotos.filter { (try? NotePhotoStore.add($0, to: note.id)) != nil }.count
+                message = saved == pendingPhotos.count
+                    ? "\(message) with \(saved) photo\(saved == 1 ? "" : "s")"
+                    : "\(message). Couldn't add \(pendingPhotos.count - saved) photo\(pendingPhotos.count - saved == 1 ? "" : "s")"
+            }
+            router.showToast(message)
         }
         dismiss()
     }
@@ -222,7 +287,7 @@ struct QuickCaptureView: View {
         speech.reset()
         if CaptureSaver.saveToInbox(text, in: context) != nil {
             saveTrigger += 1
-            router.showToast("Saved to Inbox")
+            router.showToast(pendingPhotos.isEmpty ? "Saved to Inbox" : "Saved to Inbox without photos; they're kept only with notes")
         }
         dismiss()
     }

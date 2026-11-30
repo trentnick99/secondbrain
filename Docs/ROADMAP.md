@@ -8,6 +8,7 @@
 - **Build 16:** a calmer Home that fits on about one screen: one line of counts, one status line, compact tools, today's top 3, a single Next up list of five, and pinned notes. Reminders, My area, the week, season events and finished work stay in Tasks, the planner and the Season planner.
 - **Build 17:** Capture catches "due today" wording (ASAP, this shift, before close, before lunch, before the truck, tdy, safety hazards) and says why; the Eisenhower matrix is removed in favor of due date, time and priority.
 - **Build 19:** photos in notes, shown only inside the open note.
+- **Build 20:** photo buttons in Capture while writing a note, not only in a saved note.
 
 ## Next
 

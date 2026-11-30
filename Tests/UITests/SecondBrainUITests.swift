@@ -208,6 +208,21 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Notes"].isSelected, "See all opens Notes")
     }
 
+    func testPhotoButtonsAreWhereYouWriteAndOpenNotes() throws {
+        app.tabBars.buttons["Notes"].tap()
+        let plus = app.buttons["quickCaptureButton"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+        plus.tap()
+        XCTAssertTrue(app.buttons["capturePhotoLibrary"].firstMatch.waitForExistence(timeout: 5), "Writing a note offers Add photo")
+        app.buttons["Cancel"].firstMatch.tap()
+
+        let note = element(containing: "Weekly huddle")
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        note.tap()
+        let library = app.descendants(matching: .any)["notePhotoLibrary"].firstMatch
+        XCTAssertTrue(scrollTo(library), "An open note offers Add from library")
+    }
+
     func testHomeKeepsToWhatNeedsYouNow() throws {
         XCTAssertTrue(app.descendants(matching: .any)["homeSummary"].waitForExistence(timeout: 5), "Today's counts are in the header")
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["nextUpCard"].firstMatch), "One Next up list")
