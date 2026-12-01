@@ -221,9 +221,12 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["photoLibrary"].firstMatch), "An open note offers Add from library")
 
         app.tabBars.buttons["Tasks"].tap()
-        let firstTask = app.cells.element(boundBy: 1)   // the first cell is the filter bar
-        XCTAssertTrue(firstTask.waitForExistence(timeout: 5))
-        firstTask.tap()
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Today")).firstMatch
+        if today.waitForExistence(timeout: 5) { today.tap() }
+        let task = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Reprint missing shelf labels")).firstMatch
+        XCTAssertTrue(scrollTo(task), "A sample task due today is listed")
+        task.tap()
+        XCTAssertTrue(app.navigationBars["Task"].waitForExistence(timeout: 5), "The task opens")
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["photoLibrary"].firstMatch), "An open task offers Add from library")
     }
 
