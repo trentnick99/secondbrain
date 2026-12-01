@@ -1,5 +1,14 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-01 (build 21: camera button in Capture, photos on tasks)
+
+| Suite | Result |
+|---|---|
+| Compile, SwiftLint, engine, SwiftData integration (including the photo store tests) | ✅ run 46550510762 |
+| **SecondBrainUITests** | ✅ 21 / 21 (run 46554999273), including Capture's camera button for a task and the Photos section in an open task and note. The first run's test picked the filter bar instead of a task; it now opens a task by its title. |
+| Signed release + TestFlight upload | ✅ **Build 21 uploaded** (run 46557306543) |
+| On-device checks still to do | Take a photo from Capture, save as a task, and see it inside the task only; library pick; app switcher cover |
+
 ## Cloud Mac (GitHub Actions) — 2026-11-30 (build 20: photos while writing a note)
 
 | Suite | Result |
