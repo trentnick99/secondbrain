@@ -2,29 +2,31 @@ import PhotosUI
 import SwiftUI
 import UIKit
 
-/// The Photos section of an open note: thumbnails, Add from library, Take photo. This is the only
-/// place photos appear. While the app isn't active (the app switcher), they're covered.
-struct NotePhotosSection: View {
-    let noteID: UUID
+/// The Photos section of an open task or note: thumbnails, Add from library, Take photo. This is the
+/// only place photos appear. While the app isn't active (the app switcher), they're covered.
+struct PhotosSection: View {
+    let itemID: UUID
+    /// "task" or "note", for the footer.
+    var itemName = "note"
     var onChange: () -> Void = {}
     @Environment(\.scenePhase) private var scenePhase
     @Environment(AppRouter.self) private var router
     @State private var photos: [URL] = []
     @State private var pickerItems: [PhotosPickerItem] = []
     @State private var showCamera = false
-    @State private var viewing: NotePhotoRef?
+    @State private var viewing: PhotoRef?
 
     var body: some View {
         Section {
             if !photos.isEmpty {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
                     ForEach(Array(photos.enumerated()), id: \.element) { index, url in
-                        Button { viewing = NotePhotoRef(url: url) } label: {
-                            NotePhotoThumbnail(url: url, hidden: scenePhase != .active)
+                        Button { viewing = PhotoRef(url: url) } label: {
+                            PhotoThumbnail(url: url, hidden: scenePhase != .active)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Photo \(index + 1) of \(photos.count)")
-                        .accessibilityIdentifier("notePhoto-\(index)")
+                        .accessibilityIdentifier("photo-\(index)")
                     }
                 }
                 .padding(.vertical, 4)
@@ -32,15 +34,15 @@ struct NotePhotosSection: View {
             PhotosPicker(selection: $pickerItems, maxSelectionCount: 6, matching: .images) {
                 Label("Add from library", systemImage: "photo.on.rectangle")
             }
-            .accessibilityIdentifier("notePhotoLibrary")
+            .accessibilityIdentifier("photoLibrary")
             if UIImagePickerController.isSourceTypeAvailable(.camera) {
                 Button { showCamera = true } label: { Label("Take photo", systemImage: "camera") }
-                    .accessibilityIdentifier("notePhotoCamera")
+                    .accessibilityIdentifier("photoCamera")
             }
         } header: {
             Text("Photos")
         } footer: {
-            Text("Photos stay on this iPhone inside this note. They don't show in note lists, on Home, in sharing or in backups. Don't photograph associates, customers or confidential screens, and follow your store's photo policy.")
+            Text("Photos stay on this iPhone inside this \(itemName). They don't show in lists, on Home, in widgets, sharing or backups. Don't photograph associates, customers or confidential screens, and follow your store's photo policy.")
         }
         .onAppear(perform: reload)
         .onChange(of: pickerItems) { _, items in
@@ -49,7 +51,7 @@ struct NotePhotosSection: View {
                 var failed = 0
                 for item in items {
                     if let data = try? await item.loadTransferable(type: Data.self),
-                       (try? NotePhotoStore.add(imageData: data, to: noteID)) != nil {
+                       (try? PhotoStore.add(imageData: data, to: itemID)) != nil {
                         continue
                     }
                     failed += 1
@@ -62,15 +64,15 @@ struct NotePhotosSection: View {
         }
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { image in
-                if (try? NotePhotoStore.add(image, to: noteID)) == nil { router.showToast("Couldn't save that photo") }
+                if (try? PhotoStore.add(image, to: itemID)) == nil { router.showToast("Couldn't save that photo") }
                 reload()
                 onChange()
             }
             .ignoresSafeArea()
         }
         .sheet(item: $viewing) { ref in
-            NotePhotoViewer(url: ref.url) {
-                NotePhotoStore.delete(ref.url)
+            PhotoViewer(url: ref.url) {
+                PhotoStore.delete(ref.url)
                 reload()
                 onChange()
             }
@@ -78,17 +80,17 @@ struct NotePhotosSection: View {
     }
 
     private func reload() {
-        photos = NotePhotoStore.photos(for: noteID)
+        photos = PhotoStore.photos(for: itemID)
     }
 }
 
-struct NotePhotoRef: Identifiable {
+struct PhotoRef: Identifiable {
     let url: URL
     var id: String { url.path }
 }
 
 /// A square thumbnail, made small off the main thread so a big photo doesn't stall scrolling.
-struct NotePhotoThumbnail: View {
+struct PhotoThumbnail: View {
     let url: URL
     let hidden: Bool
     @State private var image: UIImage?
@@ -115,7 +117,7 @@ struct NotePhotoThumbnail: View {
 }
 
 /// One photo, full size, with Delete (asks first).
-struct NotePhotoViewer: View {
+struct PhotoViewer: View {
     let url: URL
     let onDelete: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -127,7 +129,7 @@ struct NotePhotoViewer: View {
             Group {
                 if scenePhase == .active, let image = UIImage(contentsOfFile: url.path) {
                     Image(uiImage: image).resizable().scaledToFit()
-                        .accessibilityLabel("Note photo")
+                        .accessibilityLabel("Photo")
                 } else {
                     Image(systemName: "eye.slash").font(.largeTitle).foregroundStyle(.secondary)
                 }
@@ -138,7 +140,7 @@ struct NotePhotoViewer: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 ToolbarItem(placement: .destructiveAction) {
                     Button(role: .destructive) { confirmDelete = true } label: { Label("Delete", systemImage: "trash") }
-                        .accessibilityIdentifier("notePhotoDelete")
+                        .accessibilityIdentifier("photoDelete")
                 }
             }
             .confirmationDialog("Delete this photo?", isPresented: $confirmDelete, titleVisibility: .visible) {

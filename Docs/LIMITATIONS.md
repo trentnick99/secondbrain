@@ -22,7 +22,7 @@
 - **Calendar:** read-only display, conflict warnings and add-on-request. There's no two-way task↔calendar sync.
 - **iCloud sync** is wired and the model is CloudKit-compatible, but it's compiled out of TestFlight builds (the Settings toggle is hidden) and hasn't been exercised across two devices.
 - **No AI.** Briefings, suggestions and the weekly review come from built-in rules. That keeps them predictable and offline, but they won't rephrase things or understand unusual wording.
-- **Note photos aren't in Coach Spark backups.** Restoring a backup brings back notes without their photos. An iPhone backup or transfer to a new phone keeps them.
+- **Photos aren't in Coach Spark backups.** Restoring a backup brings back tasks and notes without their photos. An iPhone backup or transfer to a new phone keeps them.
 - **Standards check-offs read simple limits.** A reading is judged automatically only when the standard reads like "-10°F or colder", "33–38°F" or "135°F or hotter". Anything else asks you whether it's within the standard. Readings are a personal record, not an official temperature log.
 - **Week start** defaults to Saturday, since many retail schedules run Saturday–Friday. Change it in Settings.
 - **Store Terms is unofficial.** The reference was compiled from public employee discussions and retail references. Terms change and vary by store and market; entries are tagged older, informal or "varies" where known. Edit `StoreGlossary.swift` to correct or add terms.

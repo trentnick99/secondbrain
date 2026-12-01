@@ -21,7 +21,7 @@ struct QuickCaptureView: View {
     @State private var textBeforeDictation = ""
     @State private var showAdjust = false
     @State private var saveTrigger = 0
-    /// Photos waiting to be added to the note when it's saved. Only a count is shown here.
+    /// Photos waiting to be added to whatever is saved. Only a count is shown here.
     @State private var pendingPhotos: [UIImage] = []
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showCamera = false
@@ -36,7 +36,7 @@ struct QuickCaptureView: View {
                     inputField
                     SensitiveContentNotice(text: text)
                     kindChips
-                    if draft.createsNote || !pendingPhotos.isEmpty { photoRow }
+                    if !pendingPhotos.isEmpty { photoStatus }
                     if !draft.isEmpty {
                         InterpretationCard(draft: draft, onAdjust: { showAdjust = true })
                         if draft.needsReview { ambiguityList }
@@ -89,55 +89,72 @@ struct QuickCaptureView: View {
             Task {
                 for item in items {
                     if let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) {
-                        pendingPhotos.append(NotePhotoStore.downscaled(image))
+                        pendingPhotos.append(PhotoStore.downscaled(image))
                     }
                 }
                 photoItems = []
             }
         }
         .fullScreenCover(isPresented: $showCamera) {
-            CameraPicker { image in pendingPhotos.append(NotePhotoStore.downscaled(image)) }
+            CameraPicker { image in pendingPhotos.append(PhotoStore.downscaled(image)) }
                 .ignoresSafeArea()
         }
         .onDisappear { speech.reset() }
         .sensoryFeedback(.success, trigger: saveTrigger)
     }
 
-    /// Add photos to a note while writing it. No thumbnails: a picture only ever shows inside the saved note.
-    private var photoRow: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
-                PhotosPicker(selection: $photoItems, maxSelectionCount: max(1, 6 - pendingPhotos.count), matching: .images) {
-                    Label("Add photo", systemImage: "photo.on.rectangle")
-                }
-                .disabled(pendingPhotos.count >= 6)
-                .accessibilityIdentifier("capturePhotoLibrary")
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button { showCamera = true } label: { Label("Take photo", systemImage: "camera") }
-                        .disabled(pendingPhotos.count >= 6)
-                        .accessibilityIdentifier("capturePhotoCamera")
-                }
-                Spacer(minLength: 0)
+    /// How many photos will be saved with this capture. No thumbnails: a picture only ever shows
+    /// inside the saved task or note.
+    private var photoStatus: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                Label("\(pendingPhotos.count) photo\(pendingPhotos.count == 1 ? "" : "s") will be saved with this",
+                      systemImage: "paperclip")
+                    .font(.footnote.weight(.semibold))
+                    .foregroundStyle(draft.recurrence == nil ? Color.secondary : Theme.warning)
+                    .accessibilityIdentifier("capturePhotoCount")
+                Spacer(minLength: 8)
+                Button("Remove") { pendingPhotos = [] }
+                    .font(.footnote.weight(.semibold))
+                    .accessibilityIdentifier("capturePhotoRemove")
             }
-            .font(.subheadline.weight(.semibold))
-            .buttonStyle(.bordered)
-            if !pendingPhotos.isEmpty {
-                HStack {
-                    Label("\(pendingPhotos.count) photo\(pendingPhotos.count == 1 ? "" : "s") will be added to the note",
-                          systemImage: "paperclip")
-                        .font(.footnote)
-                        .foregroundStyle(draft.createsNote ? Color.secondary : Theme.warning)
-                    Spacer(minLength: 8)
-                    Button("Remove") { pendingPhotos = [] }
-                        .font(.footnote.weight(.semibold))
-                        .accessibilityIdentifier("capturePhotoRemove")
-                }
-                if !draft.createsNote {
-                    Text("Photos are kept only with notes. Choose Note to keep them.")
-                        .font(.footnote).foregroundStyle(Theme.warning)
-                }
+            if draft.recurrence != nil {
+                Text("Photos aren't kept with repeating tasks. Remove the repeat to keep them.")
+                    .font(.footnote).foregroundStyle(Theme.warning)
             }
         }
+        .padding(.horizontal, 4)
+    }
+
+    /// Camera button in the bottom bar: take a photo or pick from the library, for any kind of capture.
+    private var photoButton: some View {
+        Menu {
+            if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                Button { showCamera = true } label: { Label("Take photo", systemImage: "camera") }
+                    .accessibilityIdentifier("capturePhotoCamera")
+            }
+            PhotosPicker(selection: $photoItems, maxSelectionCount: max(1, 6 - pendingPhotos.count), matching: .images) {
+                Label("Choose from library", systemImage: "photo.on.rectangle")
+            }
+            .accessibilityIdentifier("capturePhotoLibrary")
+        } label: {
+            Image(systemName: pendingPhotos.isEmpty ? "camera.fill" : "camera.badge.ellipsis")
+                .font(.title3)
+                .frame(width: 52, height: 52)
+                .background(Theme.surfaceRaised, in: Circle())
+                .foregroundStyle(Color.primary)
+                .overlay(alignment: .topTrailing) {
+                    if !pendingPhotos.isEmpty {
+                        Text("\(pendingPhotos.count)")
+                            .font(.caption2.weight(.bold)).foregroundStyle(.white)
+                            .frame(minWidth: 18, minHeight: 18)
+                            .background(Theme.accent, in: Circle())
+                    }
+                }
+        }
+        .disabled(pendingPhotos.count >= 6)
+        .accessibilityLabel(pendingPhotos.isEmpty ? "Add a photo" : "Add a photo, \(pendingPhotos.count) added")
+        .accessibilityIdentifier("capturePhotoMenu")
     }
 
     // MARK: Input
@@ -211,7 +228,7 @@ struct QuickCaptureView: View {
     }
 
     private var bottomBar: some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             Button {
                 if !speech.isListening { textBeforeDictation = text }
                 Task { await speech.toggle() }
@@ -223,6 +240,8 @@ struct QuickCaptureView: View {
                     .foregroundStyle(speech.isListening ? Color.white : Color.primary)
             }
             .accessibilityLabel(speech.isListening ? "Stop voice capture" : "Start voice capture")
+
+            photoButton
 
             Button {
                 saveToInbox()
@@ -272,22 +291,30 @@ struct QuickCaptureView: View {
         if let result = CaptureSaver.save(draft, in: context) {
             saveTrigger += 1
             var message = result.confirmation
-            if case .note(let note) = result, !pendingPhotos.isEmpty {
-                let saved = pendingPhotos.filter { (try? NotePhotoStore.add($0, to: note.id)) != nil }.count
-                message = saved == pendingPhotos.count
-                    ? "\(message) with \(saved) photo\(saved == 1 ? "" : "s")"
-                    : "\(message). Couldn't add \(pendingPhotos.count - saved) photo\(pendingPhotos.count - saved == 1 ? "" : "s")"
+            switch result {
+            case .note(let note): message = attachPhotos(to: note.id, message)
+            case .task(let task): message = attachPhotos(to: task.id, message)
+            case .series: if !pendingPhotos.isEmpty { message += ". Photos aren't kept with repeating tasks" }
             }
             router.showToast(message)
         }
         dismiss()
     }
 
+    /// Saves the waiting photos with the new task or note and says how it went.
+    private func attachPhotos(to id: UUID, _ message: String) -> String {
+        guard !pendingPhotos.isEmpty else { return message }
+        let saved = pendingPhotos.filter { (try? PhotoStore.add($0, to: id)) != nil }.count
+        let failed = pendingPhotos.count - saved
+        if failed == 0 { return "\(message) with \(saved) photo\(saved == 1 ? "" : "s")" }
+        return "\(message). Couldn't add \(failed) photo\(failed == 1 ? "" : "s")"
+    }
+
     private func saveToInbox() {
         speech.reset()
-        if CaptureSaver.saveToInbox(text, in: context) != nil {
+        if let task = CaptureSaver.saveToInbox(text, in: context) {
             saveTrigger += 1
-            router.showToast(pendingPhotos.isEmpty ? "Saved to Inbox" : "Saved to Inbox without photos; they're kept only with notes")
+            router.showToast(attachPhotos(to: task.id, "Saved to Inbox"))
         }
         dismiss()
     }

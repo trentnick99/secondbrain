@@ -22,6 +22,7 @@ struct TaskDetailView: View {
     var body: some View {
         Form {
             titleSection
+            PhotosSection(itemID: task.id, itemName: "task") { task.updatedAt = Date() }
             statusSection
             scheduleSection
             peopleSection
@@ -71,6 +72,7 @@ struct TaskDetailView: View {
         }
         .confirmationDialog("Delete this task permanently?", isPresented: $confirmDelete, titleVisibility: .visible) {
             Button("Delete", role: .destructive) {
+                PhotoStore.deleteAll(for: task.id)
                 TaskActions.delete(task, in: context)
                 dismiss()
             }

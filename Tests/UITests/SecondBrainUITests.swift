@@ -208,19 +208,23 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Notes"].isSelected, "See all opens Notes")
     }
 
-    func testPhotoButtonsAreWhereYouWriteAndOpenNotes() throws {
-        app.tabBars.buttons["Notes"].tap()
-        let plus = app.buttons["quickCaptureButton"].firstMatch
-        XCTAssertTrue(plus.waitForExistence(timeout: 5))
-        plus.tap()
-        XCTAssertTrue(app.buttons["capturePhotoLibrary"].firstMatch.waitForExistence(timeout: 5), "Writing a note offers Add photo")
+    func testPhotoButtonIsInCaptureAndInOpenTasksAndNotes() throws {
+        tapTool("capture")
+        XCTAssertTrue(app.buttons["capturePhotoMenu"].firstMatch.waitForExistence(timeout: 5),
+                      "Capture has a camera button for anything, not only notes")
         app.buttons["Cancel"].firstMatch.tap()
 
+        app.tabBars.buttons["Notes"].tap()
         let note = element(containing: "Weekly huddle")
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         note.tap()
-        let library = app.descendants(matching: .any)["notePhotoLibrary"].firstMatch
-        XCTAssertTrue(scrollTo(library), "An open note offers Add from library")
+        XCTAssertTrue(scrollTo(app.descendants(matching: .any)["photoLibrary"].firstMatch), "An open note offers Add from library")
+
+        app.tabBars.buttons["Tasks"].tap()
+        let firstTask = app.cells.element(boundBy: 1)   // the first cell is the filter bar
+        XCTAssertTrue(firstTask.waitForExistence(timeout: 5))
+        firstTask.tap()
+        XCTAssertTrue(scrollTo(app.descendants(matching: .any)["photoLibrary"].firstMatch), "An open task offers Add from library")
     }
 
     func testHomeKeepsToWhatNeedsYouNow() throws {

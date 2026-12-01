@@ -65,7 +65,7 @@ struct NotesListView: View {
                                 titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
                     if let note = pendingDelete {
-                        NotePhotoStore.deleteAll(for: note.id)
+                        PhotoStore.deleteAll(for: note.id)
                         context.delete(note)
                         TaskActions.save(context)
                     }

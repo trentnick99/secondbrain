@@ -367,7 +367,10 @@ struct InboxTriageSheet: View {
             .sheet(isPresented: $showAdjust) { CaptureAdjustSheet(draft: $draft, associates: associates) }
             .confirmationDialog("Delete this Inbox item?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Delete", role: .destructive) {
-                    if let task = current { TaskActions.delete(task, in: context) }
+                    if let task = current {
+                        PhotoStore.deleteAll(for: task.id)
+                        TaskActions.delete(task, in: context)
+                    }
                     next()
                 }
             }

@@ -28,7 +28,7 @@ struct NoteEditorView: View {
                 SensitiveContentNotice(text: note.title + "\n" + note.body)
             }
 
-            NotePhotosSection(noteID: note.id) { note.updatedAt = Date() }
+            PhotosSection(itemID: note.id, itemName: "note") { note.updatedAt = Date() }
 
             Section("Checklist") {
                 ForEach(note.sortedChecklist) { item in
@@ -154,9 +154,9 @@ struct NoteEditorView: View {
             && note.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && (note.checklist ?? []).isEmpty
             && (note.linkedTasks ?? []).isEmpty
-            && !NotePhotoStore.hasPhotos(note.id)
+            && !PhotoStore.hasPhotos(note.id)
         if isEmpty {
-            NotePhotoStore.deleteAll(for: note.id)
+            PhotoStore.deleteAll(for: note.id)
             context.delete(note)
         } else if let person = note.associate, note.createdAt > Date().addingTimeInterval(-600),
                   !(person.activity ?? []).contains(where: { $0.summary == "Note: \(note.displayTitle)" }) {

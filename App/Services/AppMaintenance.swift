@@ -38,9 +38,13 @@ enum AppMaintenance {
         WidgetCenter.shared.reloadAllTimelines()
         ShiftActivityController.refresh(in: context)
         WatchSyncService.shared.push()
-        // Photos of notes that were deleted some other way (a restore, Delete all data) don't linger.
-        if let notes = try? context.fetch(FetchDescriptor<Note>()) {
-            NotePhotoStore.removeOrphans(keeping: Set(notes.map(\.id)))
+        // Photos of tasks and notes deleted some other way (a widget, a restore) don't linger.
+        var taskIDs = FetchDescriptor<TaskItem>()
+        taskIDs.propertiesToFetch = [\.id]
+        var noteIDs = FetchDescriptor<Note>()
+        noteIDs.propertiesToFetch = [\.id]
+        if let tasks = try? context.fetch(taskIDs), let notes = try? context.fetch(noteIDs) {
+            PhotoStore.removeOrphans(keeping: Set(tasks.map(\.id) + notes.map(\.id)))
         }
         scheduleBackgroundRefresh()
         await ShiftPlanNotifier.reschedule()

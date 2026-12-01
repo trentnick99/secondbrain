@@ -8,7 +8,7 @@ import XCTest
 /// Note photos: kept small, stripped of where they were taken, one folder per note, and removed
 /// with the note or with Delete all data.
 @MainActor
-final class NotePhotoTests: XCTestCase {
+final class PhotoStoreTests: XCTestCase {
     private var root: URL!
 
     override func setUpWithError() throws {
@@ -47,15 +47,15 @@ final class NotePhotoTests: XCTestCase {
 
     func testAPhotoIsKeptSmallAndInItsNotesFolder() throws {
         let note = UUID()
-        let url = try NotePhotoStore.add(photo(width: 4032, height: 3024), to: note, root: root)
+        let url = try PhotoStore.add(photo(width: 4032, height: 3024), to: note, root: root)
         let props = try properties(url)
         let width = try XCTUnwrap(props[kCGImagePropertyPixelWidth] as? Int)
         let height = try XCTUnwrap(props[kCGImagePropertyPixelHeight] as? Int)
         XCTAssertEqual(max(width, height), 2048, "The long side is capped")
         XCTAssertEqual(width * 3, height * 4, "The shape is kept")
-        XCTAssertEqual(NotePhotoStore.photos(for: note, root: root), [url])
-        XCTAssertTrue(NotePhotoStore.hasPhotos(note, root: root))
-        XCTAssertFalse(NotePhotoStore.hasPhotos(UUID(), root: root), "Another note has none")
+        XCTAssertEqual(PhotoStore.photos(for: note, root: root), [url])
+        XCTAssertTrue(PhotoStore.hasPhotos(note, root: root))
+        XCTAssertFalse(PhotoStore.hasPhotos(UUID(), root: root), "Another note has none")
     }
 
     func testWhereAPhotoWasTakenIsNotKept() throws {
@@ -64,32 +64,32 @@ final class NotePhotoTests: XCTestCase {
         let before = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
         XCTAssertNotNil(before?[kCGImagePropertyGPSDictionary], "The test photo really has a location")
 
-        let url = try NotePhotoStore.add(imageData: original, to: UUID(), root: root)
+        let url = try PhotoStore.add(imageData: original, to: UUID(), root: root)
         XCTAssertNil(try properties(url)[kCGImagePropertyGPSDictionary], "The saved copy has no location")
     }
 
     func testPhotosAreInTheOrderTheyWereAddedAndCanBeDeleted() throws {
         let note = UUID()
-        let first = try NotePhotoStore.add(photo(width: 100, height: 100), to: note, root: root, now: Date(timeIntervalSince1970: 1_000))
-        let second = try NotePhotoStore.add(photo(width: 100, height: 100), to: note, root: root, now: Date(timeIntervalSince1970: 2_000))
-        XCTAssertEqual(NotePhotoStore.photos(for: note, root: root), [first, second])
-        NotePhotoStore.delete(first)
-        XCTAssertEqual(NotePhotoStore.photos(for: note, root: root), [second])
-        NotePhotoStore.deleteAll(for: note, root: root)
-        XCTAssertTrue(NotePhotoStore.photos(for: note, root: root).isEmpty)
+        let first = try PhotoStore.add(photo(width: 100, height: 100), to: note, root: root, now: Date(timeIntervalSince1970: 1_000))
+        let second = try PhotoStore.add(photo(width: 100, height: 100), to: note, root: root, now: Date(timeIntervalSince1970: 2_000))
+        XCTAssertEqual(PhotoStore.photos(for: note, root: root), [first, second])
+        PhotoStore.delete(first)
+        XCTAssertEqual(PhotoStore.photos(for: note, root: root), [second])
+        PhotoStore.deleteAll(for: note, root: root)
+        XCTAssertTrue(PhotoStore.photos(for: note, root: root).isEmpty)
     }
 
     func testOrphanedPhotosGoOnlyWhenTheyreOld() throws {
         let kept = UUID(), gone = UUID(), fresh = UUID()
-        for id in [kept, gone, fresh] { try NotePhotoStore.add(photo(width: 50, height: 50), to: id, root: root) }
+        for id in [kept, gone, fresh] { try PhotoStore.add(photo(width: 50, height: 50), to: id, root: root) }
         let old = Date().addingTimeInterval(-3 * 86_400)
         for id in [kept, gone] {
-            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: try XCTUnwrap(NotePhotoStore.folder(for: id, root: root)).path)
+            try FileManager.default.setAttributes([.modificationDate: old], ofItemAtPath: try XCTUnwrap(PhotoStore.folder(for: id, root: root)).path)
         }
-        NotePhotoStore.removeOrphans(keeping: [kept], root: root)
-        XCTAssertTrue(NotePhotoStore.hasPhotos(kept, root: root), "A note that exists keeps its photos")
-        XCTAssertFalse(NotePhotoStore.hasPhotos(gone, root: root), "A deleted note's old photos are removed")
-        XCTAssertTrue(NotePhotoStore.hasPhotos(fresh, root: root), "A note still being written isn't touched")
+        PhotoStore.removeOrphans(keeping: [kept], root: root)
+        XCTAssertTrue(PhotoStore.hasPhotos(kept, root: root), "A note that exists keeps its photos")
+        XCTAssertFalse(PhotoStore.hasPhotos(gone, root: root), "A deleted note's old photos are removed")
+        XCTAssertTrue(PhotoStore.hasPhotos(fresh, root: root), "A note still being written isn't touched")
     }
 
     func testDeleteAllDataRemovesPhotos() throws {
@@ -97,7 +97,7 @@ final class NotePhotoTests: XCTestCase {
         let context = ModelContext(container)
         let note = Note(title: "Endcap", body: "")
         context.insert(note)
-        try NotePhotoStore.add(photo(width: 50, height: 50), to: note.id, root: root)
+        try PhotoStore.add(photo(width: 50, height: 50), to: note.id, root: root)
         let defaults = try XCTUnwrap(UserDefaults(suiteName: "photos-\(UUID())"))
         BackupService.deleteEverything(in: context, defaults: defaults, backupsFolder: nil, photosFolder: root)
         XCTAssertFalse(FileManager.default.fileExists(atPath: root.path), "Every note photo is gone")

@@ -47,7 +47,10 @@ struct TaskInteractions: ViewModifier {
             }
             .sheet(isPresented: $showDelegate) { DelegateSheet(task: task) }
             .confirmationDialog("Delete this task permanently?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) { TaskActions.delete(task, in: context) }
+                Button("Delete", role: .destructive) {
+                    PhotoStore.deleteAll(for: task.id)
+                    TaskActions.delete(task, in: context)
+                }
                 Button("Archive instead") { TaskActions.archive(task, in: context) }
             } message: {
                 Text("Archiving keeps it in your history. Deleting can't be undone.")

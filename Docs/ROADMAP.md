@@ -9,6 +9,7 @@
 - **Build 17:** Capture catches "due today" wording (ASAP, this shift, before close, before lunch, before the truck, tdy, safety hazards) and says why; the Eisenhower matrix is removed in favor of due date, time and priority.
 - **Build 19:** photos in notes, shown only inside the open note.
 - **Build 20:** photo buttons in Capture while writing a note, not only in a saved note.
+- **Build 21:** a camera button in Capture's bottom bar for any capture; photos on tasks as well as notes.
 
 ## Next
 
