@@ -295,9 +295,12 @@ struct TeamPersonRow: View {
                     .strikethrough(person.calledOff)
                     .foregroundStyle(person.name.isEmpty || person.calledOff ? Color.secondary : Color.primary)
                 if person.calledOff {
-                    Label("Called off", systemImage: "person.fill.xmark")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(Theme.warning)
+                    HStack(spacing: 4) {
+                        Image(systemName: "person.fill.xmark").accessibilityHidden(true)
+                        Text("Called off")
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.warning)
                 } else {
                     if let assignment = person.assignmentText {
                         Text(assignment)
@@ -435,6 +438,13 @@ struct TeamPersonEditor: View {
                     Text("Tap to add or take off. Work blocks show this for anyone without an area of their own.")
                 }
                 Section {
+                    Toggle("Called off", isOn: $person.calledOff)
+                        .tint(Theme.warning)
+                        .accessibilityIdentifier("teamPersonCalledOff")
+                } footer: {
+                    Text("Takes them out of this day's blocks. Their areas come back if you turn it off. No reason is kept.")
+                }
+                Section {
                     DatePicker("Starts", selection: startBinding, displayedComponents: .hourAndMinute)
                     DatePicker("Ends", selection: endBinding, displayedComponents: .hourAndMinute)
                 } header: {
@@ -448,13 +458,6 @@ struct TeamPersonEditor: View {
                         DatePicker("Lunch starts", selection: lunchStartBinding, displayedComponents: .hourAndMinute)
                         DatePicker("Lunch ends", selection: lunchEndBinding, displayedComponents: .hourAndMinute)
                     }
-                }
-                Section {
-                    Toggle("Called off", isOn: $person.calledOff)
-                        .tint(Theme.warning)
-                        .accessibilityIdentifier("teamPersonCalledOff")
-                } footer: {
-                    Text("Takes them out of this day's blocks. Their areas come back if you turn it off. No reason is kept.")
                 }
                 if !isNew {
                     Section {

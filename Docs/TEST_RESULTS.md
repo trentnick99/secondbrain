@@ -1,5 +1,16 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-02 (build 24: assignments for the day and call-offs)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 210 / 210, adding 5: an assignment covers work blocks without an area (not huddles), pieces toggle and suggest (most used first, capitals tidied), called-off people leave the blocks but keep their areas, imports keep assignments and call-offs, plans saved before this still open |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 46927201155 |
+| **SecondBrainUITests** | 21 / 22 (run 46927201155, Apple silicon). The planner test added an assignment from a quick pick, then missed the Called off switch, which was below the visible part of the sheet. The switch is now higher in the editor and the test scrolls until it can tap it; rerun pending |
+| Screenshots | ✅ run 46930190203: 25-team-planner shows assignments and a called-off person |
+| Signed release + TestFlight upload | ✅ **Build 24 uploaded** (run 46930168582) |
+| On-device checks still to do | Give someone an assignment with the quick picks; swipe right to mark a call-off and back; share a day |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-02 (build 23: Planner reads the Roster and Schedule screens)
 
 | Suite | Result |

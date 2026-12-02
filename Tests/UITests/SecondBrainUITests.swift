@@ -276,7 +276,17 @@ final class SecondBrainUITests: XCTestCase {
         kai.tap()
         let calledOff = app.switches["teamPersonCalledOff"].firstMatch
         XCTAssertTrue(scrollTo(calledOff), "A call-off can be marked")
-        calledOff.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        var swipes = 0
+        while !calledOff.isHittable && swipes < 4 {
+            app.swipeUp()
+            swipes += 1
+        }
+        let knob = calledOff.switches.firstMatch
+        (knob.exists ? knob : calledOff).tap()
+        if calledOff.value as? String != "1" {
+            calledOff.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(calledOff.value as? String, "1", "Called off is on")
         app.buttons["teamPersonSave"].firstMatch.tap()
         let marked = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "called off")).firstMatch
         XCTAssertTrue(marked.waitForExistence(timeout: 5), "Kai shows as called off")
