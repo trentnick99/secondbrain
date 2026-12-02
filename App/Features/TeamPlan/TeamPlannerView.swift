@@ -61,7 +61,8 @@ struct TeamPlannerView: View {
             .onChange(of: day) { load() }
             .onChange(of: importItem) { _, item in readScreenshot(item) }
             .sheet(item: $personDraft) { draft in
-                TeamPersonEditor(person: draft.entry, isNew: draft.isNew, day: day) { saved in
+                TeamPersonEditor(person: draft.entry, isNew: draft.isNew, day: day,
+                                 suggestions: TeamDayPlan.assignmentSuggestions(from: TeamPlanStore.all().filter { $0.team == team })) { saved in
                     if let index = plan.people.firstIndex(where: { $0.id == saved.id }) {
                         plan.people[index] = saved
                     } else {
@@ -137,11 +138,24 @@ struct TeamPlannerView: View {
                     TeamPersonRow(person: person)
                 }
                 .buttonStyle(.plain)
-            }
-            .onDelete { offsets in
-                let ids = offsets.map { plan.orderedPeople[$0].id }
-                ids.forEach { plan.remove(personID: $0) }
-                save()
+                .swipeActions(edge: .leading) {
+                    Button { toggleCallOff(person.id) } label: {
+                        if person.calledOff {
+                            Label("Back on", systemImage: "person.fill.checkmark")
+                        } else {
+                            Label("Call-off", systemImage: "person.fill.xmark")
+                        }
+                    }
+                    .tint(person.calledOff ? Theme.success : Theme.warning)
+                }
+                .swipeActions(edge: .trailing) {
+                    Button(role: .destructive) {
+                        plan.remove(personID: person.id)
+                        save()
+                    } label: {
+                        Label("Remove", systemImage: "trash")
+                    }
+                }
             }
             PhotosPicker(selection: $importItem, matching: .images) {
                 Label(reading ? "Reading the schedule…" : "Import from a screenshot", systemImage: "text.viewfinder")
@@ -153,9 +167,9 @@ struct TeamPlannerView: View {
             }
             .accessibilityIdentifier("teamAddPerson")
         } header: {
-            Text("Working (\(plan.people.count))")
+            Text("Working (\(plan.working.count))" + (plan.calledOffPeople.isEmpty ? "" : " · \(plan.calledOffPeople.count) called off"))
         } footer: {
-            Text("Import a screenshot of \(team.title)'s daily schedule, with each name and the shift time under it. It's read on this iPhone and the picture isn't kept. Only use a screenshot you're allowed to keep on your phone.")
+            Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off.\n\nImport a screenshot of \(team.title)'s daily schedule, with each name and the shift time under it. It's read on this iPhone and the picture isn't kept. Only use a screenshot you're allowed to keep on your phone.")
         }
     }
 
@@ -215,6 +229,14 @@ struct TeamPlannerView: View {
         return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
+    private func toggleCallOff(_ id: UUID) {
+        guard let index = plan.people.firstIndex(where: { $0.id == id }) else { return }
+        plan.people[index].calledOff.toggle()
+        save()
+        let name = plan.people[index].name
+        router.showToast(plan.people[index].calledOff ? "\(name) called off" : "\(name) is back on")
+    }
+
     private func newPerson() -> RosterEntry {
         let start = plan.people.map(\.start).min() ?? (team == .stock1 ? 7 * 60 : 14 * 60)
         return RosterEntry(name: "", start: start, end: start + 9 * 60)
@@ -267,12 +289,25 @@ struct TeamPersonRow: View {
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(person.name.isEmpty ? "No name" : person.name)
                     .font(.body.weight(.semibold))
-                    .foregroundStyle(person.name.isEmpty ? Color.secondary : Color.primary)
-                if let lunch = person.lunchText {
-                    Text(lunch).font(.caption).foregroundStyle(.secondary)
+                    .strikethrough(person.calledOff)
+                    .foregroundStyle(person.name.isEmpty || person.calledOff ? Color.secondary : Color.primary)
+                if person.calledOff {
+                    Label("Called off", systemImage: "person.fill.xmark")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(Theme.warning)
+                } else {
+                    if let assignment = person.assignmentText {
+                        Text(assignment)
+                            .font(.subheadline.weight(.medium))
+                            .foregroundStyle(Theme.blue)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if let lunch = person.lunchText {
+                        Text(lunch).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
             Spacer(minLength: 8)
@@ -280,6 +315,7 @@ struct TeamPersonRow: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("teamPerson-\(person.name)")
     }
 }
 
@@ -301,6 +337,12 @@ struct TeamBlockRow: View {
                             Text(person.name).font(.subheadline)
                             Spacer(minLength: 8)
                             Text(area).font(.subheadline.weight(.semibold)).multilineTextAlignment(.trailing)
+                        }
+                    } else if let assignment = plan.dayAssignment(for: person.id, in: block) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(person.name).font(.subheadline)
+                            Spacer(minLength: 8)
+                            Text(assignment).font(.subheadline).foregroundStyle(Theme.blue).multilineTextAlignment(.trailing)
                         }
                     }
                 }
@@ -350,14 +392,17 @@ struct TeamPersonEditor: View {
     @State private var hasLunch: Bool
     let isNew: Bool
     let day: Date
+    let suggestions: [String]
     let onSave: (RosterEntry) -> Void
     let onDelete: () -> Void
 
-    init(person: RosterEntry, isNew: Bool, day: Date, onSave: @escaping (RosterEntry) -> Void, onDelete: @escaping () -> Void) {
+    init(person: RosterEntry, isNew: Bool, day: Date, suggestions: [String] = TeamDayPlan.commonAssignments,
+         onSave: @escaping (RosterEntry) -> Void, onDelete: @escaping () -> Void) {
         _person = State(initialValue: person)
         _hasLunch = State(initialValue: person.lunchStart != nil)
         self.isNew = isNew
         self.day = day
+        self.suggestions = suggestions
         self.onSave = onSave
         self.onDelete = onDelete
     }
@@ -370,6 +415,24 @@ struct TeamPersonEditor: View {
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("teamPersonName")
+                }
+                Section {
+                    TextField("Like Throw truck / Breakdown / Pull", text: $person.assignment, axis: .vertical)
+                        .lineLimit(1...3)
+                        .accessibilityIdentifier("teamPersonAssignment")
+                    FlowLayout(spacing: 8) {
+                        ForEach(suggestions, id: \.self) { piece in
+                            Chip(title: piece, isSelected: RosterEntry.contains(piece, in: person.assignment)) {
+                                person.assignment = RosterEntry.toggling(piece, in: person.assignment)
+                            }
+                            .accessibilityIdentifier("teamAssignmentChip-\(piece)")
+                        }
+                    }
+                    .padding(.vertical, 4)
+                } header: {
+                    Text("Assignment for the day")
+                } footer: {
+                    Text("Tap to add or take off. Work blocks show this for anyone without an area of their own.")
                 }
                 Section {
                     DatePicker("Starts", selection: startBinding, displayedComponents: .hourAndMinute)
@@ -385,6 +448,13 @@ struct TeamPersonEditor: View {
                         DatePicker("Lunch starts", selection: lunchStartBinding, displayedComponents: .hourAndMinute)
                         DatePicker("Lunch ends", selection: lunchEndBinding, displayedComponents: .hourAndMinute)
                     }
+                }
+                Section {
+                    Toggle("Called off", isOn: $person.calledOff)
+                        .tint(Theme.warning)
+                        .accessibilityIdentifier("teamPersonCalledOff")
+                } footer: {
+                    Text("Takes them out of this day's blocks. Their areas come back if you turn it off. No reason is kept.")
                 }
                 if !isNew {
                     Section {
@@ -403,6 +473,7 @@ struct TeamPersonEditor: View {
                     Button("Save") {
                         var saved = person
                         saved.name = saved.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        saved.assignment = saved.assignmentText ?? ""
                         if !hasLunch {
                             saved.lunchStart = nil
                             saved.lunchEnd = nil
@@ -512,7 +583,7 @@ struct TeamBlockEditor: View {
                         ForEach(people) { person in
                             HStack {
                                 Text(person.name)
-                                TextField("Area", text: areaBinding(person.id))
+                                TextField(block.kind == .work ? (person.assignmentText ?? "Area") : "Area", text: areaBinding(person.id))
                                     .multilineTextAlignment(.trailing)
                                     .accessibilityIdentifier("teamArea-\(person.name)")
                             }
@@ -529,7 +600,9 @@ struct TeamBlockEditor: View {
                     } header: {
                         Text("Who's on what")
                     } footer: {
-                        Text("Like \"Aisles 1–6\", \"Dairy\" or \"Backroom\". Leave someone blank if they're off the floor then.")
+                        Text(block.kind == .work
+                             ? "Like \"Aisles 1–6\", \"Dairy\" or \"Backroom\". Leave someone blank to use their assignment for the day."
+                             : "Like \"Aisles 1–6\", \"Dairy\" or \"Backroom\". Leave someone blank if they're off the floor then.")
                     }
                 } else {
                     Section {

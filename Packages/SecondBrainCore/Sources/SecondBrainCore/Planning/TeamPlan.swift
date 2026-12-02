@@ -37,14 +37,64 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
     public var end: Int
     public var lunchStart: Int?
     public var lunchEnd: Int?
+    /// What they're on for the day, like "Throw truck / Breakdown / Pull".
+    public var assignment: String
+    /// Marked out for this day. No reason is kept.
+    public var calledOff: Bool
 
-    public init(id: UUID = UUID(), name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil) {
+    public init(id: UUID = UUID(), name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil,
+                assignment: String = "", calledOff: Bool = false) {
         self.id = id
         self.name = name
         self.start = start
         self.end = max(end, start + 1)
         self.lunchStart = lunchStart
         self.lunchEnd = lunchEnd
+        self.assignment = assignment
+        self.calledOff = calledOff
+    }
+
+    /// Plans saved before assignments and call-offs still open.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        start = try c.decode(Int.self, forKey: .start)
+        end = try c.decode(Int.self, forKey: .end)
+        lunchStart = try c.decodeIfPresent(Int.self, forKey: .lunchStart)
+        lunchEnd = try c.decodeIfPresent(Int.self, forKey: .lunchEnd)
+        assignment = try c.decodeIfPresent(String.self, forKey: .assignment) ?? ""
+        calledOff = try c.decodeIfPresent(Bool.self, forKey: .calledOff) ?? false
+    }
+
+    /// The assignment, or nil when there isn't one.
+    public var assignmentText: String? {
+        let parts = Self.parts(of: assignment)
+        return parts.isEmpty ? nil : parts.joined(separator: " / ")
+    }
+
+    /// The pieces of an assignment: "THROW TRUCK/BREAKDOWN" → ["THROW TRUCK", "BREAKDOWN"].
+    public static func parts(of assignment: String) -> [String] {
+        assignment.split(whereSeparator: { $0 == "/" || $0 == "\n" })
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
+
+    /// Adds a piece to an assignment, or takes it out if it's already there.
+    public static func toggling(_ piece: String, in assignment: String) -> String {
+        var parts = parts(of: assignment)
+        let key = piece.trimmingCharacters(in: .whitespaces).lowercased()
+        guard !key.isEmpty else { return assignment }
+        if let index = parts.firstIndex(where: { $0.lowercased() == key }) {
+            parts.remove(at: index)
+        } else {
+            parts.append(piece.trimmingCharacters(in: .whitespaces))
+        }
+        return parts.joined(separator: " / ")
+    }
+
+    public static func contains(_ piece: String, in assignment: String) -> Bool {
+        parts(of: assignment).contains { $0.lowercased() == piece.trimmingCharacters(in: .whitespaces).lowercased() }
     }
 
     public var shiftText: String { PlanTime.range(start, end) }
@@ -147,8 +197,44 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 
+    /// By start time, with anyone called off at the end.
     public var orderedPeople: [RosterEntry] {
-        people.sorted { $0.start != $1.start ? $0.start < $1.start : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        people.sorted {
+            if $0.calledOff != $1.calledOff { return !$0.calledOff }
+            return $0.start != $1.start ? $0.start < $1.start : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
+    }
+
+    /// Everyone not called off.
+    public var working: [RosterEntry] { orderedPeople.filter { !$0.calledOff } }
+    public var calledOffPeople: [RosterEntry] { orderedPeople.filter(\.calledOff) }
+
+    /// Pieces to offer when typing an assignment: the ones used most in these plans, then common ones.
+    public static func assignmentSuggestions(from plans: [TeamDayPlan], limit: Int = 10) -> [String] {
+        var counts: [String: (text: String, count: Int)] = [:]
+        for plan in plans {
+            for person in plan.people {
+                for part in RosterEntry.parts(of: person.assignment) {
+                    let key = part.lowercased()
+                    let text = counts[key]?.text ?? Self.tidy(part)
+                    counts[key] = (text, (counts[key]?.count ?? 0) + 1)
+                }
+            }
+        }
+        var result = counts.values.sorted { $0.count != $1.count ? $0.count > $1.count : $0.text < $1.text }.map(\.text)
+        for common in commonAssignments where !result.contains(where: { $0.lowercased() == common.lowercased() }) {
+            result.append(common)
+        }
+        return Array(result.prefix(limit))
+    }
+
+    public static let commonAssignments = ["Throw truck", "Breakdown", "Pull", "Process", "Zone", "Cleanup", "Backroom", "Bins"]
+
+    /// "THROW TRUCK" → "Throw truck", so suggestions read the same however they were typed.
+    static func tidy(_ part: String) -> String {
+        guard part == part.uppercased(), part.count > 3 else { return part }
+        let lower = part.lowercased()
+        return lower.prefix(1).uppercased() + lower.dropFirst()
     }
 
     public var orderedBlocks: [TeamBlock] {
@@ -161,7 +247,7 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
     /// schedule, or a lunch or break block they're in) covers the whole block are left out.
     public func onShift(during block: TeamBlock) -> [RosterEntry] {
         orderedPeople.filter { p in
-            guard p.overlaps(block.start, block.end) else { return false }
+            guard !p.calledOff, p.overlaps(block.start, block.end) else { return false }
             guard block.kind.takesAreas else { return true }
             if p.atLunch(for: block.start, block.end) { return false }
             return !blocks.contains { other in
@@ -180,16 +266,22 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
         return picked.isEmpty ? working : working.filter { picked.contains($0.id) }
     }
 
-    /// On shift during a work block or huddle but not given an area.
+    /// On shift during a work block or huddle with nothing to do: no area for the block and, in a
+    /// work block, no assignment for the day.
     public func unassigned(in block: TeamBlock) -> [RosterEntry] {
         guard block.kind.takesAreas else { return [] }
-        let assigned = Set(block.assignments.filter { !$0.area.trimmingCharacters(in: .whitespaces).isEmpty }.map(\.personID))
-        return onShift(during: block).filter { !assigned.contains($0.id) }
+        return onShift(during: block).filter { area(for: $0.id, in: block) == nil && dayAssignment(for: $0.id, in: block) == nil }
     }
 
     public func area(for personID: UUID, in block: TeamBlock) -> String? {
         let area = block.assignments.first { $0.personID == personID }?.area.trimmingCharacters(in: .whitespaces)
         return area?.isEmpty == false ? area : nil
+    }
+
+    /// In a work block where someone has no area of their own, their assignment for the day.
+    public func dayAssignment(for personID: UUID, in block: TeamBlock) -> String? {
+        guard block.kind == .work, area(for: personID, in: block) == nil else { return nil }
+        return person(personID)?.assignmentText
     }
 
     /// A clock time chosen in a picker, placed in the plan's day: for an overnight team, 3:00 AM
@@ -255,8 +347,12 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
         if !people.isEmpty {
             lines.append("")
             lines.append("Working")
-            for p in orderedPeople {
-                lines.append("• \(p.name) \(p.shiftText)" + (p.lunchText.map { " (\($0.lowercased()))" } ?? ""))
+            for p in working {
+                lines.append("• \(p.name) \(p.shiftText)" + (p.lunchText.map { " (\($0.lowercased()))" } ?? "")
+                    + (p.assignmentText.map { " — \($0)" } ?? ""))
+            }
+            if !calledOffPeople.isEmpty {
+                lines.append("Called off: " + calledOffPeople.map(\.name).joined(separator: ", "))
             }
         }
         for block in orderedBlocks {
@@ -264,7 +360,9 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
             lines.append("\(block.timeText) · \(block.displayTitle)")
             if block.kind.takesAreas {
                 for p in onShift(during: block) {
-                    if let area = area(for: p.id, in: block) { lines.append("  \(p.name): \(area)") }
+                    if let area = area(for: p.id, in: block) ?? dayAssignment(for: p.id, in: block) {
+                        lines.append("  \(p.name): \(area)")
+                    }
                 }
                 let open = unassigned(in: block)
                 if !open.isEmpty { lines.append("  Not assigned: " + open.map(\.name).joined(separator: ", ")) }

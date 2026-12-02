@@ -11,6 +11,8 @@
 - **Build 20:** photo buttons in Capture while writing a note, not only in a saved note.
 - **Build 21:** a camera button in Capture's bottom bar for any capture; photos on tasks as well as notes.
 - **Build 22:** the Planner tab for Stock 1 and CAP 2, with schedule screenshot import, time blocks and areas.
+- **Build 23:** screenshot import reads the Roster and Schedule screens (status dots, avatar initials, job titles, a time column beside the name).
+- **Build 24:** an assignment for the day on each person, with quick picks, and a call-off mark that takes them out of the day's blocks.
 
 ## Next
 

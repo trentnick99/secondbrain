@@ -247,8 +247,14 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(name.waitForExistence(timeout: 5))
         name.tap()
         name.typeText("Kai Moreno")
+        hideKeyboard()
+        let pull = app.buttons["teamAssignmentChip-Pull"].firstMatch
+        XCTAssertTrue(scrollTo(pull), "Assignment pieces are offered")
+        pull.tap()
+        XCTAssertEqual(app.textFields["teamPersonAssignment"].firstMatch.value as? String, "Pull", "Tapping a piece adds it")
         app.buttons["teamPersonSave"].firstMatch.tap()
         XCTAssertTrue(element(containing: "Kai Moreno").waitForExistence(timeout: 5), "The person is on the plan")
+        XCTAssertTrue(element(containing: "Pull").exists, "With their assignment")
 
         let addBlock = app.buttons["teamAddBlock"].firstMatch
         XCTAssertTrue(scrollTo(addBlock))
@@ -264,6 +270,16 @@ final class SecondBrainUITests: XCTestCase {
         app.buttons["teamBlockSave"].firstMatch.tap()
         XCTAssertTrue(scrollTo(element(containing: "Price changes")), "The block is on the plan")
         XCTAssertTrue(element(containing: "Pets").exists, "With Kai's area")
+
+        let kai = app.descendants(matching: .any)["teamPerson-Kai Moreno"].firstMatch
+        XCTAssertTrue(scrollTo(kai, up: true))
+        kai.tap()
+        let calledOff = app.switches["teamPersonCalledOff"].firstMatch
+        XCTAssertTrue(scrollTo(calledOff), "A call-off can be marked")
+        calledOff.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        app.buttons["teamPersonSave"].firstMatch.tap()
+        let marked = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", "called off")).firstMatch
+        XCTAssertTrue(marked.waitForExistence(timeout: 5), "Kai shows as called off")
     }
 
     func testHomeKeepsToWhatNeedsYouNow() throws {

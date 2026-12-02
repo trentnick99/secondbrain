@@ -178,4 +178,85 @@ final class TeamPlanTests: XCTestCase {
         XCTAssertTrue(text.contains("2:00–4:00 PM · Work freight\n  Maria Lopez: Aisles 1–6"))
         XCTAssertTrue(text.contains("6:00–7:00 PM · Freight\n  Jay Patel: Dairy"))
     }
+
+    func testAnAssignmentCoversWorkBlocksWithoutAnArea() {
+        var p = plan()
+        let index = p.people.firstIndex { $0.id == jay.id }!
+        p.people[index].assignment = "THROW TRUCK/BREAKDOWN/ PULL"
+        let freight = p.orderedBlocks.last!
+        let huddle = TeamBlock(start: 16 * 60, end: 16 * 60 + 15, title: "Huddle", kind: .huddle)
+        let late = TeamBlock(start: 20 * 60, end: 21 * 60, title: "Zone")
+        p.blocks += [huddle, late]
+
+        XCTAssertEqual(p.person(jay.id)?.assignmentText, "THROW TRUCK / BREAKDOWN / PULL")
+        XCTAssertEqual(p.area(for: jay.id, in: freight), "Dairy", "A block's own area comes first")
+        XCTAssertNil(p.dayAssignment(for: jay.id, in: freight))
+        XCTAssertEqual(p.dayAssignment(for: jay.id, in: late), "THROW TRUCK / BREAKDOWN / PULL")
+        XCTAssertEqual(p.unassigned(in: late).map(\.name), ["Maria Lopez"], "Jay's assignment covers him")
+        XCTAssertNil(p.dayAssignment(for: jay.id, in: huddle), "Huddles don't use the day's assignment")
+        XCTAssertTrue(p.shareText(dateTitle: "Wed").contains("• Jay Patel 4:00–11:00 PM — THROW TRUCK / BREAKDOWN / PULL"))
+        XCTAssertTrue(p.shareText(dateTitle: "Wed").contains("8:00–9:00 PM · Zone\n  Jay Patel: THROW TRUCK / BREAKDOWN / PULL"))
+    }
+
+    func testAssignmentPiecesToggleAndSuggest() {
+        XCTAssertEqual(RosterEntry.toggling("Pull", in: "Throw truck / Breakdown"), "Throw truck / Breakdown / Pull")
+        XCTAssertEqual(RosterEntry.toggling("breakdown", in: "Throw truck / Breakdown / Pull"), "Throw truck / Pull")
+        XCTAssertEqual(RosterEntry.toggling("Pull", in: ""), "Pull")
+        XCTAssertTrue(RosterEntry.contains("PULL", in: "GM/BREAKDOWN/PULL"))
+        XCTAssertNil(RosterEntry(name: "A", start: 0, end: 60, assignment: " / ").assignmentText)
+
+        var p = plan()
+        p.people[0].assignment = "GM/BREAKDOWN/PULL"
+        p.people[1].assignment = "Process / Pull / Cleanup"
+        let suggestions = TeamDayPlan.assignmentSuggestions(from: [p], limit: 8)
+        XCTAssertEqual(suggestions.first, "Pull", "The most used piece comes first")
+        XCTAssertTrue(suggestions.contains("Breakdown"), "Typed in capitals, offered in a tidy form")
+        XCTAssertTrue(suggestions.contains("GM"), "Short pieces like GM stay as typed")
+        XCTAssertTrue(suggestions.contains("Throw truck"), "Common ones fill the rest")
+        XCTAssertEqual(suggestions.count, 8)
+        XCTAssertEqual(Set(suggestions.map { $0.lowercased() }).count, suggestions.count, "No repeats")
+    }
+
+    func testCalledOffPeopleLeaveTheBlocksButKeepTheirAreas() {
+        var p = plan()
+        let index = p.people.firstIndex { $0.id == jay.id }!
+        p.people[index].calledOff = true
+        let freight = p.orderedBlocks.last!
+        XCTAssertEqual(p.working.map(\.name), ["Maria Lopez"])
+        XCTAssertEqual(p.calledOffPeople.map(\.name), ["Jay Patel"])
+        XCTAssertEqual(p.orderedPeople.last?.name, "Jay Patel", "Called off goes to the bottom")
+        XCTAssertTrue(p.onShift(during: freight).isEmpty)
+        XCTAssertTrue(p.unassigned(in: freight).isEmpty, "Not counted as missing an area")
+        XCTAssertEqual(p.area(for: jay.id, in: freight), "Dairy", "The area is kept in case they come in after all")
+        let text = p.shareText(dateTitle: "Wed")
+        XCTAssertTrue(text.contains("Called off: Jay Patel"))
+        XCTAssertFalse(text.contains("• Jay Patel"))
+        XCTAssertFalse(text.contains("Jay Patel: Dairy"))
+
+        p.people[index].calledOff = false
+        XCTAssertEqual(p.onShift(during: freight).map(\.name), ["Jay Patel"], "Turning it off brings them back")
+    }
+
+    func testImportKeepsAssignmentsAndCallOffs() {
+        var p = plan()
+        p.people[0].assignment = "Pull"
+        p.people[0].calledOff = true
+        let name = p.people[0].name
+        p.merge([RosterEntry(name: name.uppercased(), start: 15 * 60, end: 23 * 60)])
+        XCTAssertEqual(p.people[0].start, 15 * 60)
+        XCTAssertEqual(p.people[0].assignment, "Pull")
+        XCTAssertTrue(p.people[0].calledOff)
+    }
+
+    func testPlansSavedBeforeAssignmentsStillOpen() throws {
+        let old = #"{"day":"2026-12-01","team":"cap2","people":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"Sam Reed","start":840,"end":1380}],"blocks":[]}"#
+        let decoded = try JSONDecoder().decode(TeamDayPlan.self, from: Data(old.utf8))
+        XCTAssertEqual(decoded.people.first?.assignment, "")
+        XCTAssertEqual(decoded.people.first?.calledOff, false)
+        var changed = decoded
+        changed.people[0].assignment = "Zone"
+        changed.people[0].calledOff = true
+        let again = try JSONDecoder().decode(TeamDayPlan.self, from: JSONEncoder().encode(changed))
+        XCTAssertEqual(again, changed)
+    }
 }
