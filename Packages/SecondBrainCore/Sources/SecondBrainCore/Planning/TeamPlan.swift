@@ -1,12 +1,13 @@
 import Foundation
 
-/// The two teams a stocking coach plans: Stocking 1 (overnight) and CAP 2 (afternoon, also called Stock 2).
+/// The two teams a stocking coach plans: Stocking 1 (days, "Stocking Day 1") and CAP 2 (afternoons,
+/// also called Stock 2).
 public enum PlanTeam: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
     case stock1, cap2
 
     public var id: String { rawValue }
     public var title: String { self == .stock1 ? "Stock 1" : "CAP 2" }
-    public var subtitle: String { self == .stock1 ? "Stocking 1" : "Also called Stock 2" }
+    public var subtitle: String { self == .stock1 ? "Stocking Day 1" : "Also called Stock 2" }
 }
 
 /// Times in a plan are minutes from midnight of the plan's day. A shift or block that runs past

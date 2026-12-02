@@ -216,7 +216,7 @@ struct TeamPlannerView: View {
     }
 
     private func newPerson() -> RosterEntry {
-        let start = plan.people.map(\.start).min() ?? (team == .stock1 ? 22 * 60 : 14 * 60)
+        let start = plan.people.map(\.start).min() ?? (team == .stock1 ? 7 * 60 : 14 * 60)
         return RosterEntry(name: "", start: start, end: start + 9 * 60)
     }
 

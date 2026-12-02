@@ -18,6 +18,52 @@ final class ScheduleScreenshotTests: XCTestCase {
         XCTAssertTrue(shifts.allSatisfy { $0.note == nil }, "Nothing was guessed")
     }
 
+    /// The store's Schedule screen: a status dot, the name, the shift time in a column to the right
+    /// (read between the name and the job title), and the job title. Names are made up.
+    func testTheScheduleScreenWithDotsAndJobTitles() {
+        let lines = ["9:16", "Stocking Day 1 Schedule", "Today", "Tomorrow", "Fri 12/4", "Sat 12/5", "Wednesday, Dec 2",
+                     "o Avery J Stone", "7:00am - 3:00pm", ">", "Stocking 1 TA",
+                     "• Blake R Moreno", "7:00am - 4:00pm", "Stocking 1 TA",
+                     "e Casey Lin", "Stocking 1 TL", "7:00am - 4:00pm >",
+                     "Hasan Ali K Morrow", "7:00am - 4:00pm", "Stocking 1 TA"]
+        let shifts = ScheduleScreenshot.parse(lines: lines, team: .stock1)
+        XCTAssertEqual(shifts.map(\.name), ["Avery J Stone", "Blake R Moreno", "Casey Lin", "Hasan Ali K Morrow"])
+        XCTAssertEqual(shifts[0].start, 7 * 60)
+        XCTAssertEqual(shifts[0].end, 15 * 60)
+        XCTAssertEqual(shifts[1].end, 16 * 60)
+        XCTAssertTrue(shifts.allSatisfy { $0.note == nil })
+    }
+
+    /// The store's Roster screen: avatar initials, the name, the job title, the shift time, a Message button.
+    func testTheRosterScreenWithInitialsAndButtons() {
+        let lines = ["Roster", "Stocking Day 1", "Today's roster (10)", "Weekly schedule", "9 Clocked In", "0 Tardy",
+                     "0 Absent", "Search associates by name",
+                     "ASH", "Avery S Hart", "STOCKING 1 TA", "7:00am - 4:00pm", "Message",
+                     "DQF", "Devon Q Fox", "STOCKING 1 TA", "7:00am -  4:00pm", "Message"]
+        let shifts = ScheduleScreenshot.parse(lines: lines, team: .stock1)
+        XCTAssertEqual(shifts.map(\.name), ["Avery S Hart", "Devon Q Fox"])
+        XCTAssertEqual(shifts.map(\.start), [7 * 60, 7 * 60])
+    }
+
+    func testStockOneTimesWithoutAMPMAreDaytime() {
+        let shifts = ScheduleScreenshot.parse(lines: ["Avery Stone", "7:00 - 4:00", "Blake Moreno", "5:00 - 2:00"], team: .stock1)
+        XCTAssertEqual(shifts.map(\.start), [7 * 60, 5 * 60])
+        XCTAssertEqual(shifts.map(\.end), [16 * 60, 14 * 60])
+        XCTAssertTrue(shifts.allSatisfy { $0.note?.contains("AM/PM guessed") == true })
+    }
+
+    func testPiecesKeepAColumnTimeBetweenTheNameAndTheJobTitle() {
+        // Vision boxes, origin at the bottom-left. The time is centered between the two left lines.
+        let boxes = [TextBox(text: "Stocking 1 TA", x: 0.12, y: 0.555, width: 0.2, height: 0.02),
+                     TextBox(text: "7:00am - 3:00pm", x: 0.62, y: 0.566, width: 0.23, height: 0.02),
+                     TextBox(text: "Avery J Stone", x: 0.12, y: 0.578, width: 0.2, height: 0.02),
+                     TextBox(text: "2:00p - 11:00p", x: 0.6, y: 0.4005, width: 0.2, height: 0.02),
+                     TextBox(text: "Blake Moreno", x: 0.05, y: 0.4, width: 0.2, height: 0.02)]
+        XCTAssertEqual(RecognizedText.pieces(from: boxes),
+                       ["Avery J Stone", "7:00am - 3:00pm", "Stocking 1 TA", "Blake Moreno", "2:00p - 11:00p"])
+        XCTAssertEqual(ScheduleScreenshot.parse(lines: RecognizedText.pieces(from: boxes)).map(\.name), ["Avery J Stone", "Blake Moreno"])
+    }
+
     func testAfternoonTimesWithoutAMPMAreGuessedAndSaySo() {
         let shifts = ScheduleScreenshot.parse(lines: ["CAP 2", "Ava Chen", "2:00 - 11:00", "Leo Brooks", "11:00 - 8:00",
                                                       "Nia Ford", "4:00 - 1:00"], team: .cap2)

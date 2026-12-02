@@ -25,9 +25,10 @@ public struct ImportedShift: Equatable, Sendable {
 }
 
 /// Reads names and shift times from the text of a daily schedule screenshot, where each person's
-/// name is on one line and their shift time is on the line below ("Maria Lopez" / "10:00 PM - 7:00 AM").
-/// A time on the same line as the name works too, and a meal line under the shift becomes their lunch.
-/// Nothing is guessed silently: a guessed AM/PM or a missing name is marked for the coach to check.
+/// name comes first and their shift time after it: on the line below, beside it, or in a column
+/// between the name and a job title ("Avery J Stone" / "7:00am - 3:00pm" / "Stocking 1 TA").
+/// Status dots, avatar initials, job titles and buttons are skipped, and a meal line under the shift
+/// becomes their lunch. Nothing is guessed silently: a guessed AM/PM or a missing name is marked.
 public enum ScheduleScreenshot {
     public static func parse(lines: [String], team: PlanTeam? = nil) -> [ImportedShift] {
         var shifts: [ImportedShift] = []
@@ -35,7 +36,7 @@ public enum ScheduleScreenshot {
         var seen = Set<String>()
 
         for raw in lines {
-            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            let line = stripMarks(raw)
             guard !line.isEmpty else { continue }
             let lower = line.lowercased()
 
@@ -136,7 +137,7 @@ public enum ScheduleScreenshot {
             let same = hour24(h2, a)
             return (start, same > start ? same : hour24(h2, a == "a" ? "p" : "a"), false)
         case (nil, nil):
-            // No AM/PM anywhere: lean on the team. CAP 2 works afternoons; Stock 1 works overnight.
+            // No AM/PM anywhere: lean on the team. Stock 1 (Stocking Day 1) works days; CAP 2 works afternoons.
             let endAM = h2 % 12, endPM = h2 % 12 + 12
             switch team {
             case .cap2?:
@@ -144,10 +145,9 @@ public enum ScheduleScreenshot {
                 let start = (10...11).contains(h1) ? h1 : (h1 == 12 ? 12 : h1 + 12)
                 return (start, endPM > start ? endPM : endAM, true)
             case .stock1?:
-                // Overnight: 6–11 start in the evening, 12 is midnight, 1–5 are early morning.
-                let start = (6...11).contains(h1) ? h1 + 12 : h1 % 12
-                if start >= 12 { return (start, endPM > start ? endPM : endAM, true) }
-                return (start, endAM > start ? endAM : endPM, true)
+                // Stocking Day 1: 4–11 start in the morning, 12 is noon, 1–3 are afternoon.
+                let start = (4...11).contains(h1) ? h1 : (h1 == 12 ? 12 : h1 + 12)
+                return (start, endAM > start ? endAM : (endPM > start ? endPM : endAM), true)
             case nil:
                 // Daytime: 7–11 morning, 12 noon, 1–6 afternoon.
                 let start = (7...11).contains(h1) ? h1 : (h1 == 12 ? 12 : h1 + 12)
@@ -176,7 +176,10 @@ public enum ScheduleScreenshot {
         "receiving", "backroom", "grocery", "consumables", "dairy", "frozen", "hba", "gm", "deli", "bakery",
         "produce", "meat", "general", "merchandise", "remodel", "online", "pickup", "delivery", "digital", "fresh",
         "apparel", "electronics", "toys", "pets", "chemicals", "paper", "seasonal", "garden", "pharmacy", "auto",
-        "front", "service", "desk", "training", "trainer", "new", "hire", "position", "role", "area", "zone"
+        "front", "service", "desk", "training", "trainer", "new", "hire", "position", "role", "area", "zone",
+        // Buttons and labels on roster and schedule screens.
+        "roster", "message", "messages", "clocked", "tardy", "absent", "weekly", "search", "name", "ta", "tl",
+        "details", "view", "profile", "call", "chat"
     ]
 
     /// The name among the lines above a shift: the first with a first and last name, otherwise the
@@ -186,10 +189,26 @@ public enum ScheduleScreenshot {
         return candidates.first { wordCount($0) >= 2 } ?? candidates.first { $0.filter(\.isLetter).count >= 3 }
     }
 
-    /// "ML" in an avatar circle isn't a name.
+    /// "CEM" in an avatar circle isn't a name.
     static func isInitials(_ text: String) -> Bool {
         let t = text.trimmingCharacters(in: .whitespaces)
-        return !t.contains(" ") && t.count <= 3 && t == t.uppercased()
+        return !t.contains(" ") && t.count <= 4 && t == t.uppercased()
+    }
+
+    /// Takes off what sits around a name on screen: a status dot (often read as "•", "o" or "e"),
+    /// and a ">" chevron at the end of a row.
+    static func stripMarks(_ raw: String) -> String {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        while let first = text.unicodeScalars.first, "•◦▪‣●○■□*·∙⦁-–—".unicodeScalars.contains(first) {
+            text = String(text.unicodeScalars.dropFirst()).trimmingCharacters(in: .whitespaces)
+        }
+        if let range = text.range(of: #"^[oOeEc0]\s+(?=[A-Z][a-z])"#, options: .regularExpression) {
+            text.removeSubrange(range)
+        }
+        while let last = text.last, ">›〉»".contains(last) {
+            text = String(text.dropLast()).trimmingCharacters(in: .whitespaces)
+        }
+        return text
     }
 
     static func looksLikeName(_ text: String) -> Bool {
@@ -198,7 +217,7 @@ public enum ScheduleScreenshot {
         let allowed = CharacterSet.letters.union(CharacterSet(charactersIn: " .,'-"))
         guard trimmed.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
         let words = trimmed.lowercased().split(whereSeparator: { " ,.".contains($0) }).map(String.init)
-        guard (1...4).contains(words.count), words.contains(where: { $0.count >= 2 }) else { return false }
+        guard (1...5).contains(words.count), words.contains(where: { $0.count >= 2 }) else { return false }
         return !words.contains(where: { notNames.contains($0) })
     }
 

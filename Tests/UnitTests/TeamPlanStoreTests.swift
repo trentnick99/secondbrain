@@ -46,24 +46,35 @@ final class TeamPlanStoreTests: XCTestCase {
         XCTAssertTrue(TeamPlanStore.all(defaults: target).isEmpty)
     }
 
-    /// Draws a schedule like a phone screenshot, then reads it with Vision and the parser.
+    /// Draws a schedule laid out like the store's Schedule screen (a green status dot, the name, the
+    /// shift time in a right-hand column between the name and the job title), then reads it with
+    /// Vision and the parser. Names are made up.
     func testAScheduleScreenshotIsReadIntoNamesAndTimes() async throws {
-        let lines = ["Stocking 1", "Maria Lopez", "10:00 PM - 7:00 AM", "Jay Patel", "11:00 PM - 8:00 AM"]
+        let people = [("Avery J Stone", "7:00am - 3:00pm"), ("Blake R Moreno", "7:00am - 4:00pm"), ("Casey Lin", "7:00am - 4:00pm")]
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
-        let image = UIGraphicsImageRenderer(size: CGSize(width: 1170, height: 1200), format: format).image { ctx in
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 1186, height: 1400), format: format).image { ctx in
             UIColor.white.setFill()
-            ctx.fill(CGRect(x: 0, y: 0, width: 1170, height: 1200))
-            for (index, line) in lines.enumerated() {
-                let font = UIFont.systemFont(ofSize: index % 2 == 1 || index == 0 ? 56 : 48, weight: index % 2 == 1 ? .semibold : .regular)
-                (line as NSString).draw(at: CGPoint(x: 60, y: 80 + CGFloat(index) * 140),
-                                        withAttributes: [.font: font, .foregroundColor: UIColor.black])
+            ctx.fill(CGRect(x: 0, y: 0, width: 1186, height: 1400))
+            let header = UIFont.systemFont(ofSize: 52, weight: .bold)
+            ("Stocking Day 1 Schedule" as NSString).draw(at: CGPoint(x: 90, y: 60), withAttributes: [.font: header, .foregroundColor: UIColor.black])
+            ("Wednesday, Dec 2" as NSString).draw(at: CGPoint(x: 90, y: 180), withAttributes: [.font: header, .foregroundColor: UIColor.black])
+            for (index, person) in people.enumerated() {
+                let top = 320 + CGFloat(index) * 160
+                UIColor.systemGreen.setFill()
+                ctx.cgContext.fillEllipse(in: CGRect(x: 110, y: top + 14, width: 22, height: 22))
+                (person.0 as NSString).draw(at: CGPoint(x: 150, y: top),
+                                            withAttributes: [.font: UIFont.systemFont(ofSize: 40, weight: .bold), .foregroundColor: UIColor.black])
+                ("Stocking 1 TA" as NSString).draw(at: CGPoint(x: 150, y: top + 56),
+                                                   withAttributes: [.font: UIFont.systemFont(ofSize: 36), .foregroundColor: UIColor.darkGray])
+                (person.1 as NSString).draw(at: CGPoint(x: 735, y: top + 26),
+                                            withAttributes: [.font: UIFont.systemFont(ofSize: 38), .foregroundColor: UIColor.black])
             }
         }
         let read = await TextRecognizer.lines(in: image)
         let shifts = ScheduleScreenshot.parse(lines: read, team: .stock1)
-        XCTAssertEqual(shifts.map(\.name), ["Maria Lopez", "Jay Patel"], "Read: \(read)")
-        XCTAssertEqual(shifts.first?.start, 22 * 60)
-        XCTAssertEqual(shifts.first?.end, 31 * 60)
+        XCTAssertEqual(shifts.map(\.name), people.map(\.0), "Read: \(read)")
+        XCTAssertEqual(shifts.map(\.start), [7 * 60, 7 * 60, 7 * 60])
+        XCTAssertEqual(shifts.map(\.end), [15 * 60, 16 * 60, 16 * 60])
     }
 }

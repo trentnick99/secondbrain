@@ -18,6 +18,7 @@ public struct TextBox: Equatable, Sendable {
     }
 
     var midY: Double { y + height / 2 }
+    var top: Double { y + height }
 }
 
 /// Turns text recognized from photos, and spoken walk notes, into text that Import notes can read.
@@ -43,6 +44,23 @@ public enum RecognizedText {
             let words = leftToRight.map { $0.text.trimmingCharacters(in: .whitespaces) }
             return words.joined(separator: " ")
         }
+    }
+
+    /// Each piece of text on its own, in reading order: top to bottom, and left to right only for
+    /// pieces whose tops line up. Nothing is joined, so on a schedule where a shift time sits in its
+    /// own column between a name and a job title, the name still comes before the time and the title
+    /// after it, instead of all three being merged into one line in the wrong order.
+    public static func pieces(from boxes: [TextBox]) -> [String] {
+        let sorted = boxes.filter { !$0.text.trimmingCharacters(in: .whitespaces).isEmpty }.sorted { $0.top > $1.top }
+        var rows: [[TextBox]] = []
+        for box in sorted {
+            if let first = rows.last?.first, abs(first.top - box.top) <= 0.3 * min(first.height, box.height) {
+                rows[rows.count - 1].append(box)
+            } else {
+                rows.append([box])
+            }
+        }
+        return rows.flatMap { row in row.sorted { $0.x < $1.x }.map { $0.text.trimmingCharacters(in: .whitespaces) } }
     }
 
     private static func averageMidY(_ row: [TextBox]) -> Double {

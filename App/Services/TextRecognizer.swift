@@ -22,9 +22,11 @@ enum TextRecognizer {
         RecognizedText.text(from: await boxes(in: image, correctWords: true))
     }
 
-    /// Lines in reading order, without "correcting" words, so names on a schedule come through as written.
+    /// Each piece of text in reading order, without "correcting" words, so names on a schedule come
+    /// through as written. Pieces side by side aren't joined: a shift time in its own column stays
+    /// separate from the name and the job title around it.
     static func lines(in image: UIImage) async -> [String] {
-        RecognizedText.lines(from: await boxes(in: image, correctWords: false))
+        RecognizedText.pieces(from: await boxes(in: image, correctWords: false))
     }
 
     private static func boxes(in image: UIImage, correctWords: Bool) async -> [TextBox] {
