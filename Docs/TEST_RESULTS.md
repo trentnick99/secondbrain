@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-02 (build 26: import jobs and Associates)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 215 / 215, adding imported people for the Associates list: new names once each with their job as the role, an empty role filled and one you set kept, capitals and a middle initial not making a second person |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 46966261633, adding an import that adds a new name to Associates, matches "Avery J Stone" to Avery Stone, and adds no one the second time |
+| **SecondBrainUITests** | ✅ 23 / 23 on the first try (run 46966261633, Apple silicon) |
+| Signed release + TestFlight upload | ✅ **Build 26 uploaded** (run 46970169171) |
+| On-device checks still to do | Import a Roster or Schedule screenshot with "Also add new names to Associates" on; check the jobs and the new Associates |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-02 (build 25: key tasks by job)
 
 | Suite | Result |
