@@ -1,5 +1,16 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-02 (build 22: Planner tab)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 201 / 201, adding 11 for the Planner: overnight shifts with meal lines and screen noise, afternoon times without AM/PM (guessed and marked), other layouts, nothing made up, who's on shift, lunches off the floor, imports by name, copying blocks, sharing |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 46837631349, adding plans kept 14 days, in backups, removed by Delete all data, and a drawn schedule read by Vision into names and overnight times |
+| **SecondBrainUITests** | ✅ 22 / 22 on the first try (run 46837631349, Apple silicon), adding: open Planner, see the sample CAP 2 day, add a person on Stock 1, add a block and give them an area |
+| Screenshots | ✅ run 46838471988, adding 25-team-planner |
+| Signed release + TestFlight upload | ✅ **Build 22 uploaded** (run 46842617280) |
+| On-device checks still to do | Import a real schedule screenshot; check names, overnight times and AM/PM; share a day |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-01 (build 21: camera button in Capture, photos on tasks)
 
 | Suite | Result |
