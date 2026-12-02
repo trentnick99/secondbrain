@@ -110,6 +110,27 @@ final class ScheduleScreenshotTests: XCTestCase {
         XCTAssertEqual(fromRoster[1].entry.job, "Unloader TL")
     }
 
+    /// The Schedule screen as Vision can read it: someone absent at the top with no time, the time
+    /// read on the job title's line or the name's line, and people not scheduled at the bottom.
+    /// Names are made up.
+    func testAbsentPeopleAndTimesReadBesideTheJobTitle() {
+        let lines = ["Stocking Day 1 Schedule", "Today", "Tomorrow", "Fri 12/4", "Wednesday, Dec 2",
+                     "e Robin A Vale", "Stocking 1 TA", "Absent >",
+                     "• Morgan E Quill", "7:00am - 4:00pm >", "Stocking 1 TA",
+                     "• Jordan D Fenn", "Stocking 1 TA 7:00am - 4:00pm >",
+                     "• Riley Ash", "Stocking 1 TL 7:00am - 4:00pm",
+                     "• Sky Q Moss 7:00am - 3:00pm >", "Stocking 1 TA",
+                     "• Quinn Hale", "7:00am - 3:00pm Stocking 1 TL",
+                     "o Parker L Dune", "Stocking 1 ta", "Not scheduled >",
+                     "o Reese J Bloom", "Stocking 1 ta", "Not scheduled"]
+        let shifts = ScheduleScreenshot.parse(lines: lines, team: .stock1)
+        XCTAssertEqual(shifts.map(\.name), ["Morgan E Quill", "Jordan D Fenn", "Riley Ash", "Sky Q Moss", "Quinn Hale"],
+                       "Someone absent isn't given the next person's time, and no one is missed")
+        XCTAssertEqual(shifts.map(\.job), ["Stocking 1 TA", "Stocking 1 TA", "Stocking 1 TL", "Stocking 1 TA", "Stocking 1 TL"])
+        XCTAssertEqual(shifts.map(\.end), [16 * 60, 16 * 60, 16 * 60, 15 * 60, 15 * 60])
+        XCTAssertTrue(shifts.allSatisfy { $0.note == nil })
+    }
+
     func testYourOwnJobsAreRecognized() {
         let lines = ["Tara Quinn", "2:00 PM - 11:00 PM", "Stocking 2 TA (1-000-0000)", "Ravi Shah", "2:00 PM - 11:00 PM", "Freight Processor"]
         let shifts = ScheduleScreenshot.parse(lines: lines, team: .cap2, jobs: ["Freight processor"])

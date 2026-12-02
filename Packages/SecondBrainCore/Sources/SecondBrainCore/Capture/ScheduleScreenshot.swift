@@ -68,10 +68,14 @@ public enum ScheduleScreenshot {
                     }
                     continue
                 }
-                let before = String(line[..<range.matchStart]).trimmingCharacters(in: CharacterSet(charactersIn: " :-–—|·"))
+                let marks = CharacterSet(charactersIn: " :-–—|·>›")
+                let before = String(line[..<range.matchStart]).trimmingCharacters(in: marks)
+                let after = String(line[range.matchEnd...]).trimmingCharacters(in: marks)
+                // The time can be read on one line with the job title beside it ("Stocking 1 TA 7:00am - 4:00pm").
+                let jobBeside = jobTitle(before, jobs: jobs) ?? (after.isEmpty ? nil : jobTitle(after, jobs: jobs))
                 let name = looksLikeName(before) ? cleanName(before) : pick(candidates).map(cleanName)
                 candidates = []
-                var shift = ImportedShift(name: name ?? "", start: range.start, end: range.end, job: pendingJob)
+                var shift = ImportedShift(name: name ?? "", start: range.start, end: range.end, job: jobBeside ?? pendingJob)
                 pendingJob = nil
                 skippedLast = false
                 var notes: [String] = []
@@ -84,6 +88,9 @@ public enum ScheduleScreenshot {
                 shift.note = notes.isEmpty ? nil : notes.joined(separator: ". ")
                 shifts.append(shift)
             } else if looksLikeName(line) && !isInitials(line) {
+                // A job title read before this name belonged to someone above with no shift time
+                // (absent or not scheduled).
+                pendingJob = nil
                 candidates.append(line)
             }
         }
@@ -128,6 +135,7 @@ public enum ScheduleScreenshot {
         let end: Int
         let guessed: Bool
         let matchStart: String.Index
+        let matchEnd: String.Index
     }
 
     private static let token = #"(\d{1,2})(?:[:.](\d{2}))?\s*([ap])?\.?\s*(?:m\b\.?)?"#
@@ -161,8 +169,8 @@ public enum ScheduleScreenshot {
                 guessed = resolved.guessed
             }
             if end <= start { end += 1440 }
-            guard let rangeStart = Range(match.range, in: line)?.lowerBound else { continue }
-            return FoundRange(start: start, end: end, guessed: guessed, matchStart: rangeStart)
+            guard let found = Range(match.range, in: line) else { continue }
+            return FoundRange(start: start, end: end, guessed: guessed, matchStart: found.lowerBound, matchEnd: found.upperBound)
         }
         return nil
     }
@@ -232,11 +240,12 @@ public enum ScheduleScreenshot {
         "details", "view", "profile", "call", "chat"
     ]
 
-    /// The name among the lines above a shift: the first with a first and last name, otherwise the
-    /// first single name. Job titles and headers are already left out.
+    /// The name among the lines above a shift: the nearest with a first and last name, otherwise the
+    /// nearest single name. Someone listed above without a shift time (absent, not scheduled) is
+    /// further up, so they aren't given the next person's time. Job titles and headers are left out.
     static func pick(_ candidates: [String]) -> String? {
         func wordCount(_ s: String) -> Int { s.split(whereSeparator: { " ,".contains($0) }).count }
-        return candidates.first { wordCount($0) >= 2 } ?? candidates.first { $0.filter(\.isLetter).count >= 3 }
+        return candidates.last { wordCount($0) >= 2 } ?? candidates.last { $0.filter(\.isLetter).count >= 3 }
     }
 
     /// "CEM" in an avatar circle isn't a name.

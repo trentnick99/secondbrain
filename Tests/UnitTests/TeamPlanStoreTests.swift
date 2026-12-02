@@ -82,7 +82,10 @@ final class TeamPlanStoreTests: XCTestCase {
     /// shift time in a right-hand column between the name and the job title), then reads it with
     /// Vision and the parser. Names are made up.
     func testAScheduleScreenshotIsReadIntoNamesAndTimes() async throws {
-        let people = [("Avery J Stone", "7:00am - 3:00pm"), ("Blake R Moreno", "7:00am - 4:00pm"), ("Casey Lin", "7:00am - 4:00pm")]
+        // Someone absent first (no shift time), and the last time drawn level with the job title.
+        let people = [("Avery J Stone", "7:00am - 3:00pm", "Stocking 1 TA", CGFloat(26)),
+                      ("Blake R Moreno", "7:00am - 4:00pm", "Stocking 1 TL", CGFloat(26)),
+                      ("Casey Lin", "7:00am - 4:00pm", "Stocking 1 TA", CGFloat(56))]
         let format = UIGraphicsImageRendererFormat.default()
         format.scale = 1
         let image = UIGraphicsImageRenderer(size: CGSize(width: 1186, height: 1400), format: format).image { ctx in
@@ -91,23 +94,31 @@ final class TeamPlanStoreTests: XCTestCase {
             let header = UIFont.systemFont(ofSize: 52, weight: .bold)
             ("Stocking Day 1 Schedule" as NSString).draw(at: CGPoint(x: 90, y: 60), withAttributes: [.font: header, .foregroundColor: UIColor.black])
             ("Wednesday, Dec 2" as NSString).draw(at: CGPoint(x: 90, y: 180), withAttributes: [.font: header, .foregroundColor: UIColor.black])
+            UIColor.systemRed.setFill()
+            ctx.cgContext.fillEllipse(in: CGRect(x: 110, y: 334, width: 22, height: 22))
+            ("Robin A Vale" as NSString).draw(at: CGPoint(x: 150, y: 320),
+                                              withAttributes: [.font: UIFont.systemFont(ofSize: 40, weight: .bold), .foregroundColor: UIColor.black])
+            ("Stocking 1 TA" as NSString).draw(at: CGPoint(x: 150, y: 376),
+                                               withAttributes: [.font: UIFont.systemFont(ofSize: 36), .foregroundColor: UIColor.darkGray])
+            ("Absent" as NSString).draw(at: CGPoint(x: 870, y: 346),
+                                        withAttributes: [.font: UIFont.systemFont(ofSize: 38), .foregroundColor: UIColor.systemRed])
             for (index, person) in people.enumerated() {
-                let top = 320 + CGFloat(index) * 160
+                let top = 480 + CGFloat(index) * 160
                 UIColor.systemGreen.setFill()
                 ctx.cgContext.fillEllipse(in: CGRect(x: 110, y: top + 14, width: 22, height: 22))
                 (person.0 as NSString).draw(at: CGPoint(x: 150, y: top),
                                             withAttributes: [.font: UIFont.systemFont(ofSize: 40, weight: .bold), .foregroundColor: UIColor.black])
-                ("Stocking 1 TA" as NSString).draw(at: CGPoint(x: 150, y: top + 56),
-                                                   withAttributes: [.font: UIFont.systemFont(ofSize: 36), .foregroundColor: UIColor.darkGray])
-                (person.1 as NSString).draw(at: CGPoint(x: 735, y: top + 26),
+                (person.2 as NSString).draw(at: CGPoint(x: 150, y: top + 56),
+                                            withAttributes: [.font: UIFont.systemFont(ofSize: 36), .foregroundColor: UIColor.darkGray])
+                (person.1 as NSString).draw(at: CGPoint(x: 735, y: top + person.3),
                                             withAttributes: [.font: UIFont.systemFont(ofSize: 38), .foregroundColor: UIColor.black])
             }
         }
         let read = await TextRecognizer.lines(in: image)
         let shifts = ScheduleScreenshot.parse(lines: read, team: .stock1)
-        XCTAssertEqual(shifts.map(\.name), people.map(\.0), "Read: \(read)")
+        XCTAssertEqual(shifts.map(\.name), people.map(\.0), "Robin is absent and isn't given Avery's time. Read: \(read)")
         XCTAssertEqual(shifts.map(\.start), [7 * 60, 7 * 60, 7 * 60])
         XCTAssertEqual(shifts.map(\.end), [15 * 60, 16 * 60, 16 * 60])
-        XCTAssertEqual(shifts.map(\.job), ["Stocking 1 TA", "Stocking 1 TA", "Stocking 1 TA"], "Read: \(read)")
+        XCTAssertEqual(shifts.map(\.job), people.map(\.2), "Read: \(read)")
     }
 }
