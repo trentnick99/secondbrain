@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-02 (build 27: absent rows and jobs beside the time)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 216 / 216, adding the Schedule screen as Vision can read it (made-up names): someone Absent at the top isn't given the next person's time and no one is missed, a time read on the job title's line or after it keeps the job, Not scheduled people are left out |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 46979344569, with the drawn Schedule screen now starting with an absent person and one time drawn level with the job title, read by Vision into the right names, times and jobs (Stocking 1 TA and TL) |
+| **SecondBrainUITests** | ✅ 23 / 23 (run 46979344569, Apple silicon). The capture disciplinary-detail test, unchanged, timed out once waiting on the simulator and passed on its automatic retry |
+| Signed release + TestFlight upload | ✅ **Build 27 uploaded** (run 46982640205) |
+| On-device checks still to do | Import the same Schedule screenshot again: the person after an absent one is added, every working row has its job, and the absent person isn't added |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-02 (build 26: import jobs and Associates)
 
 | Suite | Result |
