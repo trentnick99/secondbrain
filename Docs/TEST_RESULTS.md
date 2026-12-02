@@ -6,7 +6,7 @@
 |---|---|
 | **SecondBrainCoreTests** (engine) | ✅ 210 / 210, adding 5: an assignment covers work blocks without an area (not huddles), pieces toggle and suggest (most used first, capitals tidied), called-off people leave the blocks but keep their areas, imports keep assignments and call-offs, plans saved before this still open |
 | **SecondBrainTests** (SwiftData integration) | ✅ run 46927201155 |
-| **SecondBrainUITests** | 21 / 22 (run 46927201155, Apple silicon). The planner test added an assignment from a quick pick, then missed the Called off switch, which was below the visible part of the sheet. The switch is now higher in the editor and the test scrolls until it can tap it; rerun pending |
+| **SecondBrainUITests** | ✅ 22 / 22 (run 46932678588, Apple silicon), adding: give a person an assignment from a quick pick, then mark them called off. The first run (46927201155) missed the Called off switch below the visible part of the sheet; it now sits higher in the editor. The ambiguous-capture test, unchanged, passed on its automatic retry |
 | Screenshots | ✅ run 46930190203: 25-team-planner shows assignments and a called-off person |
 | Signed release + TestFlight upload | ✅ **Build 24 uploaded** (run 46930168582) |
 | On-device checks still to do | Give someone an assignment with the quick picks; swipe right to mark a call-off and back; share a day |
