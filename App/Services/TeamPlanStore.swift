@@ -53,10 +53,10 @@ enum JobKeyTasksStore {
 /// Adds people from a Planner import to the Associates list, when you tick that box.
 enum PlannerAssociates {
     /// New names are added with their job as the role, and an empty role is filled for people
-    /// already there. Nothing else about anyone changes. Returns how many were added.
+    /// already there. Nothing else about anyone changes. Returns who was added and who was there.
     @MainActor
     @discardableResult
-    static func add(_ entries: [RosterEntry], in context: ModelContext, now: Date = Date()) -> Int {
+    static func add(_ entries: [RosterEntry], in context: ModelContext, now: Date = Date()) -> AssociateMatch.Result {
         let everyone = TaskActions.associates(in: context)
         let existing = everyone.map { AssociateMatch.Existing(id: $0.id, name: $0.name, role: $0.role) }
         let result = AssociateMatch.plan(entries, existing: existing)
@@ -69,6 +69,14 @@ enum PlannerAssociates {
             context.insert(Associate(name: new.name, role: new.role))
         }
         if !result.add.isEmpty || !result.fillRole.isEmpty { TaskActions.save(context) }
-        return result.add.count
+        return result
+    }
+
+    /// "2 new in Associates · 3 already there", for a toast.
+    static func summary(_ result: AssociateMatch.Result) -> String {
+        var parts: [String] = []
+        if !result.add.isEmpty { parts.append("\(result.add.count) new in Associates") }
+        if result.alreadyThere > 0 { parts.append("\(result.alreadyThere) already there") }
+        return parts.isEmpty ? "No one to add" : parts.joined(separator: " · ")
     }
 }

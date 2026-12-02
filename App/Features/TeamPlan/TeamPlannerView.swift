@@ -20,6 +20,7 @@ struct TeamPlannerView: View {
     @State private var review: ImportReview?
     @State private var confirmClear = false
     @State private var showingJobs = false
+    @State private var confirmAssociates = false
 
     private var team: PlanTeam { PlanTeam(rawValue: teamRaw) ?? .cap2 }
     private var calendar: Calendar { .current }
@@ -55,6 +56,11 @@ struct TeamPlannerView: View {
                     Menu {
                         Button { showingJobs = true } label: {
                             Label("Key tasks by job", systemImage: "list.bullet.rectangle")
+                        }
+                        if !plan.people.isEmpty {
+                            Button { confirmAssociates = true } label: {
+                                Label("Add to Associates", systemImage: "person.crop.circle.badge.plus")
+                            }
                         }
                         if !plan.isEmpty {
                             Button("Clear \(team.title) for this day", role: .destructive) { confirmClear = true }
@@ -106,11 +112,18 @@ struct TeamPlannerView: View {
                     if result.updated > 0 { parts.append("updated \(result.updated)") }
                     var message = parts.isEmpty ? "No one added" : parts.joined(separator: ", ") + " to \(team.title)"
                     if alsoAssociates {
-                        let added = PlannerAssociates.add(entries, in: context)
-                        message += added == 0 ? " · already in Associates" : " · \(added) new in Associates"
+                        message += " · " + PlannerAssociates.summary(PlannerAssociates.add(entries, in: context))
                     }
                     router.showToast(message)
                 }
+            }
+            .confirmationDialog("Add \(team.title)'s people to Associates?", isPresented: $confirmAssociates, titleVisibility: .visible) {
+                Button("Add \(plan.people.count) \(plan.people.count == 1 ? "person" : "people")") {
+                    router.showToast(PlannerAssociates.summary(PlannerAssociates.add(plan.people, in: context)))
+                }
+                .accessibilityIdentifier("teamAddToAssociatesConfirm")
+            } message: {
+                Text("New names go on your Associates list with their job as the role. Someone already there isn't added twice, and a role you've set isn't changed. Only names and jobs are added.")
             }
             .confirmationDialog("Clear \(team.title) for \(dayTitle)?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear people and blocks", role: .destructive) {
@@ -829,6 +842,12 @@ struct ScheduleImportSheet: View {
                     }
                 } else {
                     Section {
+                        Toggle("Also add to Associates", isOn: $alsoAssociates)
+                            .accessibilityIdentifier("teamImportAssociates")
+                    } footer: {
+                        Text("New names go on your Associates list with their job as the role. Someone already there isn't added twice, and a role you've set isn't changed. Only names and jobs are added.")
+                    }
+                    Section {
                         ForEach($rows) { $row in
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
@@ -874,12 +893,6 @@ struct ScheduleImportSheet: View {
                         Text("Found \(rows.count) on the screenshot")
                     } footer: {
                         Text("Check each name, job and time. Nothing is added to \(team.title) until you tap Add. Someone already in today's plan gets these times.")
-                    }
-                    Section {
-                        Toggle("Also add new names to Associates", isOn: $alsoAssociates)
-                            .accessibilityIdentifier("teamImportAssociates")
-                    } footer: {
-                        Text("New names go on your Associates list with their job as the role. Someone already there isn't added twice; an empty role is filled in. Only the name and job are added.")
                     }
                 }
             }

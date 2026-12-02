@@ -338,6 +338,28 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue((app.textFields["teamPersonAssignment"].firstMatch.value as? String)?.hasSuffix("Unload truck") == true)
     }
 
+    func testPlannerPeopleCanBeAddedToAssociates() throws {
+        app.tabBars.buttons["Planner"].tap()
+        let cap2 = app.buttons["CAP 2"].firstMatch
+        XCTAssertTrue(cap2.waitForExistence(timeout: 5))
+        cap2.tap()
+        XCTAssertTrue(element(containing: "Dev Kumar").waitForExistence(timeout: 5))
+        app.buttons["teamMore"].firstMatch.tap()
+        let add = app.buttons["Add to Associates"].firstMatch
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
+        add.tap()
+        let confirm = app.buttons["teamAddToAssociatesConfirm"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5), "It asks first")
+        confirm.tap()
+
+        app.tabBars.buttons["Associates"].tap()
+        let people = app.buttons["People"].firstMatch
+        XCTAssertTrue(people.waitForExistence(timeout: 5))
+        people.tap()
+        XCTAssertTrue(scrollTo(element(containing: "Dev Kumar")), "A new name from the Planner is in Associates")
+        XCTAssertTrue(element(containing: "Stocking 2 TA").exists, "With their job as the role")
+    }
+
     func testHomeKeepsToWhatNeedsYouNow() throws {
         XCTAssertTrue(app.descendants(matching: .any)["homeSummary"].waitForExistence(timeout: 5), "Today's counts are in the header")
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["nextUpCard"].firstMatch), "One Next up list")

@@ -71,11 +71,13 @@ final class TeamPlanStoreTests: XCTestCase {
         try context.save()
         let entries = [RosterEntry(name: "Avery J Stone", start: 420, end: 960, job: "Stocking 1 TA"),
                        RosterEntry(name: "Casey Lin", start: 420, end: 960, job: "Stocking 1 TL")]
-        XCTAssertEqual(PlannerAssociates.add(entries, in: context), 1)
+        let first = PlannerAssociates.add(entries, in: context)
+        XCTAssertEqual(first.add.count, 1)
+        XCTAssertEqual(PlannerAssociates.summary(first), "1 new in Associates · 1 already there")
         let everyone = TaskActions.associates(in: context)
         XCTAssertEqual(everyone.map(\.name), ["Avery Stone", "Casey Lin"], "Avery isn't added twice")
         XCTAssertEqual(everyone.map(\.role), ["Stocking 1 TA", "Stocking 1 TL"])
-        XCTAssertEqual(PlannerAssociates.add(entries, in: context), 0, "Importing again adds no one")
+        XCTAssertEqual(PlannerAssociates.add(entries, in: context).add.count, 0, "Importing again adds no one")
     }
 
     /// Draws a schedule laid out like the store's Schedule screen (a green status dot, the name, the
