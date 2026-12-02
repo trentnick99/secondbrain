@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-02 (build 25: key tasks by job)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 214 / 214, adding 4: job titles go with the right person on the Schedule and Roster layouts, your own jobs are recognized (a code in brackets dropped), key tasks by job (matching, no repeats, adding jobs, jobs to start with, backup merge), and an import fills an empty job but keeps yours |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 46943912799, adding key tasks in backups (merged by job) and removed by Delete all data, and the drawn Schedule screen now read into jobs as well as names and times |
+| **SecondBrainUITests** | ✅ 23 / 23 on the first try (run 46943912799, Apple silicon), adding: add a job and a key task, see a person's job's key tasks only, change their job and tap the new job's key task |
+| Signed release + TestFlight upload | ✅ **Build 25 uploaded** (run 46946687942) |
+| On-device checks still to do | Add your jobs and key tasks; give people jobs; import a Roster or Schedule screenshot and check the job titles |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-02 (build 24: assignments for the day and call-offs)
 
 | Suite | Result |
