@@ -1,4 +1,5 @@
 import PhotosUI
+import SwiftData
 import SwiftUI
 import UIKit
 import SecondBrainCore
@@ -8,6 +9,7 @@ import SecondBrainCore
 /// this iPhone; the picture itself isn't kept.
 struct TeamPlannerView: View {
     @Environment(AppRouter.self) private var router
+    @Environment(\.modelContext) private var context
     @AppStorage("teamPlannerTeam", store: AppGroup.defaults) private var teamRaw = PlanTeam.cap2.rawValue
     @State private var day = Calendar.current.startOfDay(for: Date())
     @State private var plan = TeamDayPlan(day: "", team: .cap2)
@@ -96,13 +98,18 @@ struct TeamPlannerView: View {
             }
             .sheet(isPresented: $showingJobs) { JobKeyTasksView() }
             .sheet(item: $review) { review in
-                ScheduleImportSheet(shifts: review.shifts, team: team, day: day) { entries in
+                ScheduleImportSheet(shifts: review.shifts, team: team, day: day) { entries, alsoAssociates in
                     let result = plan.merge(entries)
                     save()
                     var parts: [String] = []
                     if result.added > 0 { parts.append("Added \(result.added)") }
                     if result.updated > 0 { parts.append("updated \(result.updated)") }
-                    router.showToast(parts.isEmpty ? "No one added" : parts.joined(separator: ", ") + " to \(team.title)")
+                    var message = parts.isEmpty ? "No one added" : parts.joined(separator: ", ") + " to \(team.title)"
+                    if alsoAssociates {
+                        let added = PlannerAssociates.add(entries, in: context)
+                        message += added == 0 ? " · already in Associates" : " · \(added) new in Associates"
+                    }
+                    router.showToast(message)
                 }
             }
             .confirmationDialog("Clear \(team.title) for \(dayTitle)?", isPresented: $confirmClear, titleVisibility: .visible) {
@@ -785,10 +792,11 @@ struct TeamBlockEditor: View {
 /// the coach taps Add, and a guessed time or a missing name is called out.
 struct ScheduleImportSheet: View {
     @Environment(\.dismiss) private var dismiss
+    @AppStorage("teamImportAddsAssociates", store: AppGroup.defaults) private var alsoAssociates = false
     @State private var rows: [Row]
     let team: PlanTeam
     let day: Date
-    let onAdd: ([RosterEntry]) -> Void
+    let onAdd: ([RosterEntry], Bool) -> Void
 
     struct Row: Identifiable {
         let id = UUID()
@@ -796,7 +804,7 @@ struct ScheduleImportSheet: View {
         var shift: ImportedShift
     }
 
-    init(shifts: [ImportedShift], team: PlanTeam, day: Date, onAdd: @escaping ([RosterEntry]) -> Void) {
+    init(shifts: [ImportedShift], team: PlanTeam, day: Date, onAdd: @escaping ([RosterEntry], Bool) -> Void) {
         _rows = State(initialValue: shifts.map { Row(include: !$0.name.isEmpty, shift: $0) })
         self.team = team
         self.day = day
@@ -843,9 +851,16 @@ struct ScheduleImportSheet: View {
                                         .labelsHidden()
                                     Spacer(minLength: 0)
                                 }
-                                let details = [row.shift.job, row.shift.entry.lunchText].compactMap { $0 }
-                                if !details.isEmpty {
-                                    Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
+                                HStack(spacing: 6) {
+                                    Image(systemName: "briefcase").font(.caption).foregroundStyle(.secondary)
+                                        .accessibilityHidden(true)
+                                    TextField("Job", text: jobBinding($row.shift))
+                                        .font(.subheadline)
+                                        .textInputAutocapitalization(.words)
+                                        .autocorrectionDisabled()
+                                }
+                                if let lunch = row.shift.entry.lunchText {
+                                    Text(lunch).font(.caption).foregroundStyle(.secondary)
                                 }
                                 if let note = row.shift.note {
                                     Label(note, systemImage: "exclamationmark.triangle")
@@ -858,7 +873,13 @@ struct ScheduleImportSheet: View {
                     } header: {
                         Text("Found \(rows.count) on the screenshot")
                     } footer: {
-                        Text("Check each name and time. Nothing is added to \(team.title) until you tap Add. Someone already in today's plan gets these times.")
+                        Text("Check each name, job and time. Nothing is added to \(team.title) until you tap Add. Someone already in today's plan gets these times.")
+                    }
+                    Section {
+                        Toggle("Also add new names to Associates", isOn: $alsoAssociates)
+                            .accessibilityIdentifier("teamImportAssociates")
+                    } footer: {
+                        Text("New names go on your Associates list with their job as the role. Someone already there isn't added twice; an empty role is filled in. Only the name and job are added.")
                     }
                 }
             }
@@ -868,7 +889,7 @@ struct ScheduleImportSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Add \(chosen.count)") {
-                        onAdd(chosen)
+                        onAdd(chosen, alsoAssociates)
                         dismiss()
                     }
                     .fontWeight(.semibold)
@@ -877,6 +898,12 @@ struct ScheduleImportSheet: View {
                 }
             }
         }
+    }
+
+    private func jobBinding(_ shift: Binding<ImportedShift>) -> Binding<String> {
+        Binding(get: { shift.wrappedValue.job ?? "" }, set: { text in
+            shift.wrappedValue.job = text.trimmingCharacters(in: .whitespaces).isEmpty ? nil : text
+        })
     }
 
     private func startBinding(_ shift: Binding<ImportedShift>) -> Binding<Date> {

@@ -64,6 +64,20 @@ final class TeamPlanStoreTests: XCTestCase {
         XCTAssertTrue(JobKeyTasksStore.all(defaults: target).isEmpty)
     }
 
+    func testAnImportCanAddNewNamesToAssociates() throws {
+        let context = ModelContext(try PersistenceController.makeInMemory())
+        let avery = Associate(name: "Avery Stone")
+        context.insert(avery)
+        try context.save()
+        let entries = [RosterEntry(name: "Avery J Stone", start: 420, end: 960, job: "Stocking 1 TA"),
+                       RosterEntry(name: "Casey Lin", start: 420, end: 960, job: "Stocking 1 TL")]
+        XCTAssertEqual(PlannerAssociates.add(entries, in: context), 1)
+        let everyone = TaskActions.associates(in: context)
+        XCTAssertEqual(everyone.map(\.name), ["Avery Stone", "Casey Lin"], "Avery isn't added twice")
+        XCTAssertEqual(everyone.map(\.role), ["Stocking 1 TA", "Stocking 1 TL"])
+        XCTAssertEqual(PlannerAssociates.add(entries, in: context), 0, "Importing again adds no one")
+    }
+
     /// Draws a schedule laid out like the store's Schedule screen (a green status dot, the name, the
     /// shift time in a right-hand column between the name and the job title), then reads it with
     /// Vision and the parser. Names are made up.

@@ -323,4 +323,21 @@ final class TeamPlanTests: XCTestCase {
         XCTAssertEqual(p.people[0].job, "Stocking 2 TL", "Yours is kept")
         XCTAssertEqual(p.people[1].job, "Stocking 2 TA", "An empty one is filled")
     }
+
+    func testImportedPeopleForTheAssociatesList() {
+        let existingID = UUID(), filledID = UUID()
+        let existing = [AssociateMatch.Existing(id: existingID, name: "Avery Stone", role: ""),
+                        AssociateMatch.Existing(id: filledID, name: "Blake Moreno", role: "Team lead")]
+        let entries = [RosterEntry(name: "Avery J. Stone", start: 420, end: 960, job: "Stocking 1 TA"),
+                       RosterEntry(name: "BLAKE R MORENO", start: 420, end: 960, job: "Stocking 1 TA"),
+                       RosterEntry(name: "Casey Lin", start: 420, end: 960, job: "Stocking 1 TL"),
+                       RosterEntry(name: "casey lin", start: 420, end: 960),
+                       RosterEntry(name: "Devon W.", start: 420, end: 960)]
+        let plan = AssociateMatch.plan(entries, existing: existing)
+        XCTAssertEqual(plan.add, [AssociateMatch.NewAssociate(name: "Casey Lin", role: "Stocking 1 TL"),
+                                  AssociateMatch.NewAssociate(name: "Devon W.", role: "")], "New names once each, job as the role")
+        XCTAssertEqual(plan.fillRole, [existingID: "Stocking 1 TA"], "An empty role is filled; one you set is kept")
+        XCTAssertEqual(plan.alreadyThere, 2, "A middle initial or capitals don't make a second person")
+        XCTAssertEqual(AssociateMatch.key("Devon W."), "devon w", "A first name and initial stays as it is")
+    }
 }

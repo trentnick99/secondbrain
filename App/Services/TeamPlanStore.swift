@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import SecondBrainCore
 
 /// Stock 1 and CAP 2 day plans, kept on this iPhone for 14 days and then removed on their own.
@@ -46,5 +47,28 @@ enum JobKeyTasksStore {
         } else {
             defaults.set(JobKeyTasksStorage.encode(lists), forKey: SettingsKey.jobKeyTasks)
         }
+    }
+}
+
+/// Adds people from a Planner import to the Associates list, when you tick that box.
+enum PlannerAssociates {
+    /// New names are added with their job as the role, and an empty role is filled for people
+    /// already there. Nothing else about anyone changes. Returns how many were added.
+    @MainActor
+    @discardableResult
+    static func add(_ entries: [RosterEntry], in context: ModelContext, now: Date = Date()) -> Int {
+        let everyone = TaskActions.associates(in: context)
+        let existing = everyone.map { AssociateMatch.Existing(id: $0.id, name: $0.name, role: $0.role) }
+        let result = AssociateMatch.plan(entries, existing: existing)
+        for person in everyone {
+            guard let job = result.fillRole[person.id] else { continue }
+            person.role = job
+            person.updatedAt = now
+        }
+        for new in result.add {
+            context.insert(Associate(name: new.name, role: new.role))
+        }
+        if !result.add.isEmpty || !result.fillRole.isEmpty { TaskActions.save(context) }
+        return result.add.count
     }
 }
