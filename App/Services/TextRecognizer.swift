@@ -19,13 +19,22 @@ enum TextRecognizer {
     }
 
     static func recognize(_ image: UIImage) async -> String {
-        guard let cgImage = image.cgImage else { return "" }
+        RecognizedText.text(from: await boxes(in: image, correctWords: true))
+    }
+
+    /// Lines in reading order, without "correcting" words, so names on a schedule come through as written.
+    static func lines(in image: UIImage) async -> [String] {
+        RecognizedText.lines(from: await boxes(in: image, correctWords: false))
+    }
+
+    private static func boxes(in image: UIImage, correctWords: Bool) async -> [TextBox] {
+        guard let cgImage = image.cgImage else { return [] }
         let orientation = CGImagePropertyOrientation(image.imageOrientation)
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 let request = VNRecognizeTextRequest()
                 request.recognitionLevel = .accurate
-                request.usesLanguageCorrection = true
+                request.usesLanguageCorrection = correctWords
                 let handler = VNImageRequestHandler(cgImage: cgImage, orientation: orientation)
                 try? handler.perform([request])
                 let boxes: [TextBox] = (request.results ?? []).compactMap { observation in
@@ -33,7 +42,7 @@ enum TextRecognizer {
                     let box = observation.boundingBox
                     return TextBox(text: best.string, x: box.minX, y: box.minY, width: box.width, height: box.height)
                 }
-                continuation.resume(returning: RecognizedText.text(from: boxes))
+                continuation.resume(returning: boxes)
             }
         }
     }

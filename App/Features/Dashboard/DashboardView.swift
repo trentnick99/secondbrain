@@ -442,7 +442,7 @@ struct MoreToolsSheet: View {
                     .accessibilityIdentifier("moreTool-Team lead lists")
                 }
                 Section("Plan and review") {
-                    row("Planner", "calendar", Theme.blue, .planner)
+                    row("Task planner", "calendar", Theme.blue, .planner)
                     row("Season planner", "leaf", Theme.success, .seasonPlanner)
                     row("Weekly review", "chart.bar.doc.horizontal", Theme.accent, .weeklyReview)
                     row("Store terms", "character.book.closed", Theme.warning, .storeTerms(nil))

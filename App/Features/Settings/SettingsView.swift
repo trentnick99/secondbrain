@@ -104,7 +104,7 @@ struct SettingsView: View {
             .confirmationDialog("Delete all Coach Spark data?", isPresented: $confirmDeleteAll, titleVisibility: .visible) {
                 Button("Delete Everything", role: .destructive) { confirmDeleteAllAgain = true }
             } message: {
-                Text("Deletes every task and note (with their photos) and every associate, plus your Standards lists, schedule, role, shift plan, floor walk, store location and every automatic backup on this iPhone. Notification and appearance settings stay. Export a backup first if you might want any of it later; photos aren't in backups.")
+                Text("Deletes every task and note (with their photos) and every associate, plus your Standards lists, Planner days, schedule, role, shift plan, floor walk, store location and every automatic backup on this iPhone. Notification and appearance settings stay. Export a backup first if you might want any of it later; photos aren't in backups.")
             }
             .confirmationDialog("This can't be undone.", isPresented: $confirmDeleteAllAgain, titleVisibility: .visible) {
                 Button("Yes, delete all data", role: .destructive) {

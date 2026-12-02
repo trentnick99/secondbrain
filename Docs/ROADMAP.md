@@ -10,6 +10,7 @@
 - **Build 19:** photos in notes, shown only inside the open note.
 - **Build 20:** photo buttons in Capture while writing a note, not only in a saved note.
 - **Build 21:** a camera button in Capture's bottom bar for any capture; photos on tasks as well as notes.
+- **Next build:** the Planner tab for Stock 1 and CAP 2, with schedule screenshot import, time blocks and areas.
 
 ## Next
 

@@ -1,0 +1,135 @@
+import XCTest
+@testable import SecondBrainCore
+
+/// Reading a daily schedule screenshot (name on one line, shift time on the next) and planning
+/// Stock 1 and CAP 2 in time blocks. All names are fictional.
+final class ScheduleScreenshotTests: XCTestCase {
+    func testNameThenTimeOvernightWithAMealAndNoise() {
+        let lines = ["Stocking 1", "Wed, Dec 2", "ML", "Maria Lopez", "Stocker", "10:00 PM - 7:00 AM",
+                     "Meal 2:00 AM - 3:00 AM", "8.0 hrs", "Jay Patel", "10:00p – 7:00a", "Sam Rivera", "11:00 PM - 8:00 AM",
+                     "Total hours 24"]
+        let shifts = ScheduleScreenshot.parse(lines: lines, team: .stock1)
+        XCTAssertEqual(shifts.map(\.name), ["Maria Lopez", "Jay Patel", "Sam Rivera"])
+        XCTAssertEqual(shifts[0].start, 22 * 60)
+        XCTAssertEqual(shifts[0].end, 31 * 60, "7:00 AM the next morning")
+        XCTAssertEqual(shifts[0].lunchStart, 26 * 60, "2:00 AM meal, the next morning")
+        XCTAssertEqual(shifts[0].lunchEnd, 27 * 60)
+        XCTAssertEqual(shifts[2].start, 23 * 60)
+        XCTAssertTrue(shifts.allSatisfy { $0.note == nil }, "Nothing was guessed")
+    }
+
+    func testAfternoonTimesWithoutAMPMAreGuessedAndSaySo() {
+        let shifts = ScheduleScreenshot.parse(lines: ["CAP 2", "Ava Chen", "2:00 - 11:00", "Leo Brooks", "11:00 - 8:00",
+                                                      "Nia Ford", "4:00 - 1:00"], team: .cap2)
+        XCTAssertEqual(shifts.map(\.name), ["Ava Chen", "Leo Brooks", "Nia Ford"])
+        XCTAssertEqual(shifts[0].start, 14 * 60)
+        XCTAssertEqual(shifts[0].end, 23 * 60)
+        XCTAssertEqual(shifts[1].start, 11 * 60, "11 starts in the morning")
+        XCTAssertEqual(shifts[1].end, 20 * 60)
+        XCTAssertEqual(shifts[2].end, 25 * 60, "Past midnight")
+        XCTAssertTrue(shifts.allSatisfy { $0.note?.contains("AM/PM guessed") == true })
+    }
+
+    func testOtherLayoutsAndFormats() {
+        XCTAssertEqual(ScheduleScreenshot.parse(lines: ["Maria Lopez 2:00p-11:00p"]).first,
+                       ImportedShift(name: "Maria Lopez", start: 14 * 60, end: 23 * 60))
+        XCTAssertEqual(ScheduleScreenshot.parse(lines: ["LOPEZ, MARIA", "2:00 PM - 11:00 PM"]).first?.name, "Maria Lopez")
+        XCTAssertEqual(ScheduleScreenshot.parse(lines: ["Ava Chen", "14:00 – 23:00"]).first?.start, 14 * 60)
+        XCTAssertEqual(ScheduleScreenshot.parse(lines: ["Ava Chen", "2 PM to 11 PM"]).first?.end, 23 * 60)
+        XCTAssertEqual(ScheduleScreenshot.parse(lines: ["Jay Patel", "10-7am"]).first?.start, 22 * 60, "10 before 7 AM is 10 PM")
+        XCTAssertEqual(ScheduleScreenshot.parse(lines: ["Jay Patel", "2-11pm"]).first?.start, 14 * 60)
+    }
+
+    func testNothingIsMadeUp() {
+        XCTAssertTrue(ScheduleScreenshot.parse(lines: ["Today", "Schedule", "Total hours 32", "OFF", "Night Crew"]).isEmpty)
+        let noName = ScheduleScreenshot.parse(lines: ["2:00 PM - 11:00 PM"])
+        XCTAssertEqual(noName.first?.name, "")
+        XCTAssertEqual(noName.first?.note, "Name not found — type it in")
+        XCTAssertEqual(ScheduleScreenshot.parse(lines: ["Ava Chen", "2:00 PM - 11:00 PM", "Ava Chen", "3:00 PM - 11:00 PM"]).count, 1,
+                       "Someone listed twice is added once")
+    }
+}
+
+final class TeamPlanTests: XCTestCase {
+    private let maria = RosterEntry(name: "Maria Lopez", start: 14 * 60, end: 23 * 60, lunchStart: 18 * 60, lunchEnd: 19 * 60)
+    private let jay = RosterEntry(name: "Jay Patel", start: 16 * 60, end: 23 * 60)
+
+    private func plan() -> TeamDayPlan {
+        var p = TeamDayPlan(day: "2026-12-02", team: .cap2, people: [jay, maria])
+        p.blocks = [
+            TeamBlock(start: 18 * 60, end: 19 * 60, title: "Freight", assignments: [TeamAssignment(personID: jay.id, area: "Dairy")]),
+            TeamBlock(start: 14 * 60, end: 16 * 60, title: "Work freight", assignments: [TeamAssignment(personID: maria.id, area: "Aisles 1–6")])
+        ]
+        return p
+    }
+
+    func testWhoIsOnShiftAndUnassigned() {
+        let p = plan()
+        let early = p.orderedBlocks[0]
+        XCTAssertEqual(early.title, "Work freight", "Blocks are in time order")
+        XCTAssertEqual(p.onShift(during: early).map(\.name), ["Maria Lopez"], "Jay starts at 4")
+        XCTAssertTrue(p.unassigned(in: early).isEmpty)
+        let lunchHour = p.orderedBlocks[1]
+        XCTAssertEqual(p.onShift(during: lunchHour).map(\.name), ["Jay Patel"], "Maria is at lunch for the whole block")
+        let lunches = TeamBlock(start: 18 * 60, end: 19 * 60, title: "", kind: .lunch)
+        XCTAssertEqual(p.onShift(during: lunches).count, 2, "A lunch block lists everyone working then")
+        XCTAssertEqual(lunches.displayTitle, "Lunches")
+    }
+
+    func testALunchBlockTakesItsPeopleOffTheFloor() {
+        var p = plan()
+        let lunch = TeamBlock(start: 19 * 60, end: 20 * 60, title: "", kind: .lunch, assignments: [TeamAssignment(personID: jay.id, area: "")])
+        let work = TeamBlock(start: 19 * 60, end: 20 * 60, title: "Zone")
+        p.blocks += [lunch, work]
+        XCTAssertEqual(p.people(in: lunch).map(\.name), ["Jay Patel"], "Only who was picked")
+        XCTAssertEqual(p.unassigned(in: work).map(\.name), ["Maria Lopez"], "Jay is at lunch, so he isn't missing an area")
+        XCTAssertTrue(p.shareText(dateTitle: "Wed").contains("7:00–8:00 PM · Lunches\n  Jay Patel"))
+    }
+
+    func testOvernightTimesAndPlacing() {
+        let p = TeamDayPlan(day: "2026-12-02", team: .stock1, people: [RosterEntry(name: "Sam Rivera", start: 22 * 60, end: 31 * 60)])
+        XCTAssertEqual(p.placing(clockMinutes: 3 * 60), 27 * 60, "3 AM is the morning after the shift starts")
+        XCTAssertEqual(p.placing(clockMinutes: 21 * 60), 21 * 60, "A 9 PM huddle is the same evening")
+        XCTAssertEqual(PlanTime.range(22 * 60, 26 * 60), "10:00 PM–2:00 AM")
+        XCTAssertEqual(PlanTime.range(14 * 60, 16 * 60), "2:00–4:00 PM")
+        XCTAssertEqual(PlanTime.text(27 * 60 + 30), "3:30 AM")
+    }
+
+    func testImportUpdatesKnownNamesAndAddsNewOnes() {
+        var p = plan()
+        let result = p.merge([RosterEntry(name: "maria  lopez", start: 15 * 60, end: 23 * 60),
+                              RosterEntry(name: "Nia Ford", start: 14 * 60, end: 22 * 60)])
+        XCTAssertEqual(result.added, 1)
+        XCTAssertEqual(result.updated, 1)
+        XCTAssertEqual(p.people.first { $0.name == "Maria Lopez" }?.start, 15 * 60)
+        XCTAssertEqual(p.people.count, 3)
+    }
+
+    func testCopyingBlocksKeepsAreasForPeopleWorkingToday() {
+        let yesterday = plan()
+        let ava = RosterEntry(name: "Ava Chen", start: 14 * 60, end: 23 * 60)
+        let today = TeamDayPlan(day: "2026-12-03", team: .cap2,
+                                people: [RosterEntry(name: "Maria Lopez", start: 14 * 60, end: 23 * 60), ava])
+        let copied = today.withBlocks(from: yesterday)
+        XCTAssertEqual(copied.blocks.count, 2)
+        let first = copied.orderedBlocks[0]
+        XCTAssertEqual(copied.area(for: copied.people[0].id, in: first), "Aisles 1–6", "Maria keeps her area")
+        XCTAssertEqual(copied.unassigned(in: first).map(\.name), ["Ava Chen"], "Ava is new today")
+        XCTAssertTrue(copied.orderedBlocks[1].assignments.isEmpty, "Jay isn't working today")
+    }
+
+    func testRemovingSomeoneClearsTheirAreas() {
+        var p = plan()
+        p.remove(personID: jay.id)
+        XCTAssertEqual(p.people.count, 1)
+        XCTAssertTrue(p.blocks.allSatisfy { $0.assignments.allSatisfy { $0.personID != self.jay.id } })
+    }
+
+    func testShareText() {
+        let text = plan().shareText(dateTitle: "Wed, Dec 2")
+        XCTAssertTrue(text.hasPrefix("CAP 2 · Wed, Dec 2"))
+        XCTAssertTrue(text.contains("• Maria Lopez 2:00–11:00 PM (lunch 6:00–7:00 pm)"))
+        XCTAssertTrue(text.contains("2:00–4:00 PM · Work freight\n  Maria Lopez: Aisles 1–6"))
+        XCTAssertTrue(text.contains("6:00–7:00 PM · Freight\n  Jay Patel: Dairy"))
+    }
+}

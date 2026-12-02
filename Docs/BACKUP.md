@@ -20,6 +20,7 @@ Restore **merges**:
 - Records that are newer in the backup replace older copies on the phone.
 - Nothing on the phone is deleted.
 - Standards lists and season events are added by id; ones already on the phone are kept as they are.
+- Planner days are added for any day and team the phone doesn't have; days already on the phone are kept.
 - Your store's process steps fill in only processes that have none on the phone.
 - Season items you added or hid, and routines you added, are combined.
 - Your schedule, role, shift plan, floor walk, store location and app settings are filled in only where the phone has none.
@@ -31,7 +32,7 @@ Restoring the same file twice changes nothing. Relationships (tasks↔associates
 
 ## The backup format
 
-The backup is readable JSON (`formatVersion: 2`). It contains `tasks`, `associates`, `notes`, `checklist`, `series`, `activity`, `shiftLogs` and `checks` (Standards readings), with UUIDs linking related records and ISO-8601 dates. A `settings` object holds your Standards lists, process steps, season events, schedule, role, shift plan, floor walk, store location and app preferences. Caches and per-phone state (weather, Off duty, what you dismissed) are left out. Version 1 files from earlier builds still restore. **Photos aren't in backups:** they'd make every daily backup large, and keeping them out means a shared or emailed backup never carries pictures. If you move to a new iPhone, use an iPhone backup or transfer, which keeps the app's photos. You can inspect it in any text editor. Treat backup files like the data itself: they include your notes and follow-ups.
+The backup is readable JSON (`formatVersion: 2`). It contains `tasks`, `associates`, `notes`, `checklist`, `series`, `activity`, `shiftLogs` and `checks` (Standards readings), with UUIDs linking related records and ISO-8601 dates. A `settings` object holds your Standards lists, process steps, season events, Planner days (the last 14 days), schedule, role, shift plan, floor walk, store location and app preferences. Caches and per-phone state (weather, Off duty, what you dismissed) are left out. Version 1 files from earlier builds still restore. **Photos aren't in backups:** they'd make every daily backup large, and keeping them out means a shared or emailed backup never carries pictures. If you move to a new iPhone, use an iPhone backup or transfer, which keeps the app's photos. You can inspect it in any text editor. Treat backup files like the data itself: they include your notes and follow-ups.
 
 ## If something goes wrong
 

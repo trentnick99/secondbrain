@@ -65,6 +65,8 @@ enum UserContent {
         case lineSet
         /// Your store's season events: added by id; events already on the phone win.
         case storeEvents
+        /// Team day plans: a day and team the phone doesn't have is added; ones it has are kept.
+        case teamPlans
     }
 
     /// Keys a backup carries, with how each is restored.
@@ -74,6 +76,7 @@ enum UserContent {
         SettingsKey.askStoreSteps: .processSteps,
         SettingsKey.customGuides: .fillIfMissing,
         SettingsKey.customSeasonEvents: .storeEvents,
+        SettingsKey.teamPlans: .teamPlans,
         SettingsKey.userRole: .fillIfMissing,
         SettingsKey.shiftSchedule: .fillIfMissing,
         SettingsKey.shiftPlanBlocks: .fillIfMissing,
@@ -111,6 +114,7 @@ enum UserContent {
     static let personal: [String] = [
         SettingsKey.standardLists, SettingsKey.askStoreSteps, SettingsKey.customGuides, SettingsKey.customSeasonEvents,
         SettingsKey.userRole, SettingsKey.shiftSchedule, SettingsKey.shiftPlanBlocks, SettingsKey.floorWalkState,
+        SettingsKey.teamPlans,
         SettingsKey.seasonAdded, SettingsKey.seasonHidden, SettingsKey.routinesAdded,
         SettingsKey.storeLatitude, SettingsKey.storeLongitude, SettingsKey.storeLocationName,
         SettingsKey.weatherCache, SettingsKey.weatherNotified, SettingsKey.lastShiftEndedDay,
@@ -177,6 +181,14 @@ enum UserContent {
                 let added = StoreEventStorage.decode(json).filter { !kept.contains($0.id) && $0.isValid }
                 guard !added.isEmpty else { continue }
                 defaults.set(StoreEventStorage.encode(mine + added), forKey: key)
+                changed += 1
+            case .teamPlans:
+                guard case .string(let json) = value else { continue }
+                let mine = TeamPlanStorage.decode(defaults.string(forKey: key) ?? "")
+                let kept = Set(mine.map(\.key))
+                let added = TeamPlanStorage.decode(json).filter { !kept.contains($0.key) }
+                guard !added.isEmpty else { continue }
+                defaults.set(TeamPlanStorage.encode(mine + added), forKey: key)
                 changed += 1
             }
         }

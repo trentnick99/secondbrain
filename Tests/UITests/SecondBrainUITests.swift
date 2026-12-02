@@ -230,6 +230,42 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["photoLibrary"].firstMatch), "An open task offers Add from library")
     }
 
+    func testPlannerAddsAPersonAndGivesThemAnArea() throws {
+        app.tabBars.buttons["Planner"].tap()
+        let cap2 = app.buttons["CAP 2"].firstMatch
+        XCTAssertTrue(cap2.waitForExistence(timeout: 5))
+        cap2.tap()
+        XCTAssertTrue(element(containing: "Also called Stock 2").waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "Tasha Green").waitForExistence(timeout: 5), "The sample CAP 2 day is there")
+        app.buttons["Stock 1"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["teamImportScreenshot"].firstMatch.waitForExistence(timeout: 5), "Import from a screenshot is offered")
+
+        let addPerson = app.buttons["teamAddPerson"].firstMatch
+        XCTAssertTrue(scrollTo(addPerson))
+        addPerson.tap()
+        let name = app.textFields["teamPersonName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Kai Moreno")
+        app.buttons["teamPersonSave"].firstMatch.tap()
+        XCTAssertTrue(element(containing: "Kai Moreno").waitForExistence(timeout: 5), "The person is on the plan")
+
+        let addBlock = app.buttons["teamAddBlock"].firstMatch
+        XCTAssertTrue(scrollTo(addBlock))
+        addBlock.tap()
+        let title = app.textFields["teamBlockTitle"].firstMatch
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        title.tap()
+        title.typeText("Price changes")
+        let area = app.textFields["teamArea-Kai Moreno"].firstMatch
+        XCTAssertTrue(scrollTo(area), "Kai can be given an area")
+        area.tap()
+        area.typeText("Pets")
+        app.buttons["teamBlockSave"].firstMatch.tap()
+        XCTAssertTrue(scrollTo(element(containing: "Price changes")), "The block is on the plan")
+        XCTAssertTrue(element(containing: "Pets").exists, "With Kai's area")
+    }
+
     func testHomeKeepsToWhatNeedsYouNow() throws {
         XCTAssertTrue(app.descendants(matching: .any)["homeSummary"].waitForExistence(timeout: 5), "Today's counts are in the header")
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["nextUpCard"].firstMatch), "One Next up list")

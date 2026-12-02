@@ -11,7 +11,7 @@
 | 5. Schedule a reminder | "Call the electrician tomorrow at 2:30pm", or set it in the task's **Reminder** field | A local notification is scheduled for 2:30 PM |
 | 6. Receive a notification | — | The banner arrives even if the app is closed. Long-press for **Mark Complete / Snooze 15 Minutes / Snooze 1 Hour / Tomorrow Morning / Open Task**. |
 | 7. Complete a responsibility | Tap the circle on any row, swipe right, or use the widget checkbox | It's marked complete and logged. For a follow-up, the associate's history shows it resolved. |
-| 8. Review the weekly planner | Home › calendar icon › **Week** | Seven days (your week start, Saturday by default) with a count per day (red when something urgent is due). Drag tasks between days. |
+| 8. Review the weekly task planner | Home › calendar icon › **Week** | Seven days (your week start, Saturday by default) with a count per day (red when something urgent is due). Drag tasks between days. |
 | 9. Use End My Shift | Home › **End My Shift** | Shows completed, unfinished, overdue, open commitments, unconfirmed hand-offs, upcoming deadlines and suggested priorities for tomorrow |
 | 10. Carry unfinished tasks into your next shift | **Carry all to next shift** (at the top), or per item swipe right for **Done**, left for **Next shift**, or tap ⋯ for **Pick a date** | They move to your next scheduled shift, skipping days off. Each item keeps its time of day and reminder offset, and postponements are counted. Starred suggestions become that shift's top 3. Nothing is discarded. |
 
@@ -107,14 +107,14 @@ Home shows only what needs you right now, so it fits on about one screen:
 
 - **Header:** a greeting ("Good morning"), the date, your shift and fiscal week, one line of counts ("4 due · **3 overdue** · 1 follow-up · 1 of 8 done"), and **End My Shift**. Home keeps its clock current: it refreshes every minute, when you come back to the app, and at midnight.
 - **One status line**, only when it applies: severe weather, **Off duty**, or **Now: [block] · until [time]** from your shift plan.
-- **Toolbar:** the planner on the left and Settings on the right.
-- **Four tools:** **Capture**, **Floor walk**, **Huddle** and **More tools**. More tools holds everything else: Task, Follow-up, Note, Reminder, Standards, Shift timeline, Walk notes, Import notes, Team lead lists, Planner, Season planner, Weekly review and Store terms.
+- **Toolbar:** the task planner on the left and Settings on the right.
+- **Four tools:** **Capture**, **Floor walk**, **Huddle** and **More tools**. More tools holds everything else: Task, Follow-up, Note, Reminder, Standards, Shift timeline, Walk notes, Import notes, Team lead lists, Task planner, Season planner, Weekly review and Store terms.
 - **Today's top 3** (or suggestions).
 - **Next up:** the next five things that need you, overdue first, then urgent work (including urgent items with no date), the rest due today and follow-ups, without repeating your top 3. **See all** opens Tasks › Today, and **To sort** opens the Inbox when it has items.
 - **Pinned notes**, up to three, when you've pinned any. **See all** opens Notes.
 - At large text sizes, the tools stack in one column.
 
-Everything else has a home of its own: reminders and later tasks are in **Tasks › Upcoming**, your area's work in **Tasks › My area**, the week in the **planner**, finished work in **Tasks › Completed**, and season events in the **Season planner**.
+Everything else has a home of its own: reminders and later tasks are in **Tasks › Upcoming**, your area's work in **Tasks › My area**, the week in the **task planner**, finished work in **Tasks › Completed**, and season events in the **Season planner**.
 
 ## Standards
 
@@ -237,7 +237,20 @@ Row actions: swipe right to complete. Swipe left for **Tomorrow** or **Reschedul
 
 **Unfinished tasks never disappear when a new day begins.** They become overdue and stay at the top.
 
+## Planner tab (Stock 1 and CAP 2)
+
+Plan who's working and who's on what, a day at a time, for **Stock 1** and **CAP 2** (also called Stock 2). Pick the team at the top, and use the arrows to move between days.
+
+- **Who's working:** tap **Import from a screenshot** and pick a screenshot of that team's daily schedule, with each name and the shift time on the line under it (a time on the same line works too). It's read on this iPhone and the picture isn't kept. You check every name and time before anything is added; a guessed AM/PM ("2:00 - 11:00" with no AM or PM) or a missing name is marked. Someone already on the day gets the new times. A meal line under a shift becomes their lunch. You can also **Add a person** by hand. Only use a screenshot you're allowed to keep on your phone.
+- **Time blocks:** **Add a time block** for each part of the shift: **Work** (freight, zoning, price changes), **Huddle**, **Breaks** or **Lunches**. Overnight times work: 3:00 AM goes after a 10:00 PM start.
+- **Who's on what:** in a work block or huddle, type each person's area ("Aisles 1–6", "Dairy", "Backroom"). **Same areas as** copies the block before. Anyone working then without an area shows as **Not assigned**. In a lunch or break block, pick who's off the floor; they aren't counted as missing an area in work blocks at the same time.
+- **Copy blocks from an earlier day:** on a day with no blocks, copy the last day's blocks. Areas carry over for people with the same name who are working today.
+- **Share:** send the day as text to your team leads.
+- Plans are kept on this iPhone for 14 days, then removed on their own. They're included in backups and removed by Delete all data.
+
 ## Planning
+
+The task planner (Home's calendar icon, or **More tools › Task planner**) plans your own tasks; the **Planner tab** plans your teams.
 
 - **Daily planner:** a day strip (yesterday through +6 days). Choose **three main priorities**, with ranked suggestions (★). Sections for overdue, due, follow-ups, recurring, upcoming reminders, calendar events (optional) and completed.
 - **Weekly planner:** seven days from your chosen week start, with a count of what's due each day (red when something urgent is due), plus completed and event counts. Drag a task onto another day, or long-press › Move to. Also lists unfinished work from earlier, outstanding associate requests and operational issues.
@@ -293,4 +306,4 @@ There's an optional Face ID or passcode lock, plus a privacy blur in the app swi
 
 **Settings** holds only settings: your schedule, notifications, privacy, suggestions, calendar, your store (role, severe weather alerts, recurring tasks), display, data, and about. Tools are in **More tools** on Home.
 
-**Backups and deleting.** Backups include your tasks, notes, associates, Standards lists and check-offs, Season planner events, schedule, role and settings. Photos aren't included. Restoring adds what's missing, updates records that are newer in the backup, and never deletes anything. Lists, season events and settings already on the phone are kept as they are. **Delete all data** removes all of that, photos and every automatic backup on the iPhone; notification and appearance settings stay.
+**Backups and deleting.** Backups include your tasks, notes, associates, Standards lists and check-offs, Season planner events, Planner days, schedule, role and settings. Photos aren't included. Restoring adds what's missing, updates records that are newer in the backup, and never deletes anything. Lists, season events and settings already on the phone are kept as they are. **Delete all data** removes all of that, photos and every automatic backup on the iPhone; notification and appearance settings stay.

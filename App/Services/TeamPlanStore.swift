@@ -1,0 +1,34 @@
+import Foundation
+import SecondBrainCore
+
+/// Stock 1 and CAP 2 day plans, kept on this iPhone for 14 days and then removed on their own.
+/// They live in the app's settings, so backups include them and Delete all data removes them.
+enum TeamPlanStore {
+    static let keepDays = 14
+
+    static func all(defaults: UserDefaults = AppGroup.defaults) -> [TeamDayPlan] {
+        TeamPlanStorage.decode(defaults.string(forKey: SettingsKey.teamPlans) ?? "")
+    }
+
+    static func plan(day: String, team: PlanTeam, defaults: UserDefaults = AppGroup.defaults) -> TeamDayPlan {
+        all(defaults: defaults).first { $0.day == day && $0.team == team } ?? TeamDayPlan(day: day, team: team)
+    }
+
+    /// Saves one day's plan (an empty plan is removed) and drops plans older than two weeks.
+    static func save(_ plan: TeamDayPlan, defaults: UserDefaults = AppGroup.defaults,
+                     now: Date = Date(), calendar: Calendar = .current) {
+        let oldest = calendar.date(byAdding: .day, value: -keepDays, to: calendar.startOfDay(for: now)) ?? now
+        let oldestKey = TeamDayPlan.dayKey(oldest, calendar: calendar)
+        var plans = all(defaults: defaults).filter { $0.key != plan.key && $0.day >= oldestKey }
+        if !plan.isEmpty { plans.append(plan) }
+        plans.sort { $0.key < $1.key }
+        defaults.set(TeamPlanStorage.encode(plans), forKey: SettingsKey.teamPlans)
+    }
+
+    /// The most recent earlier day for this team that has blocks, to copy from.
+    static func lastPlanWithBlocks(before day: String, team: PlanTeam, defaults: UserDefaults = AppGroup.defaults) -> TeamDayPlan? {
+        all(defaults: defaults)
+            .filter { $0.team == team && $0.day < day && !$0.blocks.isEmpty }
+            .max { $0.day < $1.day }
+    }
+}

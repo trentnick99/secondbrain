@@ -16,6 +16,8 @@ Tasks, notes, follow-ups, your schedule, your role, your Standards lists and the
 
 **Backups.** The app keeps up to 14 daily backups in its folder in the Files app (On My iPhone › Coach Spark), and you can export one any time. A backup includes your records, lists, readings, season events, schedule, role and app settings. Photos aren't included.
 
+**Planner tab.** Names and shift times you add for Stock 1 and CAP 2, and the areas you plan, are stored on your iPhone for 14 days and then removed. A schedule screenshot you import is read on the iPhone with Apple's text recognition and isn't kept or sent anywhere; only the names and times you confirm are saved. Only import screenshots you're allowed to keep on your personal phone.
+
 **Photos.** Photos you add to a task or note are stored in the app's private storage on your iPhone, protected by iOS while the phone is locked. They're shown only inside that open task or note, never in lists, previews, sharing, widgets or backups, and they're covered in the app switcher. Each is re-saved at a smaller size without its location or other camera details. Coach Spark never saves to or reads your photo library beyond the photos you pick, and uses the camera only when you tap Take photo. Backup files are files you control; the optional App Lock doesn't cover them, or widgets, the Watch app or the Lock Screen shift card.
 
 The app reminds you not to store medical information, disciplinary records, passwords or other confidential personnel information.

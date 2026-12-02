@@ -4,12 +4,13 @@ import SwiftUI
 import SecondBrainCore
 
 enum AppTab: String, Hashable, CaseIterable {
-    case home, tasks, associates, notes
+    case home, tasks, planner, associates, notes
 
     var title: String {
         switch self {
         case .home: return "Home"
         case .tasks: return "Tasks"
+        case .planner: return "Planner"
         case .associates: return "Associates"
         case .notes: return "Notes"
         }
@@ -19,6 +20,7 @@ enum AppTab: String, Hashable, CaseIterable {
         switch self {
         case .home: return "house"
         case .tasks: return "checklist"
+        case .planner: return "person.3.sequence"
         case .associates: return "person.2"
         case .notes: return "note.text"
         }
@@ -140,6 +142,7 @@ final class AppRouter {
         case "matrix": open(.tab(.tasks))   // links from older widgets
         case "associates": open(.tab(.associates))
         case "notes": open(.tab(.notes))
+        case "team": open(.tab(.planner))
         case "shift": open(.shift)
         case "planner": open(.planner)
         case "overdue": open(.overdue)

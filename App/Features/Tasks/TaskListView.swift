@@ -98,7 +98,7 @@ struct TaskListView: View {
                 ToolbarItem(placement: .topBarTrailing) {
                     Menu {
                         Button { showRecurring = true } label: { Label("Recurring Tasks", systemImage: "repeat") }
-                        Button { router.open(.planner) } label: { Label("Planner", systemImage: "calendar") }
+                        Button { router.open(.planner) } label: { Label("Task planner", systemImage: "calendar") }
                         Button { router.open(.shift) } label: { Label("End My Shift", systemImage: "moon.stars") }
                     } label: { Image(systemName: "ellipsis.circle") }
                 }

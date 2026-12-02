@@ -1,0 +1,737 @@
+import PhotosUI
+import SwiftUI
+import UIKit
+import SecondBrainCore
+
+/// Planner tab: who's working today on Stock 1 and CAP 2 (also called Stock 2), and the day in time
+/// blocks with who's on which area. People can come from a screenshot of the daily schedule, read on
+/// this iPhone; the picture itself isn't kept.
+struct TeamPlannerView: View {
+    @Environment(AppRouter.self) private var router
+    @AppStorage("teamPlannerTeam", store: AppGroup.defaults) private var teamRaw = PlanTeam.cap2.rawValue
+    @State private var day = Calendar.current.startOfDay(for: Date())
+    @State private var plan = TeamDayPlan(day: "", team: .cap2)
+    @State private var personDraft: PersonDraft?
+    @State private var blockDraft: BlockDraft?
+    @State private var importItem: PhotosPickerItem?
+    @State private var reading = false
+    @State private var review: ImportReview?
+    @State private var confirmClear = false
+
+    private var team: PlanTeam { PlanTeam(rawValue: teamRaw) ?? .cap2 }
+    private var calendar: Calendar { .current }
+    private var dayKey: String { TeamDayPlan.dayKey(day, calendar: calendar) }
+    private var dayTitle: String { day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    dayBar
+                    Picker("Team", selection: $teamRaw) {
+                        ForEach(PlanTeam.allCases) { Text($0.title).tag($0.rawValue) }
+                    }
+                    .pickerStyle(.segmented)
+                    .accessibilityIdentifier("teamPicker")
+                } footer: {
+                    Text(team.subtitle)
+                }
+                peopleSection
+                blocksSection
+            }
+            .scrollContentBackground(.hidden)
+            .background(Theme.background)
+            .navigationTitle("Planner")
+            .toolbar {
+                ToolbarItemGroup(placement: .primaryAction) {
+                    if !plan.isEmpty {
+                        ShareLink(item: plan.shareText(dateTitle: dayTitle)) {
+                            Label("Share plan", systemImage: "square.and.arrow.up")
+                        }
+                        Menu {
+                            Button("Clear \(team.title) for this day", role: .destructive) { confirmClear = true }
+                        } label: {
+                            Label("More", systemImage: "ellipsis.circle")
+                        }
+                    }
+                }
+            }
+            .onAppear(perform: load)
+            .onChange(of: teamRaw) { load() }
+            .onChange(of: day) { load() }
+            .onChange(of: importItem) { _, item in readScreenshot(item) }
+            .sheet(item: $personDraft) { draft in
+                TeamPersonEditor(person: draft.entry, isNew: draft.isNew, day: day) { saved in
+                    if let index = plan.people.firstIndex(where: { $0.id == saved.id }) {
+                        plan.people[index] = saved
+                    } else {
+                        plan.people.append(saved)
+                    }
+                    save()
+                } onDelete: {
+                    plan.remove(personID: draft.entry.id)
+                    save()
+                }
+            }
+            .sheet(item: $blockDraft) { draft in
+                TeamBlockEditor(block: draft.block, plan: plan, isNew: draft.isNew, day: day) { saved in
+                    if let index = plan.blocks.firstIndex(where: { $0.id == saved.id }) {
+                        plan.blocks[index] = saved
+                    } else {
+                        plan.blocks.append(saved)
+                    }
+                    save()
+                } onDelete: {
+                    plan.blocks.removeAll { $0.id == draft.block.id }
+                    save()
+                }
+            }
+            .sheet(item: $review) { review in
+                ScheduleImportSheet(shifts: review.shifts, team: team, day: day) { entries in
+                    let result = plan.merge(entries)
+                    save()
+                    var parts: [String] = []
+                    if result.added > 0 { parts.append("Added \(result.added)") }
+                    if result.updated > 0 { parts.append("updated \(result.updated)") }
+                    router.showToast(parts.isEmpty ? "No one added" : parts.joined(separator: ", ") + " to \(team.title)")
+                }
+            }
+            .confirmationDialog("Clear \(team.title) for \(dayTitle)?", isPresented: $confirmClear, titleVisibility: .visible) {
+                Button("Clear people and blocks", role: .destructive) {
+                    plan.people = []
+                    plan.blocks = []
+                    save()
+                }
+            } message: {
+                Text("Only this day and team. It can't be undone.")
+            }
+        }
+    }
+
+    // MARK: Sections
+
+    private var dayBar: some View {
+        HStack {
+            Button { move(-1) } label: { Image(systemName: "chevron.left").padding(6) }
+                .accessibilityLabel("Previous day")
+            Spacer()
+            VStack(spacing: 2) {
+                Text(day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
+                    .font(.headline)
+                if !calendar.isDateInToday(day) {
+                    Button("Back to today") { day = calendar.startOfDay(for: Date()) }
+                        .font(.caption.weight(.semibold))
+                }
+            }
+            Spacer()
+            Button { move(1) } label: { Image(systemName: "chevron.right").padding(6) }
+                .accessibilityLabel("Next day")
+        }
+        .buttonStyle(.borderless)
+    }
+
+    private var peopleSection: some View {
+        Section {
+            ForEach(plan.orderedPeople) { person in
+                Button { personDraft = PersonDraft(entry: person, isNew: false) } label: {
+                    TeamPersonRow(person: person)
+                }
+                .buttonStyle(.plain)
+            }
+            .onDelete { offsets in
+                let ids = offsets.map { plan.orderedPeople[$0].id }
+                ids.forEach { plan.remove(personID: $0) }
+                save()
+            }
+            PhotosPicker(selection: $importItem, matching: .images) {
+                Label(reading ? "Reading the schedule…" : "Import from a screenshot", systemImage: "text.viewfinder")
+            }
+            .disabled(reading)
+            .accessibilityIdentifier("teamImportScreenshot")
+            Button { personDraft = PersonDraft(entry: newPerson(), isNew: true) } label: {
+                Label("Add a person", systemImage: "person.badge.plus")
+            }
+            .accessibilityIdentifier("teamAddPerson")
+        } header: {
+            Text("Working (\(plan.people.count))")
+        } footer: {
+            Text("Import a screenshot of \(team.title)'s daily schedule, with each name and the shift time under it. It's read on this iPhone and the picture isn't kept. Only use a screenshot you're allowed to keep on your phone.")
+        }
+    }
+
+    private var blocksSection: some View {
+        Section {
+            if plan.blocks.isEmpty {
+                Text("Plan the shift in time blocks, like a huddle, freight by aisle, lunches and zoning, with who's on what.")
+                    .font(.subheadline).foregroundStyle(.secondary)
+            }
+            ForEach(plan.orderedBlocks) { block in
+                Button { blockDraft = BlockDraft(block: block, isNew: false) } label: {
+                    TeamBlockRow(block: block, plan: plan)
+                }
+                .buttonStyle(.plain)
+            }
+            .onDelete { offsets in
+                let ids = Set(offsets.map { plan.orderedBlocks[$0].id })
+                plan.blocks.removeAll { ids.contains($0.id) }
+                save()
+            }
+            Button { blockDraft = BlockDraft(block: newBlock(), isNew: true) } label: {
+                Label("Add a time block", systemImage: "plus.rectangle.on.rectangle")
+            }
+            .accessibilityIdentifier("teamAddBlock")
+            if plan.blocks.isEmpty, let previous = TeamPlanStore.lastPlanWithBlocks(before: dayKey, team: team) {
+                Button {
+                    plan = plan.withBlocks(from: previous)
+                    save()
+                } label: {
+                    Label("Copy blocks from \(shortTitle(previous.day))", systemImage: "doc.on.doc")
+                }
+                .accessibilityIdentifier("teamCopyBlocks")
+            }
+        } header: {
+            Text("Plan")
+        } footer: {
+            if !plan.blocks.isEmpty { Text("Tap a block to set who's on what. Swipe left to delete.") }
+        }
+    }
+
+    // MARK: Actions
+
+    private func load() {
+        plan = TeamPlanStore.plan(day: dayKey, team: team)
+    }
+
+    private func save() {
+        TeamPlanStore.save(plan)
+    }
+
+    private func move(_ days: Int) {
+        day = calendar.date(byAdding: .day, value: days, to: day) ?? day
+    }
+
+    private func shortTitle(_ key: String) -> String {
+        guard let date = TeamDayPlan.date(fromKey: key, calendar: calendar) else { return key }
+        return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+    }
+
+    private func newPerson() -> RosterEntry {
+        let start = plan.people.map(\.start).min() ?? (team == .stock1 ? 22 * 60 : 14 * 60)
+        return RosterEntry(name: "", start: start, end: start + 9 * 60)
+    }
+
+    private func newBlock() -> TeamBlock {
+        let start = plan.nextBlockStart()
+        return TeamBlock(start: start, end: start + 60, title: "")
+    }
+
+    private func readScreenshot(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        reading = true
+        Task {
+            defer {
+                reading = false
+                importItem = nil
+            }
+            guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+                router.showToast("Couldn't open that picture")
+                return
+            }
+            let lines = await TextRecognizer.lines(in: image)
+            review = ImportReview(shifts: ScheduleScreenshot.parse(lines: lines, team: team))
+        }
+    }
+}
+
+private struct PersonDraft: Identifiable {
+    let entry: RosterEntry
+    let isNew: Bool
+    var id: UUID { entry.id }
+}
+
+private struct BlockDraft: Identifiable {
+    let block: TeamBlock
+    let isNew: Bool
+    var id: UUID { block.id }
+}
+
+private struct ImportReview: Identifiable {
+    let id = UUID()
+    let shifts: [ImportedShift]
+}
+
+// MARK: Rows
+
+struct TeamPersonRow: View {
+    let person: RosterEntry
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(person.name.isEmpty ? "No name" : person.name)
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(person.name.isEmpty ? Color.secondary : Color.primary)
+                if let lunch = person.lunchText {
+                    Text(lunch).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: 8)
+            Text(person.shiftText).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+        }
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
+    }
+}
+
+struct TeamBlockRow: View {
+    let block: TeamBlock
+    let plan: TeamDayPlan
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 8) {
+                Image(systemName: block.kind.systemImage).foregroundStyle(Theme.accent).frame(width: 22)
+                Text(block.timeText).font(.subheadline.weight(.semibold)).monospacedDigit()
+                Text(block.displayTitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+            }
+            if block.kind.takesAreas {
+                ForEach(plan.onShift(during: block)) { person in
+                    if let area = plan.area(for: person.id, in: block) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(person.name).font(.subheadline)
+                            Spacer(minLength: 8)
+                            Text(area).font(.subheadline.weight(.semibold)).multilineTextAlignment(.trailing)
+                        }
+                    }
+                }
+                let open = plan.unassigned(in: block)
+                if !open.isEmpty {
+                    Label("Not assigned: " + open.map(\.name).joined(separator: ", "), systemImage: "exclamationmark.circle")
+                        .font(.footnote)
+                        .foregroundStyle(Theme.warning)
+                }
+            } else {
+                let names = plan.people(in: block).map(\.name)
+                Text(names.isEmpty ? "No one working then" : names.joined(separator: ", "))
+                    .font(.footnote).foregroundStyle(.secondary)
+            }
+        }
+        .padding(.vertical, 4)
+        .contentShape(Rectangle())
+    }
+}
+
+// MARK: Time pickers
+
+/// Turns plan minutes into dates for time pickers and back.
+enum PlanClock {
+    static func date(_ minutes: Int, on day: Date, calendar: Calendar = .current) -> Date {
+        calendar.date(byAdding: .minute, value: minutes, to: calendar.startOfDay(for: day)) ?? day
+    }
+
+    static func clockMinutes(_ date: Date, calendar: Calendar = .current) -> Int {
+        let c = calendar.dateComponents([.hour, .minute], from: date)
+        return (c.hour ?? 0) * 60 + (c.minute ?? 0)
+    }
+
+    /// The first time at or after `start` (within a day) that shows this clock time.
+    static func after(_ start: Int, clock: Int) -> Int {
+        var value = clock + (start / 1440) * 1440
+        while value <= start { value += 1440 }
+        return value
+    }
+}
+
+// MARK: Editors
+
+struct TeamPersonEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var person: RosterEntry
+    @State private var hasLunch: Bool
+    let isNew: Bool
+    let day: Date
+    let onSave: (RosterEntry) -> Void
+    let onDelete: () -> Void
+
+    init(person: RosterEntry, isNew: Bool, day: Date, onSave: @escaping (RosterEntry) -> Void, onDelete: @escaping () -> Void) {
+        _person = State(initialValue: person)
+        _hasLunch = State(initialValue: person.lunchStart != nil)
+        self.isNew = isNew
+        self.day = day
+        self.onSave = onSave
+        self.onDelete = onDelete
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Name", text: $person.name)
+                        .textInputAutocapitalization(.words)
+                        .autocorrectionDisabled()
+                        .accessibilityIdentifier("teamPersonName")
+                }
+                Section {
+                    DatePicker("Starts", selection: startBinding, displayedComponents: .hourAndMinute)
+                    DatePicker("Ends", selection: endBinding, displayedComponents: .hourAndMinute)
+                } header: {
+                    Text("Shift")
+                } footer: {
+                    Text(person.shiftText)
+                }
+                Section {
+                    Toggle("Lunch", isOn: $hasLunch.animation())
+                    if hasLunch {
+                        DatePicker("Lunch starts", selection: lunchStartBinding, displayedComponents: .hourAndMinute)
+                        DatePicker("Lunch ends", selection: lunchEndBinding, displayedComponents: .hourAndMinute)
+                    }
+                }
+                if !isNew {
+                    Section {
+                        Button("Remove from this day", role: .destructive) {
+                            onDelete()
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .navigationTitle(isNew ? "Add a person" : "Edit person")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        var saved = person
+                        saved.name = saved.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                        if !hasLunch {
+                            saved.lunchStart = nil
+                            saved.lunchEnd = nil
+                        } else if saved.lunchStart == nil {
+                            saved.lunchStart = defaultLunchStart
+                            saved.lunchEnd = defaultLunchStart + 60
+                        }
+                        onSave(saved)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(person.name.trimmingCharacters(in: .whitespaces).isEmpty)
+                    .accessibilityIdentifier("teamPersonSave")
+                }
+            }
+        }
+    }
+
+    private var defaultLunchStart: Int { person.start + (person.end - person.start) / 2 - 30 }
+
+    private var startBinding: Binding<Date> {
+        Binding(get: { PlanClock.date(person.start, on: day) }, set: { date in
+            let length = person.end - person.start
+            person.start = PlanClock.clockMinutes(date)
+            person.end = person.start + max(30, length)
+        })
+    }
+
+    private var endBinding: Binding<Date> {
+        Binding(get: { PlanClock.date(person.end, on: day) }, set: { date in
+            person.end = PlanClock.after(person.start, clock: PlanClock.clockMinutes(date))
+        })
+    }
+
+    private var lunchStartBinding: Binding<Date> {
+        Binding(get: { PlanClock.date(person.lunchStart ?? defaultLunchStart, on: day) }, set: { date in
+            let start = PlanClock.after(person.start - 1, clock: PlanClock.clockMinutes(date))
+            let length = (person.lunchEnd ?? start + 60) - (person.lunchStart ?? start)
+            person.lunchStart = start
+            person.lunchEnd = start + max(15, length)
+        })
+    }
+
+    private var lunchEndBinding: Binding<Date> {
+        Binding(get: { PlanClock.date(person.lunchEnd ?? defaultLunchStart + 60, on: day) }, set: { date in
+            let start = person.lunchStart ?? defaultLunchStart
+            person.lunchStart = start
+            person.lunchEnd = PlanClock.after(start, clock: PlanClock.clockMinutes(date))
+        })
+    }
+}
+
+struct TeamBlockEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var block: TeamBlock
+    let plan: TeamDayPlan
+    let isNew: Bool
+    let day: Date
+    let onSave: (TeamBlock) -> Void
+    let onDelete: () -> Void
+
+    init(block: TeamBlock, plan: TeamDayPlan, isNew: Bool, day: Date,
+         onSave: @escaping (TeamBlock) -> Void, onDelete: @escaping () -> Void) {
+        _block = State(initialValue: block)
+        self.plan = plan
+        self.isNew = isNew
+        self.day = day
+        self.onSave = onSave
+        self.onDelete = onDelete
+    }
+
+    /// Everyone working during the block as it's set now (lunch and break blocks are taken into account).
+    private var people: [RosterEntry] {
+        var others = plan
+        others.blocks.removeAll { $0.id == block.id }
+        return others.onShift(during: block)
+    }
+
+    /// The block just before this one with areas, to copy from.
+    private var previous: TeamBlock? {
+        plan.orderedBlocks.last { $0.id != block.id && $0.kind.takesAreas && $0.start < block.start && !$0.assignments.isEmpty }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker("Kind", selection: $block.kind) {
+                        ForEach(TeamBlockKind.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    TextField(placeholder, text: $block.title)
+                        .accessibilityIdentifier("teamBlockTitle")
+                    DatePicker("Starts", selection: startBinding, displayedComponents: .hourAndMinute)
+                    DatePicker("Ends", selection: endBinding, displayedComponents: .hourAndMinute)
+                } footer: {
+                    Text(block.timeText)
+                }
+
+                if people.isEmpty {
+                    Section {
+                        Text("No one on \(plan.team.title) is working then. Add people, or check the times.")
+                            .foregroundStyle(.secondary)
+                    }
+                } else if block.kind.takesAreas {
+                    Section {
+                        ForEach(people) { person in
+                            HStack {
+                                Text(person.name)
+                                TextField("Area", text: areaBinding(person.id))
+                                    .multilineTextAlignment(.trailing)
+                                    .accessibilityIdentifier("teamArea-\(person.name)")
+                            }
+                        }
+                        if let previous {
+                            Button("Same areas as \(previous.displayTitle) (\(previous.timeText))") {
+                                for person in people {
+                                    if let area = previous.assignments.first(where: { $0.personID == person.id })?.area {
+                                        areaBinding(person.id).wrappedValue = area
+                                    }
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Who's on what")
+                    } footer: {
+                        Text("Like \"Aisles 1–6\", \"Dairy\" or \"Backroom\". Leave someone blank if they're off the floor then.")
+                    }
+                } else {
+                    Section {
+                        ForEach(people) { person in
+                            Toggle(person.name, isOn: pickedBinding(person.id))
+                        }
+                    } header: {
+                        Text(block.kind == .lunch ? "Who's at lunch" : "Who's on break")
+                    } footer: {
+                        Text("Pick no one to show everyone working then. People you pick aren't counted as missing an area in work blocks at the same time.")
+                    }
+                }
+
+                if !isNew {
+                    Section {
+                        Button("Delete block", role: .destructive) {
+                            onDelete()
+                            dismiss()
+                        }
+                    }
+                }
+            }
+            .navigationTitle(isNew ? "Add a block" : "Edit block")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Save") {
+                        onSave(cleaned())
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .accessibilityIdentifier("teamBlockSave")
+                }
+            }
+        }
+    }
+
+    private var placeholder: String {
+        switch block.kind {
+        case .work: return "What's the work? (Freight, Zone, Price changes)"
+        case .huddle: return "Huddle"
+        case .breaks: return "Breaks"
+        case .lunch: return "Lunches"
+        }
+    }
+
+    private func cleaned() -> TeamBlock {
+        var saved = block
+        saved.title = saved.title.trimmingCharacters(in: .whitespacesAndNewlines)
+        let working = Set(people.map(\.id))
+        saved.assignments = saved.assignments.compactMap { a in
+            guard working.contains(a.personID) else { return nil }
+            let area = a.area.trimmingCharacters(in: .whitespacesAndNewlines)
+            if saved.kind.takesAreas { return area.isEmpty ? nil : TeamAssignment(personID: a.personID, area: area) }
+            return TeamAssignment(personID: a.personID, area: "")
+        }
+        return saved
+    }
+
+    private var startBinding: Binding<Date> {
+        Binding(get: { PlanClock.date(block.start, on: day) }, set: { date in
+            let length = block.end - block.start
+            block.start = plan.placing(clockMinutes: PlanClock.clockMinutes(date))
+            block.end = block.start + max(5, length)
+        })
+    }
+
+    private var endBinding: Binding<Date> {
+        Binding(get: { PlanClock.date(block.end, on: day) }, set: { date in
+            block.end = PlanClock.after(block.start, clock: PlanClock.clockMinutes(date))
+        })
+    }
+
+    private func areaBinding(_ id: UUID) -> Binding<String> {
+        Binding(get: { block.assignments.first { $0.personID == id }?.area ?? "" }, set: { value in
+            if let index = block.assignments.firstIndex(where: { $0.personID == id }) {
+                block.assignments[index].area = value
+            } else {
+                block.assignments.append(TeamAssignment(personID: id, area: value))
+            }
+        })
+    }
+
+    private func pickedBinding(_ id: UUID) -> Binding<Bool> {
+        Binding(get: { block.assignments.contains { $0.personID == id } }, set: { on in
+            block.assignments.removeAll { $0.personID == id }
+            if on { block.assignments.append(TeamAssignment(personID: id, area: "")) }
+        })
+    }
+}
+
+// MARK: Screenshot import
+
+/// Checks what was read from a schedule screenshot before anyone is added. Nothing is added until
+/// the coach taps Add, and a guessed time or a missing name is called out.
+struct ScheduleImportSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var rows: [Row]
+    let team: PlanTeam
+    let day: Date
+    let onAdd: ([RosterEntry]) -> Void
+
+    struct Row: Identifiable {
+        let id = UUID()
+        var include: Bool
+        var shift: ImportedShift
+    }
+
+    init(shifts: [ImportedShift], team: PlanTeam, day: Date, onAdd: @escaping ([RosterEntry]) -> Void) {
+        _rows = State(initialValue: shifts.map { Row(include: !$0.name.isEmpty, shift: $0) })
+        self.team = team
+        self.day = day
+        self.onAdd = onAdd
+    }
+
+    private var chosen: [RosterEntry] {
+        rows.filter { $0.include && !$0.shift.name.trimmingCharacters(in: .whitespaces).isEmpty }
+            .map { row in
+                var entry = row.shift.entry
+                entry.name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
+                return entry
+            }
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if rows.isEmpty {
+                    Section {
+                        Text("No names with shift times were found. Try a screenshot where each name has its shift time on the line under it, or add people by hand.")
+                    }
+                } else {
+                    Section {
+                        ForEach($rows) { $row in
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Button { row.include.toggle() } label: {
+                                        Image(systemName: row.include ? "checkmark.circle.fill" : "circle")
+                                            .font(.title3)
+                                            .foregroundStyle(row.include ? Theme.accent : Color.secondary)
+                                    }
+                                    .buttonStyle(.borderless)
+                                    .accessibilityLabel(row.include ? "Will be added" : "Won't be added")
+                                    TextField("Name", text: $row.shift.name)
+                                        .textInputAutocapitalization(.words)
+                                        .autocorrectionDisabled()
+                                }
+                                HStack {
+                                    DatePicker("Starts", selection: startBinding($row.shift), displayedComponents: .hourAndMinute)
+                                        .labelsHidden()
+                                    Text("–")
+                                    DatePicker("Ends", selection: endBinding($row.shift), displayedComponents: .hourAndMinute)
+                                        .labelsHidden()
+                                    Spacer(minLength: 0)
+                                }
+                                if let lunch = row.shift.entry.lunchText {
+                                    Text(lunch).font(.caption).foregroundStyle(.secondary)
+                                }
+                                if let note = row.shift.note {
+                                    Label(note, systemImage: "exclamationmark.triangle")
+                                        .font(.footnote)
+                                        .foregroundStyle(Theme.warning)
+                                }
+                            }
+                            .padding(.vertical, 2)
+                        }
+                    } header: {
+                        Text("Found \(rows.count) on the screenshot")
+                    } footer: {
+                        Text("Check each name and time. Nothing is added to \(team.title) until you tap Add. Someone already in today's plan gets these times.")
+                    }
+                }
+            }
+            .navigationTitle("Check the schedule")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add \(chosen.count)") {
+                        onAdd(chosen)
+                        dismiss()
+                    }
+                    .fontWeight(.semibold)
+                    .disabled(chosen.isEmpty)
+                    .accessibilityIdentifier("teamImportAdd")
+                }
+            }
+        }
+    }
+
+    private func startBinding(_ shift: Binding<ImportedShift>) -> Binding<Date> {
+        Binding(get: { PlanClock.date(shift.wrappedValue.start, on: day) }, set: { date in
+            let length = shift.wrappedValue.end - shift.wrappedValue.start
+            shift.wrappedValue.start = PlanClock.clockMinutes(date)
+            shift.wrappedValue.end = shift.wrappedValue.start + max(30, length)
+        })
+    }
+
+    private func endBinding(_ shift: Binding<ImportedShift>) -> Binding<Date> {
+        Binding(get: { PlanClock.date(shift.wrappedValue.end, on: day) }, set: { date in
+            shift.wrappedValue.end = PlanClock.after(shift.wrappedValue.start, clock: PlanClock.clockMinutes(date))
+        })
+    }
+}

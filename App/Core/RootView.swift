@@ -20,6 +20,9 @@ struct RootView: View {
             Tab(AppTab.tasks.title, systemImage: AppTab.tasks.systemImage, value: AppTab.tasks) {
                 TaskListView().withCaptureButton()
             }
+            Tab(AppTab.planner.title, systemImage: AppTab.planner.systemImage, value: AppTab.planner) {
+                TeamPlannerView()
+            }
             Tab(AppTab.associates.title, systemImage: AppTab.associates.systemImage, value: AppTab.associates) {
                 AssociatesView()
             }

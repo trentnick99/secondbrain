@@ -24,7 +24,7 @@ struct PlannerContainerView: View {
                 if mode == .day { DailyPlannerView() } else { WeeklyPlannerView() }
             }
             .background(Theme.background)
-            .navigationTitle("Planner")
+            .navigationTitle("Task planner")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }

@@ -1,0 +1,221 @@
+import Foundation
+
+/// One person's shift read from a schedule screenshot, waiting for the coach to check it.
+public struct ImportedShift: Equatable, Sendable {
+    public var name: String
+    public var start: Int
+    public var end: Int
+    public var lunchStart: Int?
+    public var lunchEnd: Int?
+    /// Something to check before adding, such as a guessed AM/PM or a missing name.
+    public var note: String?
+
+    public init(name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil, note: String? = nil) {
+        self.name = name
+        self.start = start
+        self.end = end
+        self.lunchStart = lunchStart
+        self.lunchEnd = lunchEnd
+        self.note = note
+    }
+
+    public var entry: RosterEntry {
+        RosterEntry(name: name, start: start, end: end, lunchStart: lunchStart, lunchEnd: lunchEnd)
+    }
+}
+
+/// Reads names and shift times from the text of a daily schedule screenshot, where each person's
+/// name is on one line and their shift time is on the line below ("Maria Lopez" / "10:00 PM - 7:00 AM").
+/// A time on the same line as the name works too, and a meal line under the shift becomes their lunch.
+/// Nothing is guessed silently: a guessed AM/PM or a missing name is marked for the coach to check.
+public enum ScheduleScreenshot {
+    public static func parse(lines: [String], team: PlanTeam? = nil) -> [ImportedShift] {
+        var shifts: [ImportedShift] = []
+        var candidates: [String] = []   // name-like lines since the last shift
+        var seen = Set<String>()
+
+        for raw in lines {
+            let line = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !line.isEmpty else { continue }
+            let lower = line.lowercased()
+
+            if let range = timeRange(in: line, team: team) {
+                if mealWords.contains(where: { lower.contains($0) }) {
+                    // A meal line belongs to the shift just above it.
+                    if let last = shifts.indices.last, shifts[last].lunchStart == nil {
+                        var start = range.start, end = range.end
+                        if start < shifts[last].start - 240 { start += 1440; end += 1440 }
+                        shifts[last].lunchStart = start
+                        shifts[last].lunchEnd = end
+                    }
+                    continue
+                }
+                let before = String(line[..<range.matchStart]).trimmingCharacters(in: CharacterSet(charactersIn: " :-–—|·"))
+                let name = looksLikeName(before) ? cleanName(before) : pick(candidates).map(cleanName)
+                candidates = []
+                var shift = ImportedShift(name: name ?? "", start: range.start, end: range.end)
+                var notes: [String] = []
+                if name == nil { notes.append("Name not found — type it in") }
+                if range.guessed { notes.append("AM/PM guessed — check the times") }
+                if let key = name?.lowercased(), !key.isEmpty {
+                    if seen.contains(key) { continue }   // the same person listed twice
+                    seen.insert(key)
+                }
+                shift.note = notes.isEmpty ? nil : notes.joined(separator: ". ")
+                shifts.append(shift)
+            } else if looksLikeName(line) && !isInitials(line) {
+                candidates.append(line)
+            }
+        }
+        return shifts
+    }
+
+    // MARK: Times
+
+    struct FoundRange {
+        let start: Int
+        let end: Int
+        let guessed: Bool
+        let matchStart: String.Index
+    }
+
+    private static let token = #"(\d{1,2})(?:[:.](\d{2}))?\s*([ap])?\.?\s*(?:m\b\.?)?"#
+    private static let rangePattern = token + #"\s*(?:-|–|—|to|until)\s*"# + token
+
+    static func timeRange(in line: String, team: PlanTeam?) -> FoundRange? {
+        guard let regex = try? NSRegularExpression(pattern: rangePattern, options: [.caseInsensitive]) else { return nil }
+        let ns = line as NSString
+        for match in regex.matches(in: line, range: NSRange(location: 0, length: ns.length)) {
+            func group(_ i: Int) -> String? {
+                let r = match.range(at: i)
+                return r.location == NSNotFound ? nil : ns.substring(with: r)
+            }
+            guard let h1 = group(1).flatMap(Int.init), let h2 = group(4).flatMap(Int.init) else { continue }
+            let m1 = group(2).flatMap(Int.init) ?? 0, m2 = group(5).flatMap(Int.init) ?? 0
+            guard h1 <= 24, h2 <= 24, m1 < 60, m2 < 60 else { continue }
+            let mer1 = group(3)?.lowercased(), mer2 = group(6)?.lowercased()
+            // "8.0 hrs" and dates like "12-2" aren't shifts: a range needs a minute part, AM/PM, or 24-hour clock.
+            let hasMinutes = group(2) != nil || group(5) != nil
+            guard hasMinutes || mer1 != nil || mer2 != nil || h1 > 12 || h2 > 12 else { continue }
+
+            var guessed = false
+            var start: Int, end: Int
+            if h1 > 12 || h2 > 12 || (h1 == 0 && mer1 == nil) {
+                start = h1 * 60 + m1
+                end = h2 * 60 + m2
+            } else {
+                let resolved = resolve(h1, mer1, h2, mer2, team: team)
+                start = resolved.startHour24 * 60 + m1
+                end = resolved.endHour24 * 60 + m2
+                guessed = resolved.guessed
+            }
+            if end <= start { end += 1440 }
+            guard let rangeStart = Range(match.range, in: line)?.lowerBound else { continue }
+            return FoundRange(start: start, end: end, guessed: guessed, matchStart: rangeStart)
+        }
+        return nil
+    }
+
+    private static func hour24(_ hour: Int, _ meridiem: String) -> Int {
+        let h = hour % 12
+        return meridiem == "p" ? h + 12 : h
+    }
+
+    private static func resolve(_ h1: Int, _ m1: String?, _ h2: Int, _ m2: String?, team: PlanTeam?)
+        -> (startHour24: Int, endHour24: Int, guessed: Bool) {
+        switch (m1, m2) {
+        case let (a?, b?):
+            return (hour24(h1, a), hour24(h2, b), false)
+        case let (nil, b?):
+            // "2-11pm" is 2 PM; "10-7am" is 10 PM, overnight.
+            let end = hour24(h2, b)
+            let same = hour24(h1, b)
+            return (same < end ? same : hour24(h1, b == "a" ? "p" : "a"), end, false)
+        case let (a?, nil):
+            let start = hour24(h1, a)
+            let same = hour24(h2, a)
+            return (start, same > start ? same : hour24(h2, a == "a" ? "p" : "a"), false)
+        case (nil, nil):
+            // No AM/PM anywhere: lean on the team. CAP 2 works afternoons; Stock 1 works overnight.
+            let endAM = h2 % 12, endPM = h2 % 12 + 12
+            switch team {
+            case .cap2?:
+                // Afternoons: 10 and 11 are morning starts, 12 is noon, 1–9 are afternoon.
+                let start = (10...11).contains(h1) ? h1 : (h1 == 12 ? 12 : h1 + 12)
+                return (start, endPM > start ? endPM : endAM, true)
+            case .stock1?:
+                // Overnight: 6–11 start in the evening, 12 is midnight, 1–5 are early morning.
+                let start = (6...11).contains(h1) ? h1 + 12 : h1 % 12
+                if start >= 12 { return (start, endPM > start ? endPM : endAM, true) }
+                return (start, endAM > start ? endAM : endPM, true)
+            case nil:
+                // Daytime: 7–11 morning, 12 noon, 1–6 afternoon.
+                let start = (7...11).contains(h1) ? h1 : (h1 == 12 ? 12 : h1 + 12)
+                return (start, endAM > start ? endAM : (endPM > start ? endPM : endAM), true)
+            }
+        }
+    }
+
+    // MARK: Names
+
+    private static let mealWords = ["meal", "lunch", "break"]
+
+    private static let notNames: Set<String> = [
+        "schedule", "schedules", "stocking", "stock", "cap", "team", "shift", "shifts", "hours", "hrs", "hr", "total",
+        "today", "tomorrow", "yesterday", "off", "meal", "lunch", "break", "job", "dept", "department", "store",
+        "coach", "week", "day", "daily", "am", "pm", "open", "available", "unavailable", "pto", "vacation", "sick",
+        "leave", "call", "on", "scheduled", "time", "start", "end", "in", "out", "punch", "my", "view", "all",
+        "mon", "tue", "tues", "wed", "thu", "thur", "thurs", "fri", "sat", "sun",
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday",
+        "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "sept", "oct", "nov", "dec",
+        "january", "february", "march", "april", "june", "july", "august", "september", "october", "november", "december",
+        "unassigned", "edit", "filter", "search", "back", "done", "cancel", "close", "more",
+        // Job titles, areas and headers that sit next to names on a schedule.
+        "stocker", "stockers", "associate", "associates", "unloader", "unloaders", "lead", "leads", "supervisor",
+        "cashier", "manager", "asm", "crew", "night", "overnight", "evening", "morning", "afternoon", "freight",
+        "receiving", "backroom", "grocery", "consumables", "dairy", "frozen", "hba", "gm", "deli", "bakery",
+        "produce", "meat", "general", "merchandise", "remodel", "online", "pickup", "delivery", "digital", "fresh",
+        "apparel", "electronics", "toys", "pets", "chemicals", "paper", "seasonal", "garden", "pharmacy", "auto",
+        "front", "service", "desk", "training", "trainer", "new", "hire", "position", "role", "area", "zone"
+    ]
+
+    /// The name among the lines above a shift: the first with a first and last name, otherwise the
+    /// first single name. Job titles and headers are already left out.
+    static func pick(_ candidates: [String]) -> String? {
+        func wordCount(_ s: String) -> Int { s.split(whereSeparator: { " ,".contains($0) }).count }
+        return candidates.first { wordCount($0) >= 2 } ?? candidates.first { $0.filter(\.isLetter).count >= 3 }
+    }
+
+    /// "ML" in an avatar circle isn't a name.
+    static func isInitials(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespaces)
+        return !t.contains(" ") && t.count <= 3 && t == t.uppercased()
+    }
+
+    static func looksLikeName(_ text: String) -> Bool {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.count >= 2, trimmed.count <= 40 else { return false }
+        let allowed = CharacterSet.letters.union(CharacterSet(charactersIn: " .,'-"))
+        guard trimmed.unicodeScalars.allSatisfy({ allowed.contains($0) }) else { return false }
+        let words = trimmed.lowercased().split(whereSeparator: { " ,.".contains($0) }).map(String.init)
+        guard (1...4).contains(words.count), words.contains(where: { $0.count >= 2 }) else { return false }
+        return !words.contains(where: { notNames.contains($0) })
+    }
+
+    /// "LOPEZ, MARIA J" → "Maria J Lopez"; "maria lopez" → "Maria Lopez"; mixed case is left alone.
+    static func cleanName(_ raw: String) -> String {
+        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let comma = text.firstIndex(of: ",") {
+            let last = text[..<comma].trimmingCharacters(in: .whitespaces)
+            let first = text[text.index(after: comma)...].trimmingCharacters(in: .whitespaces)
+            if !first.isEmpty, !last.isEmpty { text = first + " " + last }
+        }
+        let letters = text.filter(\.isLetter)
+        if letters == letters.uppercased() || letters == letters.lowercased() {
+            text = text.split(separator: " ").map { word in
+                word.prefix(1).uppercased() + word.dropFirst().lowercased()
+            }.joined(separator: " ")
+        }
+        return text
+    }
+}

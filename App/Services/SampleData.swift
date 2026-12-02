@@ -116,5 +116,31 @@ enum SampleData {
 
         RecurrenceService.materialize(in: context, now: now, saving: false)
         TaskActions.save(context)
+        loadTeamPlan(now: now)
+    }
+
+    /// A fictional CAP 2 day for the Planner tab, added only when today has no CAP 2 plan yet.
+    static func loadTeamPlan(now: Date = Date(), defaults: UserDefaults = AppGroup.defaults) {
+        let dayKey = TeamDayPlan.dayKey(now, calendar: .current)
+        guard TeamPlanStore.plan(day: dayKey, team: .cap2, defaults: defaults).isEmpty else { return }
+        let h = 60
+        let tasha = RosterEntry(name: "Tasha Green", start: 14 * h, end: 23 * h, lunchStart: 18 * h, lunchEnd: 19 * h)
+        let marcus = RosterEntry(name: "Marcus Lee", start: 14 * h, end: 23 * h, lunchStart: 18 * h, lunchEnd: 19 * h)
+        let dev = RosterEntry(name: "Dev Kumar", start: 15 * h, end: 24 * h, lunchStart: 19 * h, lunchEnd: 20 * h)
+        let rosa = RosterEntry(name: "Rosa Diaz", start: 16 * h, end: 25 * h)
+        var plan = TeamDayPlan(day: dayKey, team: .cap2, people: [tasha, marcus, dev, rosa])
+        plan.blocks = [
+            TeamBlock(start: 14 * h, end: 14 * h + 15, title: "Safety huddle", kind: .huddle,
+                      assignments: [TeamAssignment(personID: tasha.id, area: "Huddle"), TeamAssignment(personID: marcus.id, area: "Leads huddle")]),
+            TeamBlock(start: 14 * h + 15, end: 18 * h, title: "Work freight",
+                      assignments: [TeamAssignment(personID: tasha.id, area: "Aisles 1–6"), TeamAssignment(personID: marcus.id, area: "Dairy and eggs"),
+                                    TeamAssignment(personID: dev.id, area: "Aisles 7–12"), TeamAssignment(personID: rosa.id, area: "Backroom bins")]),
+            TeamBlock(start: 18 * h, end: 20 * h, title: "", kind: .lunch,
+                      assignments: [tasha, marcus, dev].map { TeamAssignment(personID: $0.id, area: "") }),
+            TeamBlock(start: 20 * h, end: 23 * h, title: "Zone and recover",
+                      assignments: [TeamAssignment(personID: tasha.id, area: "Aisles 1–6"), TeamAssignment(personID: dev.id, area: "Aisles 7–12"),
+                                    TeamAssignment(personID: rosa.id, area: "Paper and chemicals")])
+        ]
+        TeamPlanStore.save(plan, defaults: defaults, now: now)
     }
 }
