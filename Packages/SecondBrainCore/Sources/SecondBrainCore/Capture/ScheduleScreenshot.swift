@@ -7,20 +7,23 @@ public struct ImportedShift: Equatable, Sendable {
     public var end: Int
     public var lunchStart: Int?
     public var lunchEnd: Int?
+    /// The job title shown with them, like "Stocking 1 TA", if one was read.
+    public var job: String?
     /// Something to check before adding, such as a guessed AM/PM or a missing name.
     public var note: String?
 
-    public init(name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil, note: String? = nil) {
+    public init(name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil, job: String? = nil, note: String? = nil) {
         self.name = name
         self.start = start
         self.end = end
         self.lunchStart = lunchStart
         self.lunchEnd = lunchEnd
+        self.job = job
         self.note = note
     }
 
     public var entry: RosterEntry {
-        RosterEntry(name: name, start: start, end: end, lunchStart: lunchStart, lunchEnd: lunchEnd)
+        RosterEntry(name: name, start: start, end: end, lunchStart: lunchStart, lunchEnd: lunchEnd, job: job ?? "")
     }
 }
 
@@ -30,15 +33,29 @@ public struct ImportedShift: Equatable, Sendable {
 /// Status dots, avatar initials, job titles and buttons are skipped, and a meal line under the shift
 /// becomes their lunch. Nothing is guessed silently: a guessed AM/PM or a missing name is marked.
 public enum ScheduleScreenshot {
-    public static func parse(lines: [String], team: PlanTeam? = nil) -> [ImportedShift] {
+    /// `jobs` are the jobs you've made key tasks for; a line matching one is read as that job.
+    public static func parse(lines: [String], team: PlanTeam? = nil, jobs: [String] = []) -> [ImportedShift] {
         var shifts: [ImportedShift] = []
         var candidates: [String] = []   // name-like lines since the last shift
+        var pendingJob: String?          // a job title read after a name, before its time
         var seen = Set<String>()
+        var skippedLast = false          // the last shift was a repeat and wasn't added
 
         for raw in lines {
             let line = stripMarks(raw)
             guard !line.isEmpty else { continue }
             let lower = line.lowercased()
+
+            if let job = jobTitle(line, jobs: jobs) {
+                // A job title goes with the name just above it: the coming shift when a name was read
+                // since the last time, otherwise the shift just read.
+                if !candidates.isEmpty {
+                    if pendingJob == nil { pendingJob = job }
+                } else if !skippedLast, let last = shifts.indices.last, shifts[last].job == nil {
+                    shifts[last].job = job
+                }
+                continue
+            }
 
             if let range = timeRange(in: line, team: team) {
                 if mealWords.contains(where: { lower.contains($0) }) {
@@ -54,12 +71,14 @@ public enum ScheduleScreenshot {
                 let before = String(line[..<range.matchStart]).trimmingCharacters(in: CharacterSet(charactersIn: " :-–—|·"))
                 let name = looksLikeName(before) ? cleanName(before) : pick(candidates).map(cleanName)
                 candidates = []
-                var shift = ImportedShift(name: name ?? "", start: range.start, end: range.end)
+                var shift = ImportedShift(name: name ?? "", start: range.start, end: range.end, job: pendingJob)
+                pendingJob = nil
+                skippedLast = false
                 var notes: [String] = []
                 if name == nil { notes.append("Name not found — type it in") }
                 if range.guessed { notes.append("AM/PM guessed — check the times") }
                 if let key = name?.lowercased(), !key.isEmpty {
-                    if seen.contains(key) { continue }   // the same person listed twice
+                    if seen.contains(key) { skippedLast = true; continue }   // the same person listed twice
                     seen.insert(key)
                 }
                 shift.note = notes.isEmpty ? nil : notes.joined(separator: ". ")
@@ -69,6 +88,37 @@ public enum ScheduleScreenshot {
             }
         }
         return shifts
+    }
+
+    // MARK: Job titles
+
+    /// A job title on its own line: one of your jobs, or a title ending in TA or TL like
+    /// "STOCKING 1 TA". A code in brackets after it is dropped.
+    static func jobTitle(_ line: String, jobs: [String]) -> String? {
+        var text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let open = text.firstIndex(of: "("), text.hasSuffix(")") {
+            text = text[..<open].trimmingCharacters(in: .whitespaces)
+        }
+        guard !text.isEmpty, text.count <= 40 else { return nil }
+        let key = JobKeyTasks.normalized(text)
+        if let saved = jobs.first(where: { JobKeyTasks.normalized($0) == key }) {
+            return saved.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard text.range(of: #"^[A-Za-z][A-Za-z0-9&/ -]{1,34}\s(TA|TL)$"#, options: [.regularExpression, .caseInsensitive]) != nil,
+              text.split(separator: " ").count <= 5 else { return nil }
+        return tidyJob(text)
+    }
+
+    /// "STOCKING 1 TA" → "Stocking 1 TA". Mixed case is left alone.
+    static func tidyJob(_ text: String) -> String {
+        let letters = text.filter(\.isLetter)
+        guard letters == letters.uppercased() || letters == letters.lowercased() else { return text }
+        let words = text.split(separator: " ").map(String.init)
+        return words.enumerated().map { index, word in
+            if index == words.count - 1, ["ta", "tl"].contains(word.lowercased()) { return word.uppercased() }
+            if word.count <= 3, word.lowercased() == "gm" || word.lowercased() == "hba" || word.lowercased() == "cap" { return word.uppercased() }
+            return word.prefix(1).uppercased() + word.dropFirst().lowercased()
+        }.joined(separator: " ")
     }
 
     // MARK: Times

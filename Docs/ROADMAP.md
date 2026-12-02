@@ -13,6 +13,7 @@
 - **Build 22:** the Planner tab for Stock 1 and CAP 2, with schedule screenshot import, time blocks and areas.
 - **Build 23:** screenshot import reads the Roster and Schedule screens (status dots, avatar initials, job titles, a time column beside the name).
 - **Build 24:** an assignment for the day on each person, with quick picks, and a call-off mark that takes them out of the day's blocks.
+- **Build 25:** key tasks by job: a list of key tasks for each job (like Stocking 2 TA), a job on each person, and only their job's key tasks offered for their assignment. Screenshot import picks up job titles.
 
 ## Next
 

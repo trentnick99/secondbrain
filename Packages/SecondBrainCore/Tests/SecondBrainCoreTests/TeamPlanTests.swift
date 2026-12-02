@@ -94,6 +94,29 @@ final class ScheduleScreenshotTests: XCTestCase {
         XCTAssertEqual(ScheduleScreenshot.parse(lines: ["Ava Chen", "2:00 PM - 11:00 PM", "Ava Chen", "3:00 PM - 11:00 PM"]).count, 1,
                        "Someone listed twice is added once")
     }
+
+    func testJobTitlesGoWithTheRightPerson() {
+        let schedule = ["Stocking Day 1 Schedule", "o Avery J Stone", "7:00am - 3:00pm", ">", "Stocking 1 TA",
+                        "e Casey Lin", "Stocking 1 TL", "7:00am - 4:00pm >",
+                        "Hasan Ali K Morrow", "7:00am - 4:00pm"]
+        let shifts = ScheduleScreenshot.parse(lines: schedule, team: .stock1)
+        XCTAssertEqual(shifts.map(\.job), ["Stocking 1 TA", "Stocking 1 TL", nil], "Under the time, or between the name and the time")
+
+        let roster = ["Roster", "ASH", "Avery S Hart", "STOCKING 1 TA", "7:00am - 4:00pm", "Message",
+                      "DQF", "Devon Q Fox", "UNLOADER TL", "7:00am -  4:00pm", "Message"]
+        let fromRoster = ScheduleScreenshot.parse(lines: roster, team: .stock1)
+        XCTAssertEqual(fromRoster.map(\.job), ["Stocking 1 TA", "Unloader TL"], "Capitals are tidied")
+        XCTAssertEqual(fromRoster.map(\.name), ["Avery S Hart", "Devon Q Fox"])
+        XCTAssertEqual(fromRoster[1].entry.job, "Unloader TL")
+    }
+
+    func testYourOwnJobsAreRecognized() {
+        let lines = ["Tara Quinn", "2:00 PM - 11:00 PM", "Stocking 2 TA (1-000-0000)", "Ravi Shah", "2:00 PM - 11:00 PM", "Freight Processor"]
+        let shifts = ScheduleScreenshot.parse(lines: lines, team: .cap2, jobs: ["Freight processor"])
+        XCTAssertEqual(shifts.map(\.job), ["Stocking 2 TA", "Freight processor"], "The code in brackets is dropped; your spelling is kept")
+        XCTAssertNil(ScheduleScreenshot.jobTitle("Stocking Day 1 Schedule", jobs: []))
+        XCTAssertNil(ScheduleScreenshot.jobTitle("Total 24", jobs: []))
+    }
 }
 
 final class TeamPlanTests: XCTestCase {
@@ -253,10 +276,51 @@ final class TeamPlanTests: XCTestCase {
         let decoded = try JSONDecoder().decode(TeamDayPlan.self, from: Data(old.utf8))
         XCTAssertEqual(decoded.people.first?.assignment, "")
         XCTAssertEqual(decoded.people.first?.calledOff, false)
+        XCTAssertEqual(decoded.people.first?.job, "")
         var changed = decoded
+        changed.people[0].job = "Stocking 2 TA"
         changed.people[0].assignment = "Zone"
         changed.people[0].calledOff = true
         let again = try JSONDecoder().decode(TeamDayPlan.self, from: JSONEncoder().encode(changed))
         XCTAssertEqual(again, changed)
+    }
+
+    func testKeyTasksByJob() {
+        var lists = [JobKeyTasks(job: "Stocking 2 TA", tasks: ["Throw truck", "Breakdown"])]
+        XCTAssertEqual(JobKeyTasks.list(for: "STOCKING 2  TA (1-000-0000)", in: lists)?.tasks, ["Throw truck", "Breakdown"])
+        XCTAssertNil(JobKeyTasks.list(for: "", in: lists))
+        XCTAssertNil(JobKeyTasks.list(for: "Stocking 1 TA", in: lists))
+
+        XCTAssertEqual(JobKeyTasks.adding(" Pull ", to: lists[0].tasks), ["Throw truck", "Breakdown", "Pull"])
+        XCTAssertEqual(JobKeyTasks.adding("breakdown", to: lists[0].tasks), ["Throw truck", "Breakdown"], "No repeats")
+        XCTAssertEqual(JobKeyTasks.adding("  ", to: []), [])
+        XCTAssertEqual(JobKeyTasks.adding("Bins/Totes", to: []), ["Bins-Totes"], "A slash would split the assignment")
+
+        let added = JobKeyTasks.addingJob("Unloader", to: lists)
+        XCTAssertEqual(added.lists.count, 2)
+        let again = JobKeyTasks.addingJob("stocking 2 ta", to: added.lists)
+        XCTAssertEqual(again.lists.count, 2, "Same job, no second list")
+        XCTAssertEqual(again.id, lists[0].id)
+        lists = added.lists
+
+        var plan = plan()
+        plan.people[0].job = "Stocking 2 TA"
+        plan.people[1].job = "Freight Processor"
+        XCTAssertEqual(JobKeyTasks.jobsWithoutLists(in: [plan], lists: lists), ["Freight Processor"])
+
+        let theirs = [JobKeyTasks(job: "STOCKING 2 TA", tasks: ["Other"]), JobKeyTasks(job: "Zoner", tasks: ["Zone"])]
+        let merged = JobKeyTasks.merged(lists, with: theirs)
+        XCTAssertEqual(merged.map(\.job), ["Stocking 2 TA", "Unloader", "Zoner"])
+        XCTAssertEqual(merged[0].tasks, ["Throw truck", "Breakdown"], "The phone's list wins")
+    }
+
+    func testImportFillsAnEmptyJobButKeepsYours() {
+        var p = plan()
+        p.people[0].job = "Stocking 2 TL"
+        let first = p.people[0].name, second = p.people[1].name
+        p.merge([RosterEntry(name: first, start: 14 * 60, end: 23 * 60, job: "Stocking 2 TA"),
+                 RosterEntry(name: second, start: 14 * 60, end: 23 * 60, job: "Stocking 2 TA")])
+        XCTAssertEqual(p.people[0].job, "Stocking 2 TL", "Yours is kept")
+        XCTAssertEqual(p.people[1].job, "Stocking 2 TA", "An empty one is filled")
     }
 }

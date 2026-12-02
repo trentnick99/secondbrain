@@ -292,6 +292,52 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(marked.waitForExistence(timeout: 5), "Kai shows as called off")
     }
 
+    func testKeyTasksAreOfferedForEachJob() throws {
+        app.tabBars.buttons["Planner"].tap()
+        let cap2 = app.buttons["CAP 2"].firstMatch
+        XCTAssertTrue(cap2.waitForExistence(timeout: 5))
+        cap2.tap()
+
+        // Add a job with a key task.
+        let more = app.buttons["teamMore"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        let keyTasks = app.buttons["Key tasks by job"].firstMatch
+        XCTAssertTrue(keyTasks.waitForExistence(timeout: 5))
+        keyTasks.tap()
+        let jobName = app.textFields["jobNewName"].firstMatch
+        XCTAssertTrue(jobName.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "Stocking 2 TA").exists, "The sample jobs are listed")
+        jobName.tap()
+        jobName.typeText("Unloader TA")
+        app.buttons["jobAdd"].firstMatch.tap()
+        let task = app.textFields["jobNewTask-Unloader TA"].firstMatch
+        XCTAssertTrue(scrollTo(task), "The new job takes key tasks")
+        task.tap()
+        task.typeText("Unload truck\n")
+        XCTAssertTrue(element(containing: "Unload truck").waitForExistence(timeout: 5))
+        app.buttons["jobDone"].firstMatch.tap()
+
+        // Someone with Stocking 2 TA sees that job's key tasks.
+        let tasha = app.descendants(matching: .any)["teamPerson-Tasha Green"].firstMatch
+        XCTAssertTrue(scrollTo(tasha))
+        tasha.tap()
+        XCTAssertTrue(app.buttons["teamAssignmentChip-Zone"].firstMatch.waitForExistence(timeout: 5), "Stocking 2 TA's key tasks")
+        XCTAssertFalse(app.buttons["teamAssignmentChip-Unload truck"].exists, "Not another job's")
+
+        // Change her job: the key tasks change with it.
+        let job = app.buttons["teamPersonJob"].firstMatch
+        XCTAssertTrue(job.exists)
+        job.tap()
+        let unloader = app.buttons["Unloader TA"].firstMatch
+        XCTAssertTrue(unloader.waitForExistence(timeout: 5))
+        unloader.tap()
+        let unload = app.buttons["teamAssignmentChip-Unload truck"].firstMatch
+        XCTAssertTrue(unload.waitForExistence(timeout: 5), "Unloader TA's key task")
+        unload.tap()
+        XCTAssertTrue((app.textFields["teamPersonAssignment"].firstMatch.value as? String)?.hasSuffix("Unload truck") == true)
+    }
+
     func testHomeKeepsToWhatNeedsYouNow() throws {
         XCTAssertTrue(app.descendants(matching: .any)["homeSummary"].waitForExistence(timeout: 5), "Today's counts are in the header")
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["nextUpCard"].firstMatch), "One Next up list")

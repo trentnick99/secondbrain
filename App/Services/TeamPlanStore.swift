@@ -32,3 +32,19 @@ enum TeamPlanStore {
             .max { $0.day < $1.day }
     }
 }
+
+/// Your key tasks per job, kept until you change them. Backups include them and Delete all data
+/// removes them.
+enum JobKeyTasksStore {
+    static func all(defaults: UserDefaults = AppGroup.defaults) -> [JobKeyTasks] {
+        JobKeyTasksStorage.decode(defaults.string(forKey: SettingsKey.jobKeyTasks) ?? "")
+    }
+
+    static func save(_ lists: [JobKeyTasks], defaults: UserDefaults = AppGroup.defaults) {
+        if lists.isEmpty {
+            defaults.removeObject(forKey: SettingsKey.jobKeyTasks)
+        } else {
+            defaults.set(JobKeyTasksStorage.encode(lists), forKey: SettingsKey.jobKeyTasks)
+        }
+    }
+}

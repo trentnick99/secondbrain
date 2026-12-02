@@ -37,24 +37,33 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
     public var end: Int
     public var lunchStart: Int?
     public var lunchEnd: Int?
+    /// Their job, like "Stocking 2 TA". Picks which key tasks are offered for their assignment.
+    public var job: String
     /// What they're on for the day, like "Throw truck / Breakdown / Pull".
     public var assignment: String
     /// Marked out for this day. No reason is kept.
     public var calledOff: Bool
 
     public init(id: UUID = UUID(), name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil,
-                assignment: String = "", calledOff: Bool = false) {
+                job: String = "", assignment: String = "", calledOff: Bool = false) {
         self.id = id
         self.name = name
         self.start = start
         self.end = max(end, start + 1)
         self.lunchStart = lunchStart
         self.lunchEnd = lunchEnd
+        self.job = job
         self.assignment = assignment
         self.calledOff = calledOff
     }
 
-    /// Plans saved before assignments and call-offs still open.
+    /// The job, or nil when there isn't one.
+    public var jobText: String? {
+        let trimmed = job.trimmingCharacters(in: .whitespacesAndNewlines)
+        return trimmed.isEmpty ? nil : trimmed
+    }
+
+    /// Plans saved before jobs, assignments and call-offs still open.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -63,6 +72,7 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         end = try c.decode(Int.self, forKey: .end)
         lunchStart = try c.decodeIfPresent(Int.self, forKey: .lunchStart)
         lunchEnd = try c.decodeIfPresent(Int.self, forKey: .lunchEnd)
+        job = try c.decodeIfPresent(String.self, forKey: .job) ?? ""
         assignment = try c.decodeIfPresent(String.self, forKey: .assignment) ?? ""
         calledOff = try c.decodeIfPresent(Bool.self, forKey: .calledOff) ?? false
     }
@@ -309,6 +319,7 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
                 people[index].end = incoming.end
                 people[index].lunchStart = incoming.lunchStart
                 people[index].lunchEnd = incoming.lunchEnd
+                if people[index].jobText == nil, let job = incoming.jobText { people[index].job = job }
                 updated += 1
             } else {
                 people.append(incoming)

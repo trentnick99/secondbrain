@@ -125,12 +125,12 @@ enum SampleData {
         guard TeamPlanStore.plan(day: dayKey, team: .cap2, defaults: defaults).isEmpty else { return }
         let h = 60
         let tasha = RosterEntry(name: "Tasha Green", start: 14 * h, end: 23 * h, lunchStart: 18 * h, lunchEnd: 19 * h,
-                                assignment: "Throw truck / Breakdown / Pull")
+                                job: "Stocking 2 TA", assignment: "Throw truck / Breakdown / Pull")
         let marcus = RosterEntry(name: "Marcus Lee", start: 14 * h, end: 23 * h, lunchStart: 18 * h, lunchEnd: 19 * h,
-                                 assignment: "Process / Pull / Cleanup")
+                                 job: "Stocking 2 TL", assignment: "Process / Pull / Cleanup")
         let dev = RosterEntry(name: "Dev Kumar", start: 15 * h, end: 24 * h, lunchStart: 19 * h, lunchEnd: 20 * h,
-                              assignment: "Breakdown / Pull")
-        let rosa = RosterEntry(name: "Rosa Diaz", start: 16 * h, end: 25 * h, calledOff: true)
+                              job: "Stocking 2 TA", assignment: "Breakdown / Pull")
+        let rosa = RosterEntry(name: "Rosa Diaz", start: 16 * h, end: 25 * h, job: "Stocking 2 TA", calledOff: true)
         var plan = TeamDayPlan(day: dayKey, team: .cap2, people: [tasha, marcus, dev, rosa])
         plan.blocks = [
             TeamBlock(start: 14 * h, end: 14 * h + 15, title: "Safety huddle", kind: .huddle,
@@ -145,5 +145,11 @@ enum SampleData {
                                     TeamAssignment(personID: rosa.id, area: "Paper and chemicals")])
         ]
         TeamPlanStore.save(plan, defaults: defaults, now: now)
+        if JobKeyTasksStore.all(defaults: defaults).isEmpty {
+            JobKeyTasksStore.save([
+                JobKeyTasks(job: "Stocking 2 TA", tasks: ["Throw truck", "Breakdown", "Pull", "Zone", "Bins"]),
+                JobKeyTasks(job: "Stocking 2 TL", tasks: ["Process", "Pull", "Cleanup", "Audits", "Train new hires"])
+            ], defaults: defaults)
+        }
     }
 }

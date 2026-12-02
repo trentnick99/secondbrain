@@ -60,6 +60,8 @@ enum SettingsKey {
     static let customSeasonEvents = "customSeasonEvents"
     /// Stock 1 and CAP 2 day plans (who's working, time blocks, areas), kept for 14 days.
     static let teamPlans = "teamPlans"
+    /// Key tasks per job, offered when giving someone an assignment in the Planner.
+    static let jobKeyTasks = "jobKeyTasks"
     /// Set by the Focus filter: when off duty, widgets and Home stay quiet.
     static let offDuty = "offDuty"
 }
@@ -244,6 +246,11 @@ enum StoreEventStorage {
 enum TeamPlanStorage {
     static func decode(_ json: String) -> [TeamDayPlan] { JSONStorage.decode([TeamDayPlan].self, from: json) ?? [] }
     static func encode(_ plans: [TeamDayPlan]) -> String { JSONStorage.encode(plans) }
+}
+
+enum JobKeyTasksStorage {
+    static func decode(_ json: String) -> [JobKeyTasks] { JSONStorage.decode([JobKeyTasks].self, from: json) ?? [] }
+    static func encode(_ lists: [JobKeyTasks]) -> String { JSONStorage.encode(lists) }
 }
 
 enum ScheduleStorage {

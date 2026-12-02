@@ -46,6 +46,24 @@ final class TeamPlanStoreTests: XCTestCase {
         XCTAssertTrue(TeamPlanStore.all(defaults: target).isEmpty)
     }
 
+    func testKeyTasksByJobAreInBackupsMergeByJobAndDeleteAllRemovesThem() throws {
+        let context = ModelContext(try PersistenceController.makeInMemory())
+        let source = try defaults()
+        JobKeyTasksStore.save([JobKeyTasks(job: "Stocking 2 TA", tasks: ["Throw truck", "Pull"]),
+                               JobKeyTasks(job: "Unloader TA", tasks: ["Unload truck"])], defaults: source)
+        let data = try BackupService.makeBackup(from: context, defaults: source)
+
+        let target = try defaults()
+        JobKeyTasksStore.save([JobKeyTasks(job: "STOCKING 2 TA", tasks: ["Zone"])], defaults: target)
+        _ = try BackupService.restore(data, into: ModelContext(try PersistenceController.makeInMemory()), defaults: target)
+        let restored = JobKeyTasksStore.all(defaults: target)
+        XCTAssertEqual(restored.map(\.job), ["STOCKING 2 TA", "Unloader TA"], "A job the phone has is kept; a new one is added")
+        XCTAssertEqual(restored.first?.tasks, ["Zone"])
+
+        BackupService.deleteEverything(in: context, defaults: target, backupsFolder: nil, photosFolder: nil)
+        XCTAssertTrue(JobKeyTasksStore.all(defaults: target).isEmpty)
+    }
+
     /// Draws a schedule laid out like the store's Schedule screen (a green status dot, the name, the
     /// shift time in a right-hand column between the name and the job title), then reads it with
     /// Vision and the parser. Names are made up.
@@ -76,5 +94,6 @@ final class TeamPlanStoreTests: XCTestCase {
         XCTAssertEqual(shifts.map(\.name), people.map(\.0), "Read: \(read)")
         XCTAssertEqual(shifts.map(\.start), [7 * 60, 7 * 60, 7 * 60])
         XCTAssertEqual(shifts.map(\.end), [15 * 60, 16 * 60, 16 * 60])
+        XCTAssertEqual(shifts.map(\.job), ["Stocking 1 TA", "Stocking 1 TA", "Stocking 1 TA"], "Read: \(read)")
     }
 }

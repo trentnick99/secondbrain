@@ -67,6 +67,8 @@ enum UserContent {
         case storeEvents
         /// Team day plans: a day and team the phone doesn't have is added; ones it has are kept.
         case teamPlans
+        /// Key tasks per job: jobs the phone doesn't have are added; ones it has are kept.
+        case jobKeyTasks
     }
 
     /// Keys a backup carries, with how each is restored.
@@ -77,6 +79,7 @@ enum UserContent {
         SettingsKey.customGuides: .fillIfMissing,
         SettingsKey.customSeasonEvents: .storeEvents,
         SettingsKey.teamPlans: .teamPlans,
+        SettingsKey.jobKeyTasks: .jobKeyTasks,
         SettingsKey.userRole: .fillIfMissing,
         SettingsKey.shiftSchedule: .fillIfMissing,
         SettingsKey.shiftPlanBlocks: .fillIfMissing,
@@ -114,7 +117,7 @@ enum UserContent {
     static let personal: [String] = [
         SettingsKey.standardLists, SettingsKey.askStoreSteps, SettingsKey.customGuides, SettingsKey.customSeasonEvents,
         SettingsKey.userRole, SettingsKey.shiftSchedule, SettingsKey.shiftPlanBlocks, SettingsKey.floorWalkState,
-        SettingsKey.teamPlans,
+        SettingsKey.teamPlans, SettingsKey.jobKeyTasks,
         SettingsKey.seasonAdded, SettingsKey.seasonHidden, SettingsKey.routinesAdded,
         SettingsKey.storeLatitude, SettingsKey.storeLongitude, SettingsKey.storeLocationName,
         SettingsKey.weatherCache, SettingsKey.weatherNotified, SettingsKey.lastShiftEndedDay,
@@ -189,6 +192,13 @@ enum UserContent {
                 let added = TeamPlanStorage.decode(json).filter { !kept.contains($0.key) }
                 guard !added.isEmpty else { continue }
                 defaults.set(TeamPlanStorage.encode(mine + added), forKey: key)
+                changed += 1
+            case .jobKeyTasks:
+                guard case .string(let json) = value else { continue }
+                let mine = JobKeyTasksStorage.decode(defaults.string(forKey: key) ?? "")
+                let merged = JobKeyTasks.merged(mine, with: JobKeyTasksStorage.decode(json))
+                guard merged.count != mine.count else { continue }
+                defaults.set(JobKeyTasksStorage.encode(merged), forKey: key)
                 changed += 1
             }
         }

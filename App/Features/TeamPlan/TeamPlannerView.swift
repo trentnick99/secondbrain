@@ -17,6 +17,7 @@ struct TeamPlannerView: View {
     @State private var reading = false
     @State private var review: ImportReview?
     @State private var confirmClear = false
+    @State private var showingJobs = false
 
     private var team: PlanTeam { PlanTeam(rawValue: teamRaw) ?? .cap2 }
     private var calendar: Calendar { .current }
@@ -48,12 +49,18 @@ struct TeamPlannerView: View {
                         ShareLink(item: plan.shareText(dateTitle: dayTitle)) {
                             Label("Share plan", systemImage: "square.and.arrow.up")
                         }
-                        Menu {
-                            Button("Clear \(team.title) for this day", role: .destructive) { confirmClear = true }
-                        } label: {
-                            Label("More", systemImage: "ellipsis.circle")
-                        }
                     }
+                    Menu {
+                        Button { showingJobs = true } label: {
+                            Label("Key tasks by job", systemImage: "list.bullet.rectangle")
+                        }
+                        if !plan.isEmpty {
+                            Button("Clear \(team.title) for this day", role: .destructive) { confirmClear = true }
+                        }
+                    } label: {
+                        Label("More", systemImage: "ellipsis.circle")
+                    }
+                    .accessibilityIdentifier("teamMore")
                 }
             }
             .onAppear(perform: load)
@@ -87,6 +94,7 @@ struct TeamPlannerView: View {
                     save()
                 }
             }
+            .sheet(isPresented: $showingJobs) { JobKeyTasksView() }
             .sheet(item: $review) { review in
                 ScheduleImportSheet(shifts: review.shifts, team: team, day: day) { entries in
                     let result = plan.merge(entries)
@@ -260,7 +268,8 @@ struct TeamPlannerView: View {
                 return
             }
             let lines = await TextRecognizer.lines(in: image)
-            review = ImportReview(shifts: ScheduleScreenshot.parse(lines: lines, team: team))
+            let jobs = JobKeyTasksStore.all().map(\.job)
+            review = ImportReview(shifts: ScheduleScreenshot.parse(lines: lines, team: team, jobs: jobs))
         }
     }
 }
@@ -308,8 +317,9 @@ struct TeamPersonRow: View {
                             .foregroundStyle(Theme.blue)
                             .fixedSize(horizontal: false, vertical: true)
                     }
-                    if let lunch = person.lunchText {
-                        Text(lunch).font(.caption).foregroundStyle(.secondary)
+                    let details = [person.jobText, person.lunchText].compactMap { $0 }
+                    if !details.isEmpty {
+                        Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                     }
                 }
             }
@@ -393,6 +403,9 @@ struct TeamPersonEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var person: RosterEntry
     @State private var hasLunch: Bool
+    @State private var jobLists: [JobKeyTasks] = JobKeyTasksStore.all()
+    @State private var showingJobs = false
+    @State private var jobsStartWith: String?
     let isNew: Bool
     let day: Date
     let suggestions: [String]
@@ -420,22 +433,40 @@ struct TeamPersonEditor: View {
                         .accessibilityIdentifier("teamPersonName")
                 }
                 Section {
+                    jobMenu
                     TextField("Like Throw truck / Breakdown / Pull", text: $person.assignment, axis: .vertical)
                         .lineLimit(1...3)
                         .accessibilityIdentifier("teamPersonAssignment")
-                    FlowLayout(spacing: 8) {
-                        ForEach(suggestions, id: \.self) { piece in
-                            Chip(title: piece, isSelected: RosterEntry.contains(piece, in: person.assignment)) {
-                                person.assignment = RosterEntry.toggling(piece, in: person.assignment)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text(keyTasks == nil ? "Most used" : "Key tasks for \(person.jobText ?? "")")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                        FlowLayout(spacing: 8) {
+                            ForEach(chips, id: \.self) { piece in
+                                Chip(title: piece, isSelected: RosterEntry.contains(piece, in: person.assignment)) {
+                                    person.assignment = RosterEntry.toggling(piece, in: person.assignment)
+                                }
+                                .accessibilityIdentifier("teamAssignmentChip-\(piece)")
                             }
-                            .accessibilityIdentifier("teamAssignmentChip-\(piece)")
                         }
                     }
                     .padding(.vertical, 4)
+                    if let job = person.jobText {
+                        Button {
+                            jobsStartWith = keyTasks == nil ? job : nil
+                            showingJobs = true
+                        } label: {
+                            Label(keyTasks == nil ? "Add key tasks for \(job)" : "Edit key tasks for \(job)",
+                                  systemImage: keyTasks == nil ? "plus.circle" : "pencil")
+                        }
+                        .accessibilityIdentifier("teamEditKeyTasks")
+                    }
                 } header: {
                     Text("Assignment for the day")
                 } footer: {
-                    Text("Tap to add or take off. Work blocks show this for anyone without an area of their own.")
+                    Text(person.jobText == nil
+                         ? "Pick a job to see its key tasks. Tap to add or take off. Work blocks show the assignment for anyone without an area of their own."
+                         : "Tap to add or take off. Work blocks show the assignment for anyone without an area of their own.")
                 }
                 Section {
                     Toggle("Called off", isOn: $person.calledOff)
@@ -468,6 +499,9 @@ struct TeamPersonEditor: View {
                     }
                 }
             }
+            .sheet(isPresented: $showingJobs, onDismiss: { jobLists = JobKeyTasksStore.all() }) {
+                JobKeyTasksView(startWith: jobsStartWith)
+            }
             .navigationTitle(isNew ? "Add a person" : "Edit person")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -477,6 +511,7 @@ struct TeamPersonEditor: View {
                         var saved = person
                         saved.name = saved.name.trimmingCharacters(in: .whitespacesAndNewlines)
                         saved.assignment = saved.assignmentText ?? ""
+                        saved.job = saved.jobText ?? ""
                         if !hasLunch {
                             saved.lunchStart = nil
                             saved.lunchEnd = nil
@@ -496,6 +531,52 @@ struct TeamPersonEditor: View {
     }
 
     private var defaultLunchStart: Int { person.start + (person.end - person.start) / 2 - 30 }
+
+    /// Key tasks for this person's job, when you've added some.
+    private var keyTasks: JobKeyTasks? {
+        guard let list = JobKeyTasks.list(for: person.job, in: jobLists), !list.tasks.isEmpty else { return nil }
+        return list
+    }
+
+    /// What to tap: the job's key tasks, otherwise the pieces used most.
+    private var chips: [String] { keyTasks?.tasks ?? suggestions }
+
+    /// Your jobs, plus this person's job if it isn't one of them (say, read from a screenshot).
+    private var jobChoices: [String] {
+        var jobs = jobLists.map(\.job)
+        if let job = person.jobText, JobKeyTasks.list(for: job, in: jobLists) == nil { jobs.append(job) }
+        return jobs
+    }
+
+    private var jobMenu: some View {
+        Menu {
+            Button("No job") { person.job = "" }
+            ForEach(jobChoices, id: \.self) { job in
+                Button { person.job = job } label: {
+                    if JobKeyTasks.normalized(job) == JobKeyTasks.normalized(person.job) {
+                        Label(job, systemImage: "checkmark")
+                    } else {
+                        Text(job)
+                    }
+                }
+            }
+            Divider()
+            Button {
+                jobsStartWith = nil
+                showingJobs = true
+            } label: {
+                Label("Key tasks by job…", systemImage: "list.bullet.rectangle")
+            }
+        } label: {
+            HStack {
+                Text("Job").foregroundStyle(Color.primary)
+                Spacer()
+                Text(person.jobText ?? "None").foregroundStyle(.secondary)
+                Image(systemName: "chevron.up.chevron.down").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+        .accessibilityIdentifier("teamPersonJob")
+    }
 
     private var startBinding: Binding<Date> {
         Binding(get: { PlanClock.date(person.start, on: day) }, set: { date in
@@ -762,8 +843,9 @@ struct ScheduleImportSheet: View {
                                         .labelsHidden()
                                     Spacer(minLength: 0)
                                 }
-                                if let lunch = row.shift.entry.lunchText {
-                                    Text(lunch).font(.caption).foregroundStyle(.secondary)
+                                let details = [row.shift.job, row.shift.entry.lunchText].compactMap { $0 }
+                                if !details.isEmpty {
+                                    Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
                                 }
                                 if let note = row.shift.note {
                                     Label(note, systemImage: "exclamationmark.triangle")
