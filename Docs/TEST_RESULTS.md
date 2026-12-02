@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-02 (build 23: Planner reads the Roster and Schedule screens)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 205 / 205, adding 4 for screenshots laid out like the Roster and Schedule screens (made-up names): status dots, avatar initials, job titles and buttons skipped, Stock 1 times without AM/PM read as daytime, a time column between the name and the job title |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 46916081628, adding a drawn Schedule screen with green status dots read by Vision into names and times |
+| **SecondBrainUITests** | ✅ 22 / 22 on the first try (run 46921733360, Apple silicon) |
+| Signed release + TestFlight upload | ✅ **Build 23 uploaded** (run 46919058418) |
+| On-device checks still to do | Import the same Roster and Schedule screenshots again; check every name and time |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-02 (build 22: Planner tab)
 
 | Suite | Result |
