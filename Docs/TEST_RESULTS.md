@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-03 (build 28: Add to Associates from the Planner)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 216 / 216 |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 46996440980, with the import summary ("1 new in Associates · 1 already there") |
+| **SecondBrainUITests** | ✅ 24 / 24 on the first try (run 46996440980, Apple silicon), adding: More › Add to Associates on the sample CAP 2 day, then the new person in Associates › People with their job as the role |
+| Signed release + TestFlight upload | ✅ **Build 28 uploaded** (run 46998258257) |
+| On-device checks still to do | More › Add to Associates on a real day; check Associates › People |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-02 (build 27: absent rows and jobs beside the time)
 
 | Suite | Result |
