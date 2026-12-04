@@ -1,5 +1,16 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-04 (build 31: heads up, suggestions, copy, week, all teams, widget, reminder, PDF)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 235 / 235, adding 6: usual pieces and the last assignment per person (called-off and later days left out, other teams left out), copying a day (people, assignments to anyone without one, blocks with areas by name), coverage warnings (every-day key task only for jobs working, covered by an area too, nothing to do, more than half at lunch, carried work, empty days quiet), the week with short days, Planner now blocks (no blocks, lunches, past midnight), key-task lists saved before every-day tasks |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 47365693292, adding the close-out reminder (before your shift ends or the plan's last shift, not when closed out, too late or nothing assigned), Lock Screen and Watch blocks including last night's overnight block, and the printable PDF (readable text, more pages when long) |
+| **SecondBrainUITests** | ✅ 29 / 29 (run 47389066943, Apple silicon), adding: heads up on the sample day, "Same as yesterday" and usual pieces clearing a warning; the week view, all teams today and the PDF share option. The first run (47365693292) got stuck when the simulator stopped answering; the second (47381166620) passed 28 with the close-out test needing to scroll past the new Heads up on the next day, which the test now does |
+| Screenshots | ✅ run 47369706839: the Planner with Heads up on the sample day |
+| Signed release + TestFlight upload | ✅ **Build 31 uploaded** (run 47369701047) |
+| On-device checks still to do | Add the Planner now widget to the Lock Screen and watch it change at a block boundary; check the Watch; get the close-out reminder 30 minutes before shift end; share and print a PDF; star an every-day key task |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-04 (build 30: screenshots by date, close-out, huddle)
 
 | Suite | Result |
