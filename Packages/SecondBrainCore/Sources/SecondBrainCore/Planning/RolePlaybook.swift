@@ -80,6 +80,11 @@ public enum RolePlaybook {
                 add("food.dates", "Date code checks and rotation", daily, .compliance, area: area)
                 add("food.dsd", "DSD vendor check-ins", wednesday, .operations, area: area)
                 add("food.features", "Feature and endcap sets for next week", thursday, .merchandising, area: area)
+            case StoreAreas.generalMerchandise:
+                add("gm.outs", "Outs and holes walk across GM", daily, .merchandising, area: area)
+                add("gm.seasonal", "Seasonal set and feature check", daily, .merchandising, area: area)
+                add("gm.mods", "Mods and price changes for the week", monday, .merchandising, area: area)
+                add("gm.secure", "Secured merchandise and electronics counts", wednesday, .operations, area: area)
             case "Fashion":
                 add("fashion.fitting", "Fitting room recovery and returns", daily, .merchandising, area: area)
                 add("fashion.zone", "Zone recovery in apparel", daily, .merchandising, area: area)

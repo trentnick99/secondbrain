@@ -50,25 +50,62 @@ enum JobKeyTasksStore {
     }
 }
 
-/// Adds people from a Planner import to the Associates list, when you tick that box.
+/// The Planner's teams: the ones you've set, otherwise the teams for your role (Stock 1 and CAP 2
+/// for a stocking coach, the GM departments for a GM coach, and so on).
+enum PlannerTeamsStore {
+    static func teams(defaults: UserDefaults = AppGroup.defaults, role: UserRole?? = nil) -> [PlannerTeam] {
+        let saved = PlannerTeamsStorage.decode(defaults.string(forKey: SettingsKey.plannerTeams) ?? "")
+        if !saved.isEmpty { return saved }
+        let role = role ?? RoleStorage.decode(defaults.string(forKey: SettingsKey.userRole) ?? "")
+        return PlannerTeam.defaults(for: role)
+    }
+
+    /// True once you've added, renamed, reordered or removed a team.
+    static func isCustom(defaults: UserDefaults = AppGroup.defaults) -> Bool {
+        !PlannerTeamsStorage.decode(defaults.string(forKey: SettingsKey.plannerTeams) ?? "").isEmpty
+    }
+
+    static func save(_ teams: [PlannerTeam], defaults: UserDefaults = AppGroup.defaults) {
+        if teams.isEmpty {
+            defaults.removeObject(forKey: SettingsKey.plannerTeams)
+        } else {
+            defaults.set(PlannerTeamsStorage.encode(teams), forKey: SettingsKey.plannerTeams)
+        }
+    }
+
+    /// Back to the teams for your role. Day plans aren't touched.
+    static func reset(defaults: UserDefaults = AppGroup.defaults) {
+        defaults.removeObject(forKey: SettingsKey.plannerTeams)
+    }
+}
+
+/// Adds imported people to the Associates list: from the Planner, or a screenshot in Associates.
 enum PlannerAssociates {
-    /// New names are added with their job as the role, and an empty role is filled for people
-    /// already there. Nothing else about anyone changes. Returns who was added and who was there.
+    /// New names are added with their job as the role and the area from their title (or `area`), and
+    /// an empty role or area is filled for people already there. Nothing else about anyone changes.
     @MainActor
     @discardableResult
-    static func add(_ entries: [RosterEntry], in context: ModelContext, now: Date = Date()) -> AssociateMatch.Result {
+    static func add(_ entries: [RosterEntry], area: String? = nil, in context: ModelContext, now: Date = Date()) -> AssociateMatch.Result {
+        add(people: entries.map { (name: $0.name, job: $0.jobText) }, area: area, in: context, now: now)
+    }
+
+    @MainActor
+    @discardableResult
+    static func add(people: [(name: String, job: String?)], area: String?, in context: ModelContext, now: Date = Date()) -> AssociateMatch.Result {
         let everyone = TaskActions.associates(in: context)
-        let existing = everyone.map { AssociateMatch.Existing(id: $0.id, name: $0.name, role: $0.role) }
-        let result = AssociateMatch.plan(entries, existing: existing)
+        let existing = everyone.map { AssociateMatch.Existing(id: $0.id, name: $0.name, role: $0.role, department: $0.department) }
+        let result = AssociateMatch.plan(people: people, existing: existing, area: area)
         for person in everyone {
-            guard let job = result.fillRole[person.id] else { continue }
-            person.role = job
+            let role = result.fillRole[person.id], department = result.fillDepartment[person.id]
+            guard role != nil || department != nil else { continue }
+            if let role { person.role = role }
+            if let department { person.department = department }
             person.updatedAt = now
         }
         for new in result.add {
-            context.insert(Associate(name: new.name, role: new.role))
+            context.insert(Associate(name: new.name, department: new.department, role: new.role))
         }
-        if !result.add.isEmpty || !result.fillRole.isEmpty { TaskActions.save(context) }
+        if !result.add.isEmpty || !result.fillRole.isEmpty || !result.fillDepartment.isEmpty { TaskActions.save(context) }
         return result
     }
 

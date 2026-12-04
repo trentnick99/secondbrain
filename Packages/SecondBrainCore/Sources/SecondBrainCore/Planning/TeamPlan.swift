@@ -1,13 +1,30 @@
 import Foundation
 
-/// The two teams a stocking coach plans: Stocking 1 (days, "Stocking Day 1") and CAP 2 (afternoons,
-/// also called Stock 2).
-public enum PlanTeam: String, Codable, CaseIterable, Identifiable, Hashable, Sendable {
-    case stock1, cap2
+/// A team in the Planner, stored by its id ("stock1", "cap2", "produce", …) so saved plans keep
+/// working when a team is renamed. A team's name, hours and area live in `PlannerTeam`.
+public struct PlanTeam: RawRepresentable, Codable, Hashable, Identifiable, Sendable {
+    public let rawValue: String
+
+    public init(rawValue: String) { self.rawValue = rawValue }
+
+    public init(from decoder: Decoder) throws {
+        rawValue = try decoder.singleValueContainer().decode(String.self)
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.singleValueContainer()
+        try container.encode(rawValue)
+    }
 
     public var id: String { rawValue }
-    public var title: String { self == .stock1 ? "Stock 1" : "CAP 2" }
-    public var subtitle: String { self == .stock1 ? "Stocking Day 1" : "Also called Stock 2" }
+
+    /// Stocking Day 1, and CAP 2 (afternoons, also called Stock 2).
+    public static let stock1 = PlanTeam(rawValue: "stock1")
+    public static let cap2 = PlanTeam(rawValue: "cap2")
+
+    /// The built-in name, for when the team's details aren't at hand.
+    public var title: String { PlannerTeam.builtIn(rawValue)?.name ?? rawValue }
+    public var subtitle: String { PlannerTeam.builtIn(rawValue)?.note ?? "" }
 }
 
 /// Times in a plan are minutes from midnight of the plan's day. A shift or block that runs past
@@ -353,8 +370,8 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
     }
 
     /// Plain text to send to team leads.
-    public func shareText(dateTitle: String) -> String {
-        var lines = ["\(team.title) · \(dateTitle)"]
+    public func shareText(dateTitle: String, teamName: String? = nil) -> String {
+        var lines = ["\(teamName ?? team.title) · \(dateTitle)"]
         if !people.isEmpty {
             lines.append("")
             lines.append("Working")

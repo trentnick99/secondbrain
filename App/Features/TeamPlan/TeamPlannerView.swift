@@ -21,8 +21,14 @@ struct TeamPlannerView: View {
     @State private var confirmClear = false
     @State private var showingJobs = false
     @State private var confirmAssociates = false
+    @State private var teams: [PlannerTeam] = PlannerTeamsStore.teams()
+    @State private var editingTeams = false
 
-    private var team: PlanTeam { PlanTeam(rawValue: teamRaw) ?? .cap2 }
+    /// The team being planned: the one picked last time, or the first of your teams.
+    private var teamInfo: PlannerTeam {
+        teams.first { $0.id == teamRaw } ?? teams.first ?? PlannerTeam.defaults(for: nil)[0]
+    }
+    private var team: PlanTeam { teamInfo.team }
     private var calendar: Calendar { .current }
     private var dayKey: String { TeamDayPlan.dayKey(day, calendar: calendar) }
     private var dayTitle: String { day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
@@ -32,13 +38,9 @@ struct TeamPlannerView: View {
             List {
                 Section {
                     dayBar
-                    Picker("Team", selection: $teamRaw) {
-                        ForEach(PlanTeam.allCases) { Text($0.title).tag($0.rawValue) }
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityIdentifier("teamPicker")
+                    teamPicker
                 } footer: {
-                    Text(team.subtitle)
+                    if !teamInfo.note.isEmpty { Text(teamInfo.note) }
                 }
                 peopleSection
                 blocksSection
@@ -49,11 +51,14 @@ struct TeamPlannerView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if !plan.isEmpty {
-                        ShareLink(item: plan.shareText(dateTitle: dayTitle)) {
+                        ShareLink(item: plan.shareText(dateTitle: dayTitle, teamName: teamInfo.name)) {
                             Label("Share plan", systemImage: "square.and.arrow.up")
                         }
                     }
                     Menu {
+                        Button { editingTeams = true } label: {
+                            Label("Edit teams", systemImage: "person.3.sequence")
+                        }
                         Button { showingJobs = true } label: {
                             Label("Key tasks by job", systemImage: "list.bullet.rectangle")
                         }
@@ -63,7 +68,7 @@ struct TeamPlannerView: View {
                             }
                         }
                         if !plan.isEmpty {
-                            Button("Clear \(team.title) for this day", role: .destructive) { confirmClear = true }
+                            Button("Clear \(teamInfo.name) for this day", role: .destructive) { confirmClear = true }
                         }
                     } label: {
                         Label("More", systemImage: "ellipsis.circle")
@@ -71,7 +76,16 @@ struct TeamPlannerView: View {
                     .accessibilityIdentifier("teamMore")
                 }
             }
-            .onAppear(perform: load)
+            .onAppear {
+                teams = PlannerTeamsStore.teams()
+                load()
+            }
+            .sheet(isPresented: $editingTeams, onDismiss: {
+                teams = PlannerTeamsStore.teams()
+                load()
+            }) {
+                PlannerTeamsView()
+            }
             .onChange(of: teamRaw) { load() }
             .onChange(of: day) { load() }
             .onChange(of: importItem) { _, item in readScreenshot(item) }
@@ -104,28 +118,28 @@ struct TeamPlannerView: View {
             }
             .sheet(isPresented: $showingJobs) { JobKeyTasksView() }
             .sheet(item: $review) { review in
-                ScheduleImportSheet(shifts: review.shifts, team: team, day: day) { entries, alsoAssociates in
+                ScheduleImportSheet(shifts: review.shifts, teamName: teamInfo.name, day: day) { entries, alsoAssociates in
                     let result = plan.merge(entries)
                     save()
                     var parts: [String] = []
                     if result.added > 0 { parts.append("Added \(result.added)") }
                     if result.updated > 0 { parts.append("updated \(result.updated)") }
-                    var message = parts.isEmpty ? "No one added" : parts.joined(separator: ", ") + " to \(team.title)"
+                    var message = parts.isEmpty ? "No one added" : parts.joined(separator: ", ") + " to \(teamInfo.name)"
                     if alsoAssociates {
-                        message += " · " + PlannerAssociates.summary(PlannerAssociates.add(entries, in: context))
+                        message += " · " + PlannerAssociates.summary(PlannerAssociates.add(entries, area: teamInfo.area, in: context))
                     }
                     router.showToast(message)
                 }
             }
-            .confirmationDialog("Add \(team.title)'s people to Associates?", isPresented: $confirmAssociates, titleVisibility: .visible) {
+            .confirmationDialog("Add \(teamInfo.name)'s people to Associates?", isPresented: $confirmAssociates, titleVisibility: .visible) {
                 Button("Add \(plan.people.count) \(plan.people.count == 1 ? "person" : "people")") {
-                    router.showToast(PlannerAssociates.summary(PlannerAssociates.add(plan.people, in: context)))
+                    router.showToast(PlannerAssociates.summary(PlannerAssociates.add(plan.people, area: teamInfo.area, in: context)))
                 }
                 .accessibilityIdentifier("teamAddToAssociatesConfirm")
             } message: {
-                Text("New names go on your Associates list with their job as the role. Someone already there isn't added twice, and a role you've set isn't changed. Only names and jobs are added.")
+                Text("New names go on your Associates list with their job as the role and their area. Someone already there isn't added twice, and a role or area you've set isn't changed. Only names, jobs and areas are added.")
             }
-            .confirmationDialog("Clear \(team.title) for \(dayTitle)?", isPresented: $confirmClear, titleVisibility: .visible) {
+            .confirmationDialog("Clear \(teamInfo.name) for \(dayTitle)?", isPresented: $confirmClear, titleVisibility: .visible) {
                 Button("Clear people and blocks", role: .destructive) {
                     plan.people = []
                     plan.blocks = []
@@ -197,7 +211,7 @@ struct TeamPlannerView: View {
         } header: {
             Text("Working (\(plan.working.count))" + (plan.calledOffPeople.isEmpty ? "" : " · \(plan.calledOffPeople.count) called off"))
         } footer: {
-            Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off.\n\nImport a screenshot of \(team.title)'s daily schedule, with each name and the shift time under it. It's read on this iPhone and the picture isn't kept. Only use a screenshot you're allowed to keep on your phone.")
+            Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off.\n\nImport a screenshot of \(teamInfo.name)'s daily schedule, with each name and the shift time under it. It's read on this iPhone and the picture isn't kept. Only use a screenshot you're allowed to keep on your phone.")
         }
     }
 
@@ -240,6 +254,36 @@ struct TeamPlannerView: View {
 
     // MARK: Actions
 
+    /// Two or three teams: a segmented control. More (say a GM coach's departments): a row of chips.
+    @ViewBuilder
+    private var teamPicker: some View {
+        if teams.count <= 3 {
+            Picker("Team", selection: teamBinding) {
+                ForEach(teams) { Text($0.name).tag($0.id) }
+            }
+            .pickerStyle(.segmented)
+            .accessibilityIdentifier("teamPicker")
+        } else {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(teams) { item in
+                            Chip(title: item.name, isSelected: item.id == teamInfo.id) { teamRaw = item.id }
+                                .id(item.id)
+                        }
+                    }
+                    .padding(.vertical, 2)
+                }
+                .onAppear { proxy.scrollTo(teamInfo.id, anchor: .center) }
+            }
+            .accessibilityIdentifier("teamPicker")
+        }
+    }
+
+    private var teamBinding: Binding<String> {
+        Binding(get: { teamInfo.id }, set: { teamRaw = $0 })
+    }
+
     private func load() {
         plan = TeamPlanStore.plan(day: dayKey, team: team)
     }
@@ -266,7 +310,7 @@ struct TeamPlannerView: View {
     }
 
     private func newPerson() -> RosterEntry {
-        let start = plan.people.map(\.start).min() ?? (team == .stock1 ? 7 * 60 : 14 * 60)
+        let start = plan.people.map(\.start).min() ?? teamInfo.hours.defaultStart
         return RosterEntry(name: "", start: start, end: start + 9 * 60)
     }
 
@@ -289,7 +333,7 @@ struct TeamPlannerView: View {
             }
             let lines = await TextRecognizer.lines(in: image)
             let jobs = JobKeyTasksStore.all().map(\.job)
-            review = ImportReview(shifts: ScheduleScreenshot.parse(lines: lines, team: team, jobs: jobs))
+            review = ImportReview(shifts: ScheduleScreenshot.parse(lines: lines, team: team, jobs: jobs, hours: teamInfo.hours))
         }
     }
 }
@@ -679,7 +723,7 @@ struct TeamBlockEditor: View {
 
                 if people.isEmpty {
                     Section {
-                        Text("No one on \(plan.team.title) is working then. Add people, or check the times.")
+                        Text("No one on this team is working then. Add people, or check the times.")
                             .foregroundStyle(.secondary)
                     }
                 } else if block.kind.takesAreas {
@@ -807,7 +851,7 @@ struct ScheduleImportSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("teamImportAddsAssociates", store: AppGroup.defaults) private var alsoAssociates = false
     @State private var rows: [Row]
-    let team: PlanTeam
+    let teamName: String
     let day: Date
     let onAdd: ([RosterEntry], Bool) -> Void
 
@@ -817,9 +861,9 @@ struct ScheduleImportSheet: View {
         var shift: ImportedShift
     }
 
-    init(shifts: [ImportedShift], team: PlanTeam, day: Date, onAdd: @escaping ([RosterEntry], Bool) -> Void) {
+    init(shifts: [ImportedShift], teamName: String, day: Date, onAdd: @escaping ([RosterEntry], Bool) -> Void) {
         _rows = State(initialValue: shifts.map { Row(include: !$0.name.isEmpty, shift: $0) })
-        self.team = team
+        self.teamName = teamName
         self.day = day
         self.onAdd = onAdd
     }
@@ -892,7 +936,7 @@ struct ScheduleImportSheet: View {
                     } header: {
                         Text("Found \(rows.count) on the screenshot")
                     } footer: {
-                        Text("Check each name, job and time. Nothing is added to \(team.title) until you tap Add. Someone already in today's plan gets these times.")
+                        Text("Check each name, job and time. Nothing is added to \(teamName) until you tap Add. Someone already in today's plan gets these times.")
                     }
                 }
             }

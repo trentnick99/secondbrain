@@ -80,6 +80,7 @@ enum UserContent {
         SettingsKey.customSeasonEvents: .storeEvents,
         SettingsKey.teamPlans: .teamPlans,
         SettingsKey.jobKeyTasks: .jobKeyTasks,
+        SettingsKey.plannerTeams: .fillIfMissing,
         SettingsKey.userRole: .fillIfMissing,
         SettingsKey.shiftSchedule: .fillIfMissing,
         SettingsKey.shiftPlanBlocks: .fillIfMissing,
@@ -117,7 +118,7 @@ enum UserContent {
     static let personal: [String] = [
         SettingsKey.standardLists, SettingsKey.askStoreSteps, SettingsKey.customGuides, SettingsKey.customSeasonEvents,
         SettingsKey.userRole, SettingsKey.shiftSchedule, SettingsKey.shiftPlanBlocks, SettingsKey.floorWalkState,
-        SettingsKey.teamPlans, SettingsKey.jobKeyTasks,
+        SettingsKey.teamPlans, SettingsKey.jobKeyTasks, SettingsKey.plannerTeams,
         SettingsKey.seasonAdded, SettingsKey.seasonHidden, SettingsKey.routinesAdded,
         SettingsKey.storeLatitude, SettingsKey.storeLongitude, SettingsKey.storeLocationName,
         SettingsKey.weatherCache, SettingsKey.weatherNotified, SettingsKey.lastShiftEndedDay,

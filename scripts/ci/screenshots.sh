@@ -69,6 +69,7 @@ EXTRA_ARGS="-sampleWeather" screen 21-weather-alert home
 screen 22-huddle huddle
 screen 23-timeline timeline
 screen 24-standards-freezer "standards?q=freezer%20door" 8
-screen 25-team-planner team 8
+EXTRA_ARGS="-stockingRole" screen 25-team-planner team 8
+EXTRA_ARGS="-gmRole" screen 26-planner-gm-coach team 8
 
 ls -la "$OUT"

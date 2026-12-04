@@ -183,8 +183,11 @@ public enum StoreRole: String, Codable, CaseIterable, Identifiable, Sendable {
 
 /// The areas coaches run in the store, in the order shown in pickers.
 public enum StoreAreas {
+    /// General merchandise: seasonal, electronics, toys, home, hardware, sporting goods and the like.
+    public static let generalMerchandise = "General Merchandise (GM)"
+
     public static let all: [String] = [
-        "Stocking", "Overnight", "Fresh", "Food", "Fashion", "Front End",
+        "Stocking", "Overnight", "Fresh", "Food", generalMerchandise, "Fashion", "Front End",
         "Digital (OPD)", "Asset Protection", "Auto Care Center (ACC)"
     ]
 

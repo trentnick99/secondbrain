@@ -23,11 +23,17 @@ struct SecondBrainApp: App {
             } else {
                 AppGroup.defaults.removeObject(forKey: SettingsKey.shiftSchedule)   // each test starts from the default week
             }
-            if ProcessInfo.processInfo.arguments.contains("-sampleRole") {
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("-gmRole") {
+                AppGroup.defaults.set(RoleStorage.encode(UserRole(role: .coach, areas: [StoreAreas.generalMerchandise])), forKey: SettingsKey.userRole)
+            } else if arguments.contains("-stockingRole") {
+                AppGroup.defaults.set(RoleStorage.encode(UserRole(role: .coach, areas: ["Stocking"])), forKey: SettingsKey.userRole)
+            } else if arguments.contains("-sampleRole") {
                 AppGroup.defaults.set(RoleStorage.encode(UserRole(role: .coach, areas: ["Food"])), forKey: SettingsKey.userRole)
             } else {
                 AppGroup.defaults.removeObject(forKey: SettingsKey.userRole)
             }
+            AppGroup.defaults.removeObject(forKey: SettingsKey.plannerTeams)   // teams follow the test's role
             if ProcessInfo.processInfo.arguments.contains("-sampleData") {
                 SampleData.load(into: PersistenceController.shared.mainContext)
             }

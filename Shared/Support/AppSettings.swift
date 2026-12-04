@@ -62,6 +62,9 @@ enum SettingsKey {
     static let teamPlans = "teamPlans"
     /// Key tasks per job, offered when giving someone an assignment in the Planner.
     static let jobKeyTasks = "jobKeyTasks"
+    /// The Planner's teams once you've changed them (JSON of `[PlannerTeam]`). Empty: the teams for
+    /// your role.
+    static let plannerTeams = "plannerTeams"
     /// Set by the Focus filter: when off duty, widgets and Home stay quiet.
     static let offDuty = "offDuty"
 }
@@ -246,6 +249,11 @@ enum StoreEventStorage {
 enum TeamPlanStorage {
     static func decode(_ json: String) -> [TeamDayPlan] { JSONStorage.decode([TeamDayPlan].self, from: json) ?? [] }
     static func encode(_ plans: [TeamDayPlan]) -> String { JSONStorage.encode(plans) }
+}
+
+enum PlannerTeamsStorage {
+    static func decode(_ json: String) -> [PlannerTeam] { JSONStorage.decode([PlannerTeam].self, from: json) ?? [] }
+    static func encode(_ teams: [PlannerTeam]) -> String { JSONStorage.encode(teams) }
 }
 
 enum JobKeyTasksStorage {

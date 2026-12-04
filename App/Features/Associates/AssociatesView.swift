@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftData
 import SwiftUI
 import SecondBrainCore
@@ -12,6 +13,11 @@ struct AssociatesView: View {
     }
 
     @Environment(\.modelContext) private var context
+    @Environment(AppRouter.self) private var router
+    @AppStorage("associatesGroupByArea", store: AppGroup.defaults) private var groupByArea = false
+    @State private var importItem: PhotosPickerItem?
+    @State private var reading = false
+    @State private var importReview: PeopleReview?
     @Query(sort: \TaskItem.createdAt, order: .reverse) private var tasks: [TaskItem]
     @Query(sort: \Associate.name) private var associates: [Associate]
     @State private var mode: Mode = .followUps
@@ -52,6 +58,9 @@ struct AssociatesView: View {
                         Button { showNewFollowUp = true } label: { Label("New Follow-up", systemImage: "person.crop.circle.badge.clock") }
                         Button { showNewPerson = true } label: { Label("Add Person", systemImage: "person.badge.plus") }
                         Button { showTeamSetup = true } label: { Label("Add Several People…", systemImage: "person.3") }
+                        PhotosPicker(selection: $importItem, matching: .images) {
+                            Label("Import from a Screenshot…", systemImage: "text.viewfinder")
+                        }
                         Toggle("Show Archived People", isOn: $showArchived)
                     } label: { Image(systemName: "plus.circle") }
                     .accessibilityLabel("Add")
@@ -60,6 +69,22 @@ struct AssociatesView: View {
             .sheet(isPresented: $showNewFollowUp) { FollowUpEditorView(associate: nil) }
             .sheet(isPresented: $showNewPerson) { AssociateEditorView(associate: nil) }
             .sheet(isPresented: $showTeamSetup) { TeamSetupSheet() }
+            .sheet(item: $importReview) { review in
+                AssociateImportSheet(people: review.people, existingNames: associates.map(\.name),
+                                     defaultArea: AppSettings.userRole?.primaryArea ?? "") { chosen, area in
+                    let result = PlannerAssociates.add(people: chosen, area: area, in: context)
+                    mode = .people
+                    router.showToast(PlannerAssociates.summary(result))
+                }
+            }
+            .onChange(of: importItem) { _, item in readScreenshot(item) }
+            .overlay {
+                if reading {
+                    ProgressView("Reading the screenshot…")
+                        .padding()
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+                }
+            }
         }
     }
 
@@ -147,7 +172,58 @@ struct AssociatesView: View {
             }
             .listRowBackground(Color.clear)
         } else {
-            // Grouped by role: Store Manager, Coaches, Team Leads, Associates.
+            Section {
+                Picker("Group by", selection: $groupByArea) {
+                    Text("Role").tag(false)
+                    Text("Area").tag(true)
+                }
+                .accessibilityIdentifier("associatesGroupBy")
+            }
+            if groupByArea {
+                areaSections(people)
+            } else {
+                roleSections(people)
+            }
+            if !people.contains(where: { $0.storeRole == .teamLead }) {
+                Section {
+                    Button { showTeamSetup = true } label: {
+                        Label("Add your team leads so you can delegate to them in one tap", systemImage: "person.3")
+                    }
+                }
+            }
+        }
+    }
+
+    /// One section per area (Stocking, Fresh, GM…), people sorted by role then name.
+    @ViewBuilder
+    private func areaSections(_ people: [Associate]) -> some View {
+        let byArea = Dictionary(grouping: people, by: Self.areaName)
+        let order = StoreAreas.all.filter { byArea[$0] != nil }
+            + byArea.keys.filter { !$0.isEmpty && !StoreAreas.all.contains($0) }.sorted()
+            + (byArea[""] == nil ? [] : [""])
+        ForEach(order, id: \.self) { area in
+            let group = (byArea[area] ?? []).sorted {
+                let a = $0.storeRole?.sortIndex ?? 9, b = $1.storeRole?.sortIndex ?? 9
+                return a != b ? a < b : $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+            }
+            Section("\(area.isEmpty ? "No area" : StoreAreas.shortName(area)) · \(group.count)") {
+                ForEach(group) { person in
+                    NavigationLink { AssociateDetailView(associate: person) } label: { PersonRow(person: person) }
+                }
+            }
+        }
+    }
+
+    /// The area someone's in: their department's area, otherwise what their job title says.
+    static func areaName(_ person: Associate) -> String {
+        let department = person.department.trimmingCharacters(in: .whitespaces)
+        if !department.isEmpty { return StoreAreas.area(for: department) ?? department }
+        return StoreAreas.area(forTitle: person.role) ?? ""
+    }
+
+    /// Grouped by role: Store Manager, Coaches, Team Leads, Associates.
+    @ViewBuilder
+    private func roleSections(_ people: [Associate]) -> some View {
             ForEach(StoreRole.allCases) { role in
                 let group = people.filter { $0.storeRole == role }
                     .sorted { ($0.department, $0.name) < ($1.department, $1.name) }
@@ -167,15 +243,30 @@ struct AssociatesView: View {
                     }
                 }
             }
-            if !people.contains(where: { $0.storeRole == .teamLead }) {
-                Section {
-                    Button { showTeamSetup = true } label: {
-                        Label("Add your team leads so you can delegate to them in one tap", systemImage: "person.3")
-                    }
-                }
+    }
+
+    private func readScreenshot(_ item: PhotosPickerItem?) {
+        guard let item else { return }
+        reading = true
+        Task {
+            defer {
+                reading = false
+                importItem = nil
             }
+            guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+                router.showToast("Couldn't open that picture")
+                return
+            }
+            let lines = await TextRecognizer.lines(in: image)
+            let jobs = JobKeyTasksStore.all().map(\.job)
+            importReview = PeopleReview(people: ScheduleScreenshot.people(lines: lines, jobs: jobs))
         }
     }
+}
+
+private struct PeopleReview: Identifiable {
+    let id = UUID()
+    let people: [ImportedPerson]
 }
 
 struct FollowUpRow: View {

@@ -360,6 +360,49 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(element(containing: "Stocking 2 TA").exists, "With their job as the role")
     }
 
+    func testAGMCoachPlansGMTeamsAndCanAddOne() throws {
+        app.terminate()
+        app.launchArguments = ["-uiTesting", "-sampleData", "-gmRole"]
+        app.launch()
+        app.tabBars.buttons["Planner"].tap()
+        let toys = app.buttons["Toys"].firstMatch
+        XCTAssertTrue(toys.waitForExistence(timeout: 5), "A GM coach's teams are the GM departments")
+        XCTAssertFalse(app.buttons["CAP 2"].exists, "Not a stocking coach's")
+        toys.tap()
+
+        app.buttons["teamMore"].firstMatch.tap()
+        let edit = app.buttons["Edit teams"].firstMatch
+        XCTAssertTrue(edit.waitForExistence(timeout: 5))
+        edit.tap()
+        let add = app.buttons["plannerAddTeam"].firstMatch
+        XCTAssertTrue(scrollTo(add))
+        add.tap()
+        let name = app.textFields["plannerTeamName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Mods crew")
+        app.buttons["plannerTeamSave"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["plannerTeam-Mods crew"].waitForExistence(timeout: 5))
+        app.buttons["plannerTeamsDone"].firstMatch.tap()
+        let mods = app.buttons["Mods crew"].firstMatch
+        XCTAssertTrue(scrollTo(mods) || mods.exists, "The new team is in the Planner")
+    }
+
+    func testPeopleCanBeGroupedByArea() throws {
+        app.tabBars.buttons["Associates"].tap()
+        let people = app.buttons["People"].firstMatch
+        XCTAssertTrue(people.waitForExistence(timeout: 5))
+        people.tap()
+        let groupBy = app.buttons["associatesGroupBy"].firstMatch
+        XCTAssertTrue(groupBy.waitForExistence(timeout: 5))
+        groupBy.tap()
+        let area = app.buttons["Area"].firstMatch
+        XCTAssertTrue(area.waitForExistence(timeout: 5))
+        area.tap()
+        let stocking = app.descendants(matching: .any).matching(NSPredicate(format: "label BEGINSWITH[c] %@", "Stocking ·")).firstMatch
+        XCTAssertTrue(stocking.waitForExistence(timeout: 5), "Sections by area")
+    }
+
     func testHomeKeepsToWhatNeedsYouNow() throws {
         XCTAssertTrue(app.descendants(matching: .any)["homeSummary"].waitForExistence(timeout: 5), "Today's counts are in the header")
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["nextUpCard"].firstMatch), "One Next up list")

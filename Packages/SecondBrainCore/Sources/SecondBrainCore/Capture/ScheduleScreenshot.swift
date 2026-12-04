@@ -1,6 +1,17 @@
 import Foundation
 
 /// One person's shift read from a schedule screenshot, waiting for the coach to check it.
+/// Someone read from a roster or schedule screenshot, for Associates.
+public struct ImportedPerson: Equatable, Sendable {
+    public var name: String
+    public var job: String?
+
+    public init(name: String, job: String? = nil) {
+        self.name = name
+        self.job = job
+    }
+}
+
 public struct ImportedShift: Equatable, Sendable {
     public var name: String
     public var start: Int
@@ -34,7 +45,9 @@ public struct ImportedShift: Equatable, Sendable {
 /// becomes their lunch. Nothing is guessed silently: a guessed AM/PM or a missing name is marked.
 public enum ScheduleScreenshot {
     /// `jobs` are the jobs you've made key tasks for; a line matching one is read as that job.
-    public static func parse(lines: [String], team: PlanTeam? = nil, jobs: [String] = []) -> [ImportedShift] {
+    /// `hours` says when the team works, for times without AM/PM; it comes from the team when not given.
+    public static func parse(lines: [String], team: PlanTeam? = nil, jobs: [String] = [], hours: TeamHours? = nil) -> [ImportedShift] {
+        let hours = hours ?? team.flatMap { PlannerTeam.builtIn($0.rawValue)?.hours }
         var shifts: [ImportedShift] = []
         var candidates: [String] = []   // name-like lines since the last shift
         var pendingJob: String?          // a job title read after a name, before its time
@@ -57,7 +70,7 @@ public enum ScheduleScreenshot {
                 continue
             }
 
-            if let range = timeRange(in: line, team: team) {
+            if let range = timeRange(in: line, hours: hours) {
                 if mealWords.contains(where: { lower.contains($0) }) {
                     // A meal line belongs to the shift just above it.
                     if let last = shifts.indices.last, shifts[last].lunchStart == nil {
@@ -97,6 +110,56 @@ public enum ScheduleScreenshot {
         return shifts
     }
 
+    // MARK: People without shifts
+
+    /// Everyone listed on a roster or schedule screenshot, with their job title, whether or not they
+    /// have a shift time: for adding people from any area to Associates. Same reading as `parse`:
+    /// status dots, initials, buttons and headers are skipped, and a job title goes with the name above it.
+    public static func people(lines: [String], jobs: [String] = []) -> [ImportedPerson] {
+        var people: [ImportedPerson] = []
+        var seen = Set<String>()
+        var current: Int?   // the person a job title goes with; nil after a repeat
+
+        func add(_ raw: String) {
+            let name = cleanName(raw)
+            let key = name.lowercased().filter { $0.isLetter || $0 == " " }
+            guard !key.isEmpty else { return }
+            if seen.insert(key).inserted {
+                people.append(ImportedPerson(name: name))
+                current = people.count - 1
+            } else {
+                current = nil
+            }
+        }
+        func attach(_ job: String) {
+            guard let index = current, people[index].job == nil else { return }
+            people[index].job = job
+        }
+
+        for raw in lines {
+            let line = stripMarks(raw)
+            guard !line.isEmpty else { continue }
+            if let job = jobTitle(line, jobs: jobs) {
+                attach(job)
+                continue
+            }
+            if let range = timeRange(in: line, hours: nil) {
+                let marks = CharacterSet(charactersIn: " :-–—|·>›")
+                let before = String(line[..<range.matchStart]).trimmingCharacters(in: marks)
+                let after = String(line[range.matchEnd...]).trimmingCharacters(in: marks)
+                if let job = jobTitle(before, jobs: jobs) {
+                    attach(job)
+                } else if looksLikeName(before), !isInitials(before) {
+                    add(before)
+                }
+                if !after.isEmpty, let job = jobTitle(after, jobs: jobs) { attach(job) }
+                continue
+            }
+            if looksLikeName(line), !isInitials(line) { add(line) }
+        }
+        return people
+    }
+
     // MARK: Job titles
 
     /// A job title on its own line: one of your jobs, or a title ending in TA or TL like
@@ -111,7 +174,12 @@ public enum ScheduleScreenshot {
         if let saved = jobs.first(where: { JobKeyTasks.normalized($0) == key }) {
             return saved.trimmingCharacters(in: .whitespacesAndNewlines)
         }
-        guard text.range(of: #"^[A-Za-z][A-Za-z0-9&/ -]{1,34}\s(TA|TL)$"#, options: [.regularExpression, .caseInsensitive]) != nil,
+        if let title = (StoreAreas.associateTitles + ["Team Lead", "Coach", "Store Manager"])
+            .first(where: { $0.lowercased() == key }) {
+            return title
+        }
+        guard text.range(of: #"^[A-Za-z][A-Za-z0-9&/ -]{1,34}\s(TA|TL|Coach|Lead|Associate|Supervisor|Manager)$"#,
+                         options: [.regularExpression, .caseInsensitive]) != nil,
               text.split(separator: " ").count <= 5 else { return nil }
         return tidyJob(text)
     }
@@ -141,7 +209,7 @@ public enum ScheduleScreenshot {
     private static let token = #"(\d{1,2})(?:[:.](\d{2}))?\s*([ap])?\.?\s*(?:m\b\.?)?"#
     private static let rangePattern = token + #"\s*(?:-|–|—|to|until)\s*"# + token
 
-    static func timeRange(in line: String, team: PlanTeam?) -> FoundRange? {
+    static func timeRange(in line: String, hours: TeamHours?) -> FoundRange? {
         guard let regex = try? NSRegularExpression(pattern: rangePattern, options: [.caseInsensitive]) else { return nil }
         let ns = line as NSString
         for match in regex.matches(in: line, range: NSRange(location: 0, length: ns.length)) {
@@ -163,7 +231,7 @@ public enum ScheduleScreenshot {
                 start = h1 * 60 + m1
                 end = h2 * 60 + m2
             } else {
-                let resolved = resolve(h1, mer1, h2, mer2, team: team)
+                let resolved = resolve(h1, mer1, h2, mer2, hours: hours)
                 start = resolved.startHour24 * 60 + m1
                 end = resolved.endHour24 * 60 + m2
                 guessed = resolved.guessed
@@ -180,7 +248,7 @@ public enum ScheduleScreenshot {
         return meridiem == "p" ? h + 12 : h
     }
 
-    private static func resolve(_ h1: Int, _ m1: String?, _ h2: Int, _ m2: String?, team: PlanTeam?)
+    private static func resolve(_ h1: Int, _ m1: String?, _ h2: Int, _ m2: String?, hours: TeamHours?)
         -> (startHour24: Int, endHour24: Int, guessed: Bool) {
         switch (m1, m2) {
         case let (a?, b?):
@@ -195,18 +263,24 @@ public enum ScheduleScreenshot {
             let same = hour24(h2, a)
             return (start, same > start ? same : hour24(h2, a == "a" ? "p" : "a"), false)
         case (nil, nil):
-            // No AM/PM anywhere: lean on the team. Stock 1 (Stocking Day 1) works days; CAP 2 works afternoons.
+            // No AM/PM anywhere: lean on when the team works. Stock 1 (Stocking Day 1) works days;
+            // CAP 2 works afternoons; overnight teams start in the evening and end in the morning.
             let endAM = h2 % 12, endPM = h2 % 12 + 12
-            switch team {
-            case .cap2?:
+            switch hours {
+            case .overnight?:
+                // 5–11 start in the evening, 12 is midnight, 1–4 are after midnight.
+                let start = (5...11).contains(h1) ? h1 + 12 : (h1 == 12 ? 24 : h1 + 24)
+                let end = [endAM, endPM, endAM + 24, endPM + 24, endAM + 48].first { $0 > start } ?? endAM + 24
+                return (start, end, true)
+            case .evening?:
                 // Afternoons: 10 and 11 are morning starts, 12 is noon, 1–9 are afternoon.
                 let start = (10...11).contains(h1) ? h1 : (h1 == 12 ? 12 : h1 + 12)
                 return (start, endPM > start ? endPM : endAM, true)
-            case .stock1?:
+            case .day?:
                 // Stocking Day 1: 4–11 start in the morning, 12 is noon, 1–3 are afternoon.
                 let start = (4...11).contains(h1) ? h1 : (h1 == 12 ? 12 : h1 + 12)
                 return (start, endAM > start ? endAM : (endPM > start ? endPM : endAM), true)
-            case nil:
+            case .varies?, nil:
                 // Daytime: 7–11 morning, 12 noon, 1–6 afternoon.
                 let start = (7...11).contains(h1) ? h1 : (h1 == 12 ? 12 : h1 + 12)
                 return (start, endAM > start ? endAM : (endPM > start ? endPM : endAM), true)

@@ -355,10 +355,22 @@ final class TeamPlanTests: XCTestCase {
                        RosterEntry(name: "casey lin", start: 420, end: 960),
                        RosterEntry(name: "Devon W.", start: 420, end: 960)]
         let plan = AssociateMatch.plan(entries, existing: existing)
-        XCTAssertEqual(plan.add, [AssociateMatch.NewAssociate(name: "Casey Lin", role: "Stocking 1 TL"),
+        XCTAssertEqual(plan.add, [AssociateMatch.NewAssociate(name: "Casey Lin", role: "Stocking 1 TL", department: "Stocking"),
                                   AssociateMatch.NewAssociate(name: "Devon W.", role: "")], "New names once each, job as the role")
         XCTAssertEqual(plan.fillRole, [existingID: "Stocking 1 TA"], "An empty role is filled; one you set is kept")
         XCTAssertEqual(plan.alreadyThere, 2, "A middle initial or capitals don't make a second person")
         XCTAssertEqual(AssociateMatch.key("Devon W."), "devon w", "A first name and initial stays as it is")
+    }
+
+    func testAreaComesFromTheTitleOrTheTeam() {
+        let existing = [AssociateMatch.Existing(id: UUID(), name: "Robin Vale", role: "", department: ""),
+                        AssociateMatch.Existing(id: UUID(), name: "Sky Moss", role: "Cashier", department: "Front End")]
+        let plan = AssociateMatch.plan(people: [(name: "Robin A Vale", job: "Produce TA"), (name: "Sky Moss", job: "Bakery TL"),
+                                                (name: "Quinn Hale", job: nil), (name: "Parker Dune", job: "Electronics TA")],
+                                       existing: existing, area: "Fresh")
+        XCTAssertEqual(plan.fillRole.values.sorted(), ["Produce TA"], "A role you set is kept")
+        XCTAssertEqual(plan.fillDepartment.values.sorted(), ["Fresh"], "An empty area is filled")
+        XCTAssertEqual(plan.add.map(\.department), ["Fresh", StoreAreas.generalMerchandise],
+                       "No title: the area imported for; a title that says: its own area")
     }
 }

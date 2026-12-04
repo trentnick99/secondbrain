@@ -132,6 +132,7 @@ public enum ShiftPlan {
         case "Front End": main = "Coverage and lines"
         case "Digital (OPD)": main = "Pickup and delivery flow"
         case "Fashion": main = "Freight and fitting rooms"
+        case StoreAreas.generalMerchandise: main = "Freight, mods and features"
         case "Asset Protection": main = "Floor presence and AP follow-ups"
         case "Auto Care Center (ACC)": main = "Bays and service flow"
         default: main = role?.seesWholeStore == true ? "Walk the store with coaches" : "Main work block"

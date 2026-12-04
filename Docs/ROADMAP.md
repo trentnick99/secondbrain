@@ -15,6 +15,7 @@
 - **Build 24:** an assignment for the day on each person, with quick picks, and a call-off mark that takes them out of the day's blocks.
 - **Build 25:** key tasks by job: a list of key tasks for each job (like Stocking 2 TA), a job on each person, and only their job's key tasks offered for their assignment. Screenshot import picks up job titles.
 - **Build 26:** jobs can be fixed on the import screen, and a checkbox adds new names to Associates with their job as the role.
+- **Build 29:** Planner teams follow your role (a GM area and GM coach, Fresh, Food and the rest) and can be edited; times without AM/PM are read by when a team works, including overnight; Associates imports people from any area's screenshot with their title, role group and area, and groups people by area.
 - **Build 28:** **More › Add to Associates** adds everyone on the day at once, and the import screen's Associates checkbox moves to the top.
 - **Build 27:** screenshot import fixes: someone marked Absent at the top no longer takes the next person's time (who was then missing), and a job title read on the same line as the time is kept.
 

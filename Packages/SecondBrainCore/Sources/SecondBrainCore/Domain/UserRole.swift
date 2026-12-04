@@ -75,13 +75,15 @@ public extension StoreAreas {
         "Backroom & Receiving", "Pharmacy", "Vision Center"
     ]
 
-    /// The area that runs a department, for the clear-cut cases. Departments that vary by store
-    /// (electronics, toys, home…) return nil; people add those to their own areas if they cover them.
+    /// The area that runs a department, for the clear-cut cases. A stocking coach who also covers,
+    /// say, seasonal freight adds Seasonal to their own areas.
     static func area(for name: String) -> String? {
         if all.contains(name) { return name }
         switch name {
         case "Produce", "Meat", "Deli", "Bakery": return "Fresh"
         case "Grocery", "Dairy", "Frozen", "Paper & Chemical", "Pets", "Health & Beauty", "Infants": return "Food"
+        case "Seasonal", "Electronics", "Toys", "Home", "Hardware", "Sporting Goods", "Lawn & Garden", "Crafts & Stationery":
+            return generalMerchandise
         case "Jewelry": return "Fashion"
         case "Customer Service": return "Front End"
         case "Backroom & Receiving": return "Stocking"
@@ -95,7 +97,38 @@ public extension StoreAreas {
         case "Digital (OPD)": return "Digital"
         case "Auto Care Center (ACC)": return "ACC"
         case "Asset Protection": return "AP"
+        case generalMerchandise: return "GM"
         default: return area
         }
     }
+
+    /// The area a job title belongs to: "Stocking 1 TA" → Stocking, "Produce TA" → Fresh,
+    /// "GM TL" → General Merchandise, "Cashier" → Front End. Nil when the title doesn't say.
+    static func area(forTitle title: String) -> String? {
+        let lower = " " + title.lowercased().replacingOccurrences(of: "-", with: " ") + " "
+        for (area, words) in titleWords {
+            for word in words {
+                if lower.range(of: "[^a-z0-9]" + NSRegularExpression.escapedPattern(for: word) + "[^a-z0-9]",
+                               options: .regularExpression) != nil {
+                    return area
+                }
+            }
+        }
+        return nil
+    }
+
+    /// Words in job titles, by area. Overnight comes before Stocking so "Overnight Stocking" is overnight.
+    private static let titleWords: [(String, [String])] = [
+        ("Overnight", ["overnight", "o/n", "stock 3", "cap 3", "night"]),
+        ("Stocking", ["stocking", "stocker", "stock", "cap", "unloader", "unload", "freight", "receiving", "backroom"]),
+        ("Fresh", ["fresh", "produce", "meat", "seafood", "deli", "bakery", "baker"]),
+        ("Food", ["food", "grocery", "dairy", "frozen", "consumables", "hba", "paper", "chemical", "pets", "infants"]),
+        (generalMerchandise, ["gm", "general merchandise", "hardlines", "seasonal", "electronics", "toys", "home", "hardware",
+                              "sporting goods", "sporting", "lawn", "garden", "crafts", "stationery", "paint"]),
+        ("Fashion", ["fashion", "apparel", "softlines", "jewelry", "shoes", "fitting room"]),
+        ("Front End", ["front end", "cashier", "self checkout", "sco", "customer service", "service desk", "host"]),
+        ("Digital (OPD)", ["digital", "opd", "online", "pickup", "picker", "personal shopper", "dispense", "dispenser", "delivery"]),
+        ("Asset Protection", ["asset protection", "ap"]),
+        ("Auto Care Center (ACC)", ["auto care", "auto", "tire", "lube", "acc"])
+    ]
 }

@@ -16,6 +16,7 @@ public enum DepartmentLexicon {
         Entry(name: "Overnight", aliases: ["overnight", "overnights", "overnight stocking", "night crew", "o/n", "stock 3", "cap 3"]),
         Entry(name: "Fresh", aliases: ["fresh", "fcap", "97 wall"]),
         Entry(name: "Food", aliases: ["food", "food and consumables", "consumables"]),
+        Entry(name: "General Merchandise (GM)", aliases: ["general merchandise", "hardlines"]),
         Entry(name: "Fashion", aliases: ["fashion", "apparel", "softlines", "clothing", "fitting room", "fitting rooms", "shoes"]),
         Entry(name: "Front End", aliases: ["front end", "frontend", "fe", "registers", "checkouts", "checkout", "self checkout", "self-checkout", "sco", "cashiers", "cash office", "bullpen"]),
         Entry(name: "Digital (OPD)", aliases: ["opd", "digital", "online pickup", "pickup", "delivery", "online orders", "ogp", "gif", "gif 2", "ftpr", "nil pick", "nil picks", "staging", "dispense", "dispensing", "bopis", "ship from store", "sfs"]),

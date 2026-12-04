@@ -64,6 +64,32 @@ final class TeamPlanStoreTests: XCTestCase {
         XCTAssertTrue(JobKeyTasksStore.all(defaults: target).isEmpty)
     }
 
+    func testPlannerTeamsFollowTheRoleUntilYouChangeThem() throws {
+        let store = try defaults()
+        XCTAssertEqual(PlannerTeamsStore.teams(defaults: store).map(\.name), ["Stock 1", "CAP 2"])
+        store.set(RoleStorage.encode(UserRole(role: .coach, areas: [StoreAreas.generalMerchandise])), forKey: SettingsKey.userRole)
+        XCTAssertEqual(PlannerTeamsStore.teams(defaults: store).first?.name, "Seasonal", "A GM coach gets GM teams")
+        XCTAssertFalse(PlannerTeamsStore.isCustom(defaults: store))
+
+        var mine = PlannerTeamsStore.teams(defaults: store)
+        mine.append(PlannerTeam(id: PlannerTeam.newID(), name: "Mods crew"))
+        PlannerTeamsStore.save(mine, defaults: store)
+        store.set(RoleStorage.encode(UserRole(role: .coach, areas: ["Fresh"])), forKey: SettingsKey.userRole)
+        XCTAssertEqual(PlannerTeamsStore.teams(defaults: store).last?.name, "Mods crew", "Your own teams stay when the role changes")
+        PlannerTeamsStore.reset(defaults: store)
+        XCTAssertEqual(PlannerTeamsStore.teams(defaults: store).first?.name, "Produce", "Back to the role's teams")
+    }
+
+    func testScreenshotPeopleGoToAssociatesWithTheirArea() throws {
+        let context = ModelContext(try PersistenceController.makeInMemory())
+        let result = PlannerAssociates.add(people: [(name: "Robin A Vale", job: "Produce TA"), (name: "Sky Moss", job: "GM TL"),
+                                                    (name: "Quinn Hale", job: nil)], area: "Fresh", in: context)
+        XCTAssertEqual(result.add.count, 3)
+        let everyone = TaskActions.associates(in: context).sorted { $0.name < $1.name }
+        XCTAssertEqual(everyone.map(\.department), ["Fresh", "Fresh", StoreAreas.generalMerchandise])
+        XCTAssertEqual(everyone.map(\.storeRole), [nil, .associate, .teamLead])
+    }
+
     func testAnImportCanAddNewNamesToAssociates() throws {
         let context = ModelContext(try PersistenceController.makeInMemory())
         let avery = Associate(name: "Avery Stone")
@@ -122,5 +148,8 @@ final class TeamPlanStoreTests: XCTestCase {
         XCTAssertEqual(shifts.map(\.start), [7 * 60, 7 * 60, 7 * 60])
         XCTAssertEqual(shifts.map(\.end), [15 * 60, 16 * 60, 16 * 60])
         XCTAssertEqual(shifts.map(\.job), people.map(\.2), "Read: \(read)")
+        let everyone = ScheduleScreenshot.people(lines: read)
+        XCTAssertEqual(everyone.map(\.name), ["Robin A Vale"] + people.map(\.0), "For Associates, Robin is in too. Read: \(read)")
+        XCTAssertEqual(everyone.map(\.job), ["Stocking 1 TA"] + people.map(\.2))
     }
 }

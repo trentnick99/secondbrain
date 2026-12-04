@@ -79,7 +79,7 @@ final class StoreVocabularyTests: XCTestCase {
 
     func testAreasComeFirstInPickers() {
         XCTAssertEqual(DepartmentLexicon.allNames.first, StoreAreas.totalStore, "Total Store leads the picker")
-        XCTAssertEqual(Array(DepartmentLexicon.allNames.dropFirst().prefix(9)), StoreAreas.all)
+        XCTAssertEqual(Array(DepartmentLexicon.allNames.dropFirst().prefix(StoreAreas.all.count)), StoreAreas.all)
     }
 
     func testRoleInference() {
