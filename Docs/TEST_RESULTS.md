@@ -1,5 +1,16 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-04 (build 29: teams by role, Associates import from any area)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 222 / 222, adding 6: Planner teams follow the role (no role, stocking, GM, Fresh with Stocking, store manager, unmatched), built-in teams and plans saved under the old fixed teams, times without AM/PM by team hours (days, evenings, overnight, varies), areas from job titles, everyone on a screenshot with their titles (absent and not scheduled included, made-up names), and an area from the title or the team when adding to Associates |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 47263344057, adding Planner teams following the role until you change them (and reset), screenshot people added to Associates with their area and role group, and the drawn Schedule screen read into everyone for Associates |
+| **SecondBrainUITests** | ✅ 26 / 26 on the first try (run 47263344057, Apple silicon), adding: a GM coach plans GM teams and adds one; People grouped by area |
+| Screenshots | ✅ run 47265664953: 25-team-planner (stocking coach, unchanged) and 26-planner-gm-coach (GM departments as a row of buttons) |
+| Signed release + TestFlight upload | ✅ **Build 29 uploaded** (run 47265661554) |
+| On-device checks still to do | Pick GM coach (or your real role) in Settings and check the Planner's teams; Edit teams; import another area's roster in Associates and check titles, areas and role groups |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-03 (build 28: Add to Associates from the Planner)
 
 | Suite | Result |
