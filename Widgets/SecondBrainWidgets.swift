@@ -435,7 +435,7 @@ struct PlannerNowView: View {
                 }
             }
         }
-        .widgetURL(DeepLink.planner)
+        .widgetURL(DeepLink.teamPlanner)
     }
 
     private func header(_ block: PlannerNow.Block) -> String {
