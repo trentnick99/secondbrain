@@ -426,8 +426,10 @@ final class SecondBrainUITests: XCTestCase {
         let next = app.buttons["Next day"].firstMatch
         XCTAssertTrue(scrollTo(next, up: true))
         next.tap()
+        XCTAssertTrue(element(containing: "left from earlier to hand out").waitForExistence(timeout: 5),
+                      "Tomorrow's heads up says there's work to hand out")
         let carried = app.buttons["teamCarry-Breakdown"].firstMatch
-        XCTAssertTrue(carried.waitForExistence(timeout: 5), "What's left waits on tomorrow's plan")
+        XCTAssertTrue(scrollTo(carried), "What's left waits on tomorrow's plan, under the heads up")
         XCTAssertFalse(app.buttons["teamCarry-Throw truck"].exists, "Not what got done")
         carried.tap()
         let handled = app.buttons["It's handled, take it off"].firstMatch
