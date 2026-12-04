@@ -15,7 +15,7 @@ struct TeamPlannerView: View {
     @State private var plan = TeamDayPlan(day: "", team: .cap2)
     @State private var personDraft: PersonDraft?
     @State private var blockDraft: BlockDraft?
-    @State private var importItem: PhotosPickerItem?
+    @State private var importItems: [PhotosPickerItem] = []
     @State private var reading = false
     @State private var review: ImportReview?
     @State private var confirmClear = false
@@ -23,6 +23,7 @@ struct TeamPlannerView: View {
     @State private var confirmAssociates = false
     @State private var teams: [PlannerTeam] = PlannerTeamsStore.teams()
     @State private var editingTeams = false
+    @State private var closingOut = false
 
     /// The team being planned: the one picked last time, or the first of your teams.
     private var teamInfo: PlannerTeam {
@@ -43,7 +44,9 @@ struct TeamPlannerView: View {
                     if !teamInfo.note.isEmpty { Text(teamInfo.note) }
                 }
                 peopleSection
+                carrySection
                 blocksSection
+                closeOutSection
             }
             .scrollContentBackground(.hidden)
             .background(Theme.background)
@@ -80,6 +83,11 @@ struct TeamPlannerView: View {
                 teams = PlannerTeamsStore.teams()
                 load()
             }
+            .sheet(isPresented: $closingOut) {
+                CloseOutSheet(plan: plan, nextDayTitle: nextDayTitle) { finished, carryToPlan, addTasks in
+                    closeOut(finished: finished, carryToPlan: carryToPlan, addTasks: addTasks)
+                }
+            }
             .sheet(isPresented: $editingTeams, onDismiss: {
                 teams = PlannerTeamsStore.teams()
                 load()
@@ -88,7 +96,7 @@ struct TeamPlannerView: View {
             }
             .onChange(of: teamRaw) { load() }
             .onChange(of: day) { load() }
-            .onChange(of: importItem) { _, item in readScreenshot(item) }
+            .onChange(of: importItems) { _, items in readScreenshots(items) }
             .sheet(item: $personDraft) { draft in
                 TeamPersonEditor(person: draft.entry, isNew: draft.isNew, day: day,
                                  suggestions: TeamDayPlan.assignmentSuggestions(from: TeamPlanStore.all().filter { $0.team == team })) { saved in
@@ -118,17 +126,8 @@ struct TeamPlannerView: View {
             }
             .sheet(isPresented: $showingJobs) { JobKeyTasksView() }
             .sheet(item: $review) { review in
-                ScheduleImportSheet(shifts: review.shifts, teamName: teamInfo.name, day: day) { entries, alsoAssociates in
-                    let result = plan.merge(entries)
-                    save()
-                    var parts: [String] = []
-                    if result.added > 0 { parts.append("Added \(result.added)") }
-                    if result.updated > 0 { parts.append("updated \(result.updated)") }
-                    var message = parts.isEmpty ? "No one added" : parts.joined(separator: ", ") + " to \(teamInfo.name)"
-                    if alsoAssociates {
-                        message += " · " + PlannerAssociates.summary(PlannerAssociates.add(entries, area: teamInfo.area, in: context))
-                    }
-                    router.showToast(message)
+                ScheduleImportSheet(days: review.days, teamName: teamInfo.name) { batches, alsoAssociates in
+                    addImported(batches, alsoAssociates: alsoAssociates)
                 }
             }
             .confirmationDialog("Add \(teamInfo.name)'s people to Associates?", isPresented: $confirmAssociates, titleVisibility: .visible) {
@@ -177,7 +176,7 @@ struct TeamPlannerView: View {
         Section {
             ForEach(plan.orderedPeople) { person in
                 Button { personDraft = PersonDraft(entry: person, isNew: false) } label: {
-                    TeamPersonRow(person: person)
+                    TeamPersonRow(person: person, closedOut: plan.isClosedOut)
                 }
                 .buttonStyle(.plain)
                 .swipeActions(edge: .leading) {
@@ -199,8 +198,8 @@ struct TeamPlannerView: View {
                     }
                 }
             }
-            PhotosPicker(selection: $importItem, matching: .images) {
-                Label(reading ? "Reading the schedule…" : "Import from a screenshot", systemImage: "text.viewfinder")
+            PhotosPicker(selection: $importItems, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
+                Label(reading ? "Reading the schedule…" : "Import from screenshots", systemImage: "text.viewfinder")
             }
             .disabled(reading)
             .accessibilityIdentifier("teamImportScreenshot")
@@ -211,7 +210,7 @@ struct TeamPlannerView: View {
         } header: {
             Text("Working (\(plan.working.count))" + (plan.calledOffPeople.isEmpty ? "" : " · \(plan.calledOffPeople.count) called off"))
         } footer: {
-            Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off.\n\nImport a screenshot of \(teamInfo.name)'s daily schedule, with each name and the shift time under it. It's read on this iPhone and the picture isn't kept. Only use a screenshot you're allowed to keep on your phone.")
+            Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off.\n\nImport screenshots of \(teamInfo.name)'s daily schedule, up to 10 at once: each goes to the day in its heading (a scrolled-down one goes with the one before it). It's read on this iPhone and the pictures aren't kept. Only use a screenshot you're allowed to keep on your phone.")
         }
     }
 
@@ -253,6 +252,111 @@ struct TeamPlannerView: View {
     }
 
     // MARK: Actions
+
+    /// Work left unfinished on an earlier day, waiting to be handed out.
+    @ViewBuilder
+    private var carrySection: some View {
+        if !plan.carryOver.isEmpty {
+            Section {
+                ForEach(plan.carryOver) { item in
+                    Menu {
+                        if !plan.working.isEmpty {
+                            Section("Give to") {
+                                ForEach(plan.working) { person in
+                                    Button(person.name) {
+                                        plan.give(item.id, to: person.id)
+                                        save()
+                                        router.showToast("\(item.text) added to \(person.name)'s assignment")
+                                    }
+                                }
+                            }
+                        }
+                        Button("It's handled, take it off", role: .destructive) {
+                            plan.dismiss(item.id)
+                            save()
+                        }
+                    } label: {
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(item.text).font(.body.weight(.semibold)).foregroundStyle(Color.primary)
+                                Text("\(item.person) · \(shortTitle(item.fromDay))").font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "arrow.turn.down.right").foregroundStyle(Theme.accent)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .accessibilityIdentifier("teamCarry-\(item.text)")
+                }
+            } header: {
+                Text("Left from earlier (\(plan.carryOver.count))")
+            } footer: {
+                Text(plan.working.isEmpty
+                     ? "Add who's working, then tap one to give it to someone."
+                     : "Tap one to give it to someone (it's added to their assignment), or take it off when it's handled.")
+            }
+        }
+    }
+
+    /// End of the shift: what got done, and what carries over.
+    @ViewBuilder
+    private var closeOutSection: some View {
+        if !plan.assigned.isEmpty {
+            Section {
+                Button { closingOut = true } label: {
+                    Label(plan.isClosedOut ? "Change the close-out" : "Close out the day", systemImage: "checklist.checked")
+                }
+                .accessibilityIdentifier("teamCloseOut")
+            } footer: {
+                if plan.isClosedOut {
+                    let left = plan.unfinished.count
+                    Text(left == 0 ? "Closed out. Everything got done." : "Closed out. \(left) not finished.")
+                } else {
+                    Text("At the end of the shift, tap what each person finished. What's left can carry to \(nextDayTitle).")
+                }
+            }
+        }
+    }
+
+    private var nextDay: Date { calendar.date(byAdding: .day, value: 1, to: day) ?? day }
+    private var nextDayTitle: String { nextDay.formatted(.dateTime.weekday(.wide)) }
+
+    /// Saves what got done. New unfinished work carries to the next day's plan and, if asked, to
+    /// your tasks; work now marked done is taken back from the next day if it's still waiting.
+    private func closeOut(finished: [UUID: [String]], carryToPlan: Bool, addTasks: Bool) {
+        let before = plan.isClosedOut ? plan.unfinished : []
+        plan.closeOut(finished: finished, at: Date())
+        save()
+        let after = plan.unfinished
+        let newly = TeamDayPlan.newlyUnfinished(after, comparedTo: before)
+        let nowDone = TeamDayPlan.newlyUnfinished(before, comparedTo: after)
+        let nextKey = TeamDayPlan.dayKey(nextDay, calendar: calendar)
+        if carryToPlan || !nowDone.isEmpty {
+            var next = TeamPlanStore.plan(day: nextKey, team: team)
+            next.uncarry(nowDone)
+            if carryToPlan { next.carry(newly) }
+            TeamPlanStore.save(next)
+        }
+        if addTasks {
+            let fromDay = day.formatted(.dateTime.weekday(.abbreviated))
+            for item in newly {
+                let task = TaskActions.createTask(title: "Finish \(item.text) · \(teamInfo.name) (from \(fromDay), \(item.person))",
+                                                  due: nextDay, in: context)
+                if !teamInfo.area.isEmpty, task.department.isEmpty {
+                    task.department = teamInfo.area
+                    TaskActions.save(context)
+                }
+            }
+        }
+        var message = after.isEmpty ? "Closed out · everything got done" : "Closed out · \(after.count) not finished"
+        if !newly.isEmpty {
+            var places: [String] = []
+            if carryToPlan { places.append("\(nextDayTitle)'s plan") }
+            if addTasks { places.append("your tasks") }
+            if !places.isEmpty { message += ", added to " + places.joined(separator: " and ") }
+        }
+        router.showToast(message)
+    }
 
     /// Two or three teams: a segmented control. More (say a GM coach's departments): a row of chips.
     @ViewBuilder
@@ -319,21 +423,70 @@ struct TeamPlannerView: View {
         return TeamBlock(start: start, end: start + 60, title: "")
     }
 
-    private func readScreenshot(_ item: PhotosPickerItem?) {
-        guard let item else { return }
+    /// Reads each screenshot in the order picked and files it by day (see `ScheduleScreenshot.days`).
+    private func readScreenshots(_ items: [PhotosPickerItem]) {
+        guard !items.isEmpty else { return }
         reading = true
         Task {
             defer {
                 reading = false
-                importItem = nil
+                importItems = []
             }
-            guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
-                router.showToast("Couldn't open that picture")
-                return
-            }
-            let lines = await TextRecognizer.lines(in: image)
             let jobs = JobKeyTasksStore.all().map(\.job)
-            review = ImportReview(shifts: ScheduleScreenshot.parse(lines: lines, team: team, jobs: jobs, hours: teamInfo.hours))
+            var shots: [(date: Date?, shifts: [ImportedShift])] = []
+            var unreadable = 0
+            for item in items {
+                guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
+                    unreadable += 1
+                    continue
+                }
+                let lines = await TextRecognizer.lines(in: image)
+                shots.append((date: ScheduleScreenshot.scheduleDate(in: lines, now: Date(), calendar: calendar),
+                              shifts: ScheduleScreenshot.parse(lines: lines, team: team, jobs: jobs, hours: teamInfo.hours)))
+            }
+            let days = ScheduleScreenshot.days(from: shots, fallback: day, calendar: calendar)
+            if unreadable > 0 {
+                router.showToast("Couldn't open \(unreadable) picture\(unreadable == 1 ? "" : "s")")
+            }
+            guard !days.isEmpty else { return }
+            review = ImportReview(days: days)
+        }
+    }
+
+    /// Adds checked people to each day's plan for this team, then shows the day if you weren't on it.
+    private func addImported(_ batches: [(day: Date, entries: [RosterEntry])], alsoAssociates: Bool) {
+        var added = 0, updated = 0
+        var touched: [Date] = []
+        for batch in batches where !batch.entries.isEmpty {
+            let key = TeamDayPlan.dayKey(batch.day, calendar: calendar)
+            var target = key == dayKey ? plan : TeamPlanStore.plan(day: key, team: team)
+            let result = target.merge(batch.entries)
+            added += result.added
+            updated += result.updated
+            if key == dayKey {
+                plan = target
+                save()
+            } else {
+                TeamPlanStore.save(target)
+            }
+            touched.append(calendar.startOfDay(for: batch.day))
+        }
+        var parts: [String] = []
+        if added > 0 { parts.append("Added \(added)") }
+        if updated > 0 { parts.append("updated \(updated)") }
+        var message = parts.isEmpty ? "No one added" : parts.joined(separator: ", ") + " to \(teamInfo.name)"
+        if touched.count > 1 {
+            message += " across \(touched.count) days"
+        } else if let only = touched.first, !calendar.isDate(only, inSameDayAs: day) {
+            message += " on " + only.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
+        }
+        if alsoAssociates {
+            let everyone = batches.flatMap(\.entries)
+            message += " · " + PlannerAssociates.summary(PlannerAssociates.add(everyone, area: teamInfo.area, in: context))
+        }
+        router.showToast(message)
+        if let first = touched.sorted().first, !touched.contains(where: { calendar.isDate($0, inSameDayAs: day) }) {
+            day = first
         }
     }
 }
@@ -351,14 +504,15 @@ private struct BlockDraft: Identifiable {
 }
 
 private struct ImportReview: Identifiable {
+    let days: [ScreenshotDay]
     let id = UUID()
-    let shifts: [ImportedShift]
 }
 
 // MARK: Rows
 
 struct TeamPersonRow: View {
     let person: RosterEntry
+    var closedOut = false
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -380,6 +534,18 @@ struct TeamPersonRow: View {
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(Theme.blue)
                             .fixedSize(horizontal: false, vertical: true)
+                        if closedOut {
+                            let left = person.unfinishedParts
+                            if left.isEmpty {
+                                Label("All done", systemImage: "checkmark.circle.fill")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.success)
+                            } else {
+                                Label("Not finished: " + left.joined(separator: ", "), systemImage: "arrow.turn.down.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(Theme.warning)
+                            }
+                        }
                     }
                     let details = [person.jobText, person.lunchText].compactMap { $0 }
                     if !details.isEmpty {
@@ -850,10 +1016,10 @@ struct TeamBlockEditor: View {
 struct ScheduleImportSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("teamImportAddsAssociates", store: AppGroup.defaults) private var alsoAssociates = false
-    @State private var rows: [Row]
+    @State private var groups: [DayGroup]
     let teamName: String
-    let day: Date
-    let onAdd: ([RosterEntry], Bool) -> Void
+    let onAdd: ([(day: Date, entries: [RosterEntry])], Bool) -> Void
+    private let day = Calendar.current.startOfDay(for: Date())   // only for the time pickers
 
     struct Row: Identifiable {
         let id = UUID()
@@ -861,15 +1027,25 @@ struct ScheduleImportSheet: View {
         var shift: ImportedShift
     }
 
-    init(shifts: [ImportedShift], teamName: String, day: Date, onAdd: @escaping ([RosterEntry], Bool) -> Void) {
-        _rows = State(initialValue: shifts.map { Row(include: !$0.name.isEmpty, shift: $0) })
+    /// One day's screenshots: the day (changeable), whether it was read off the screenshot, and the people.
+    struct DayGroup: Identifiable {
+        let id = UUID()
+        var day: Date
+        let dateRead: Bool
+        var rows: [Row]
+    }
+
+    init(days: [ScreenshotDay], teamName: String, onAdd: @escaping ([(day: Date, entries: [RosterEntry])], Bool) -> Void) {
+        _groups = State(initialValue: days.map { imported in
+            DayGroup(day: imported.day, dateRead: imported.dateRead,
+                  rows: imported.shifts.map { Row(include: !$0.name.isEmpty, shift: $0) })
+        })
         self.teamName = teamName
-        self.day = day
         self.onAdd = onAdd
     }
 
-    private var chosen: [RosterEntry] {
-        rows.filter { $0.include && !$0.shift.name.trimmingCharacters(in: .whitespaces).isEmpty }
+    private func chosen(_ group: DayGroup) -> [RosterEntry] {
+        group.rows.filter { $0.include && !$0.shift.name.trimmingCharacters(in: .whitespaces).isEmpty }
             .map { row in
                 var entry = row.shift.entry
                 entry.name = entry.name.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -877,10 +1053,13 @@ struct ScheduleImportSheet: View {
             }
     }
 
+    private var chosenCount: Int { groups.reduce(0) { $0 + chosen($1).count } }
+    private var rowCount: Int { groups.reduce(0) { $0 + $1.rows.count } }
+
     var body: some View {
         NavigationStack {
             Form {
-                if rows.isEmpty {
+                if rowCount == 0 {
                     Section {
                         Text("No names with shift times were found. Try a screenshot where each name has its shift time on the line under it, or add people by hand.")
                     }
@@ -891,8 +1070,11 @@ struct ScheduleImportSheet: View {
                     } footer: {
                         Text("New names go on your Associates list with their job as the role. Someone already there isn't added twice, and a role you've set isn't changed. Only names and jobs are added.")
                     }
+                    ForEach($groups) { $group in
                     Section {
-                        ForEach($rows) { $row in
+                        DatePicker("Day", selection: $group.day, displayedComponents: .date)
+                            .accessibilityIdentifier("teamImportDay")
+                        ForEach($group.rows) { $row in
                             VStack(alignment: .leading, spacing: 8) {
                                 HStack {
                                     Button { row.include.toggle() } label: {
@@ -934,9 +1116,16 @@ struct ScheduleImportSheet: View {
                             .padding(.vertical, 2)
                         }
                     } header: {
-                        Text("Found \(rows.count) on the screenshot")
+                        Text(group.day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()) + " · \(group.rows.count) found")
                     } footer: {
-                        Text("Check each name, job and time. Nothing is added to \(teamName) until you tap Add. Someone already in today's plan gets these times.")
+                        Text(group.dateRead
+                             ? "The day was read from the screenshot's heading. Change it above if it's wrong."
+                             : "No date heading on the screenshot, so it's on the day you were planning (or the screenshot before it). Change it above if it's wrong.")
+                    }
+                    }
+                    Section {
+                    } footer: {
+                        Text("Check each name, job and time. Nothing is added to \(teamName) until you tap Add. Someone already on that day gets these times.")
                     }
                 }
             }
@@ -945,12 +1134,12 @@ struct ScheduleImportSheet: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add \(chosen.count)") {
-                        onAdd(chosen, alsoAssociates)
+                    Button("Add \(chosenCount)") {
+                        onAdd(groups.map { (day: $0.day, entries: chosen($0)) }, alsoAssociates)
                         dismiss()
                     }
                     .fontWeight(.semibold)
-                    .disabled(chosen.isEmpty)
+                    .disabled(chosenCount == 0)
                     .accessibilityIdentifier("teamImportAdd")
                 }
             }

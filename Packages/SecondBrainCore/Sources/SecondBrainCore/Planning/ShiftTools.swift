@@ -55,8 +55,11 @@ public enum Huddle {
         return safetyTips[(day + offset) % safetyTips.count]
     }
 
+    /// `teams` are today's Planner days (by team name) to include: who's on what, lunches and work
+    /// left from earlier.
     public static func build(tasks: [TaskSnapshot], role: UserRole?, now: Date, calendar: Calendar,
-                             safetyOffset: Int = 0, shoutOuts: String = "") -> HuddleScript {
+                             safetyOffset: Int = 0, shoutOuts: String = "",
+                             teams: [(name: String, plan: TeamDayPlan)] = []) -> HuddleScript {
         let shareable: (TaskSnapshot) -> Bool = { $0.associateName == nil && $0.kind != .followUp }
         let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
         let doneYesterday = tasks.filter { task in
@@ -79,10 +82,43 @@ public enum Huddle {
                 if task.category == .safety { line += " (safety)" }
                 return line
             }))
+        sections += teams.compactMap { teamSection(name: $0.name, plan: $0.plan) }
         let shouts = shoutOuts.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         sections.append(.init(title: "Shout-outs", lines: shouts.isEmpty ? ["Who went above and beyond?"] : shouts))
         sections.append(.init(title: "Questions", lines: ["Anyone need help or have a question?"]))
         return HuddleScript(heading: heading, sections: sections)
+    }
+
+    /// A team's day for the huddle: how many are working, who's on what, lunches and work left from
+    /// earlier. Call-offs are a count only, since the huddle is read out to the team.
+    public static func teamSection(name: String, plan: TeamDayPlan) -> HuddleScript.Section? {
+        let working = plan.working
+        guard !working.isEmpty || !plan.carryOver.isEmpty else { return nil }
+        var lines: [String] = []
+        var count = "\(working.count) working"
+        if !plan.calledOffPeople.isEmpty { count += " · \(plan.calledOffPeople.count) called off" }
+        lines.append(count)
+        for person in working {
+            lines.append("\(person.name): \(person.assignmentText ?? "no assignment yet")")
+        }
+        var lunches: [(start: Int, end: Int, names: [String])] = []
+        for person in working {
+            guard let start = person.lunchStart, let end = person.lunchEnd else { continue }
+            if let index = lunches.firstIndex(where: { $0.start == start && $0.end == end }) {
+                lunches[index].names.append(person.name)
+            } else {
+                lunches.append((start, end, [person.name]))
+            }
+        }
+        if !lunches.isEmpty {
+            lines.append("Lunches: " + lunches.sorted { $0.start < $1.start }
+                .map { PlanTime.range($0.start, $0.end) + " " + $0.names.joined(separator: ", ") }
+                .joined(separator: "; "))
+        }
+        if !plan.carryOver.isEmpty {
+            lines.append("Left from earlier: " + plan.carryOver.map { "\($0.text) (\($0.person))" }.joined(separator: ", "))
+        }
+        return HuddleScript.Section(title: "\(name) today", lines: lines)
     }
 
     /// Open priorities for today: chosen priorities, then overdue, urgent work, what's due today, then suggestions.

@@ -121,6 +121,11 @@ final class TeamPlanStoreTests: XCTestCase {
             ctx.fill(CGRect(x: 0, y: 0, width: 1186, height: 1400))
             let header = UIFont.systemFont(ofSize: 52, weight: .bold)
             ("Stocking Day 1 Schedule" as NSString).draw(at: CGPoint(x: 90, y: 60), withAttributes: [.font: header, .foregroundColor: UIColor.black])
+            // The day buttons above the date heading.
+            for (index, chip) in ["Today", "Tomorrow", "Fri 12/4", "Sat 12/5"].enumerated() {
+                (chip as NSString).draw(at: CGPoint(x: 60 + CGFloat(index) * 250, y: 128),
+                                        withAttributes: [.font: UIFont.systemFont(ofSize: 30), .foregroundColor: UIColor.darkGray])
+            }
             ("Wednesday, Dec 2" as NSString).draw(at: CGPoint(x: 90, y: 180), withAttributes: [.font: header, .foregroundColor: UIColor.black])
             UIColor.systemRed.setFill()
             ctx.cgContext.fillEllipse(in: CGRect(x: 110, y: 334, width: 22, height: 22))
@@ -148,6 +153,11 @@ final class TeamPlanStoreTests: XCTestCase {
         XCTAssertEqual(shifts.map(\.start), [7 * 60, 7 * 60, 7 * 60])
         XCTAssertEqual(shifts.map(\.end), [15 * 60, 16 * 60, 16 * 60])
         XCTAssertEqual(shifts.map(\.job), people.map(\.2), "Read: \(read)")
+        var chicago = Calendar(identifier: .gregorian)
+        chicago.timeZone = TimeZone(identifier: "America/Chicago")!
+        let now = chicago.date(from: DateComponents(year: 2026, month: 12, day: 4, hour: 1))!
+        let day = ScheduleScreenshot.scheduleDate(in: read, now: now, calendar: chicago)
+        XCTAssertEqual(day.map { TeamDayPlan.dayKey($0, calendar: chicago) }, "2026-12-02", "The heading, not the day buttons. Read: \(read)")
         let everyone = ScheduleScreenshot.people(lines: read)
         XCTAssertEqual(everyone.map(\.name), ["Robin A Vale"] + people.map(\.0), "For Associates, Robin is in too. Read: \(read)")
         XCTAssertEqual(everyone.map(\.job), ["Stocking 1 TA"] + people.map(\.2))

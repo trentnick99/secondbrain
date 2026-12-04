@@ -2,7 +2,8 @@ import SwiftUI
 import SwiftData
 import SecondBrainCore
 
-/// A 5-minute huddle built from today: safety, yesterday, today's top three, shout-outs, questions.
+/// A 5-minute huddle built from today: safety, yesterday, today's top three, who's on what from the
+/// Planner, shout-outs, questions.
 /// Read it from the phone or share it. Nothing is saved unless you tap Save to Notes.
 struct HuddleView: View {
     @Environment(\.dismiss) private var dismiss
@@ -15,7 +16,16 @@ struct HuddleView: View {
 
     private var script: HuddleScript {
         Huddle.build(tasks: tasks.map(\.snapshot), role: RoleStorage.decode(roleJSON), now: Date(),
-                     calendar: .current, safetyOffset: safetyOffset, shoutOuts: shoutOuts)
+                     calendar: .current, safetyOffset: safetyOffset, shoutOuts: shoutOuts, teams: todaysTeams)
+    }
+
+    /// Today's Planner days for your teams, in the Planner's order. Teams with nothing planned are left out.
+    private var todaysTeams: [(name: String, plan: TeamDayPlan)] {
+        let key = TeamDayPlan.dayKey(Date(), calendar: .current)
+        return PlannerTeamsStore.teams().compactMap { team in
+            let plan = TeamPlanStore.plan(day: key, team: team.team)
+            return plan.isEmpty ? nil : (name: team.name, plan: plan)
+        }
     }
 
     var body: some View {
@@ -37,8 +47,9 @@ struct HuddleView: View {
                                 Text(section.lines.first ?? "").foregroundStyle(.secondary)
                             }
                         } else {
+                            let isTeam = section.title.hasSuffix(" today")
                             ForEach(Array(section.lines.enumerated()), id: \.offset) { _, line in
-                                Text(line).font(.title3)
+                                Text(line).font(isTeam ? .body : .title3)
                             }
                         }
                         if section.title == "Safety" {
@@ -67,7 +78,7 @@ struct HuddleView: View {
                         Label("Save to Notes", systemImage: "square.and.arrow.down")
                     }
                 } footer: {
-                    Text("Today's top three come from your priorities. Change them on Home. Shout-outs are kept only if you save the huddle.")
+                    Text("Today's top three come from your priorities; change them on Home. Who's on what comes from today's Planner, with call-offs as a count only. Shout-outs are kept only if you save the huddle.")
                 }
             }
             .navigationTitle("Huddle")

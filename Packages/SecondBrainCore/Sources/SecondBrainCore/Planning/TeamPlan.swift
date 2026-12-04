@@ -60,9 +60,11 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
     public var assignment: String
     /// Marked out for this day. No reason is kept.
     public var calledOff: Bool
+    /// Pieces of the assignment marked done when the day was closed out.
+    public var finished: [String]
 
     public init(id: UUID = UUID(), name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil,
-                job: String = "", assignment: String = "", calledOff: Bool = false) {
+                job: String = "", assignment: String = "", calledOff: Bool = false, finished: [String] = []) {
         self.id = id
         self.name = name
         self.start = start
@@ -72,6 +74,7 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         self.job = job
         self.assignment = assignment
         self.calledOff = calledOff
+        self.finished = finished
     }
 
     /// The job, or nil when there isn't one.
@@ -92,6 +95,7 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         job = try c.decodeIfPresent(String.self, forKey: .job) ?? ""
         assignment = try c.decodeIfPresent(String.self, forKey: .assignment) ?? ""
         calledOff = try c.decodeIfPresent(Bool.self, forKey: .calledOff) ?? false
+        finished = try c.decodeIfPresent([String].self, forKey: .finished) ?? []
     }
 
     /// The assignment, or nil when there isn't one.
@@ -122,6 +126,19 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
 
     public static func contains(_ piece: String, in assignment: String) -> Bool {
         parts(of: assignment).contains { $0.lowercased() == piece.trimmingCharacters(in: .whitespaces).lowercased() }
+    }
+
+    /// Adds a piece to an assignment if it isn't there already.
+    public static func adding(_ piece: String, to assignment: String) -> String {
+        contains(piece, in: assignment) ? assignment : toggling(piece, in: assignment)
+    }
+
+    /// Pieces of the assignment marked done, and the ones that aren't.
+    public var finishedParts: [String] {
+        Self.parts(of: assignment).filter { part in finished.contains { $0.lowercased() == part.lowercased() } }
+    }
+    public var unfinishedParts: [String] {
+        Self.parts(of: assignment).filter { part in !finished.contains { $0.lowercased() == part.lowercased() } }
     }
 
     public var shiftText: String { PlanTime.range(start, end) }
@@ -202,16 +219,103 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
     public var team: PlanTeam
     public var people: [RosterEntry]
     public var blocks: [TeamBlock]
+    /// Work left unfinished on an earlier day, waiting to be handed to someone or dismissed.
+    public var carryOver: [CarryOver]
+    /// When the day was closed out, if it has been.
+    public var closedOutAt: Date?
 
-    public init(day: String, team: PlanTeam, people: [RosterEntry] = [], blocks: [TeamBlock] = []) {
+    public init(day: String, team: PlanTeam, people: [RosterEntry] = [], blocks: [TeamBlock] = [],
+                carryOver: [CarryOver] = [], closedOutAt: Date? = nil) {
         self.day = day
         self.team = team
         self.people = people
         self.blocks = blocks
+        self.carryOver = carryOver
+        self.closedOutAt = closedOutAt
+    }
+
+    /// Plans saved before close-outs still open.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        day = try c.decode(String.self, forKey: .day)
+        team = try c.decode(PlanTeam.self, forKey: .team)
+        people = try c.decodeIfPresent([RosterEntry].self, forKey: .people) ?? []
+        blocks = try c.decodeIfPresent([TeamBlock].self, forKey: .blocks) ?? []
+        carryOver = try c.decodeIfPresent([CarryOver].self, forKey: .carryOver) ?? []
+        closedOutAt = try c.decodeIfPresent(Date.self, forKey: .closedOutAt)
     }
 
     public var key: String { "\(day)|\(team.rawValue)" }
-    public var isEmpty: Bool { people.isEmpty && blocks.isEmpty }
+    public var isEmpty: Bool { people.isEmpty && blocks.isEmpty && carryOver.isEmpty }
+    public var isClosedOut: Bool { closedOutAt != nil }
+
+    /// The day after a day key.
+    public static func nextDayKey(after key: String, calendar: Calendar) -> String? {
+        guard let date = date(fromKey: key, calendar: calendar),
+              let next = calendar.date(byAdding: .day, value: 1, to: date) else { return nil }
+        return dayKey(next, calendar: calendar)
+    }
+
+    // MARK: Close-out
+
+    /// People working with an assignment: the ones a close-out asks about.
+    public var assigned: [RosterEntry] { working.filter { $0.assignmentText != nil } }
+
+    /// Marks which pieces each person finished. Pieces not in their assignment are ignored;
+    /// anyone not listed keeps what they had.
+    public mutating func closeOut(finished: [UUID: [String]], at date: Date) {
+        for index in people.indices {
+            guard let done = finished[people[index].id] else { continue }
+            let parts = RosterEntry.parts(of: people[index].assignment)
+            people[index].finished = parts.filter { part in done.contains { $0.lowercased() == part.lowercased() } }
+        }
+        closedOutAt = date
+    }
+
+    /// Opens a closed-out day again. What was marked done stays marked.
+    public mutating func reopen() { closedOutAt = nil }
+
+    /// The pieces nobody finished, as carry-overs for another day. Called-off people are left out.
+    public var unfinished: [CarryOver] {
+        assigned.flatMap { person in
+            person.unfinishedParts.map { CarryOver(text: $0, person: person.name, fromDay: day) }
+        }
+    }
+
+    /// Adds carried-over work, leaving out what's already waiting (same piece and person).
+    public mutating func carry(_ items: [CarryOver]) {
+        for item in items where !carryOver.contains(where: {
+            $0.text.lowercased() == item.text.lowercased() && $0.person.lowercased() == item.person.lowercased()
+        }) {
+            carryOver.append(item)
+        }
+    }
+
+    /// Takes back carried-over work that's still waiting, when a close-out is changed to say it got done.
+    public mutating func uncarry(_ items: [CarryOver]) {
+        carryOver.removeAll { waiting in
+            items.contains { $0.isSameWork(as: waiting) }
+        }
+    }
+
+    /// Of `after`, the pieces that weren't already unfinished in `before`: what a changed close-out
+    /// should carry, so work already handed out or taken off isn't carried again.
+    public static func newlyUnfinished(_ after: [CarryOver], comparedTo before: [CarryOver]) -> [CarryOver] {
+        after.filter { item in !before.contains { $0.isSameWork(as: item) } }
+    }
+
+    /// Hands carried-over work to someone: it's added to their assignment and leaves the list.
+    public mutating func give(_ carryID: UUID, to personID: UUID) {
+        guard let item = carryOver.first(where: { $0.id == carryID }),
+              let index = people.firstIndex(where: { $0.id == personID }) else { return }
+        people[index].assignment = RosterEntry.adding(item.text, to: people[index].assignment)
+        carryOver.removeAll { $0.id == carryID }
+    }
+
+    /// Takes carried-over work off the list (you dismissed it).
+    public mutating func dismiss(_ carryID: UUID) {
+        carryOver.removeAll { $0.id == carryID }
+    }
 
     public static func dayKey(_ date: Date, calendar: Calendar) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
@@ -382,6 +486,13 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
             if !calledOffPeople.isEmpty {
                 lines.append("Called off: " + calledOffPeople.map(\.name).joined(separator: ", "))
             }
+            if isClosedOut, !unfinished.isEmpty {
+                lines.append("Not finished: " + unfinished.map { "\($0.text) (\($0.person))" }.joined(separator: ", "))
+            }
+        }
+        if !carryOver.isEmpty {
+            lines.append("")
+            lines.append("Left from earlier: " + carryOver.map { "\($0.text) (\($0.person))" }.joined(separator: ", "))
         }
         for block in orderedBlocks {
             lines.append("")
@@ -404,5 +515,27 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
 
     static func normalized(_ name: String) -> String {
         name.lowercased().split(whereSeparator: { $0 == " " || $0 == "." }).joined(separator: " ")
+    }
+}
+
+/// A piece of work left unfinished on an earlier day: "Pull", which Tasha Green had on Thursday.
+public struct CarryOver: Codable, Hashable, Identifiable, Sendable {
+    public var id: UUID
+    public var text: String
+    /// Who had it.
+    public var person: String
+    /// The day it was left from, "yyyy-MM-dd".
+    public var fromDay: String
+
+    public init(id: UUID = UUID(), text: String, person: String, fromDay: String) {
+        self.id = id
+        self.text = text
+        self.person = person
+        self.fromDay = fromDay
+    }
+
+    /// The same piece, person and day, whatever the id.
+    public func isSameWork(as other: CarryOver) -> Bool {
+        text.lowercased() == other.text.lowercased() && person.lowercased() == other.person.lowercased() && fromDay == other.fromDay
     }
 }

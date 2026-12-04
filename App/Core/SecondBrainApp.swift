@@ -34,6 +34,7 @@ struct SecondBrainApp: App {
                 AppGroup.defaults.removeObject(forKey: SettingsKey.userRole)
             }
             AppGroup.defaults.removeObject(forKey: SettingsKey.plannerTeams)   // teams follow the test's role
+            AppGroup.defaults.removeObject(forKey: SettingsKey.teamPlans)      // each test starts from the sample day
             if ProcessInfo.processInfo.arguments.contains("-sampleData") {
                 SampleData.load(into: PersistenceController.shared.mainContext)
             }

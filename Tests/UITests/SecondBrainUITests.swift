@@ -403,6 +403,39 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(stocking.waitForExistence(timeout: 5), "Sections by area")
     }
 
+    func testClosingOutCarriesWhatsLeftToTomorrow() throws {
+        app.tabBars.buttons["Planner"].tap()
+        let cap2 = app.buttons["CAP 2"].firstMatch
+        XCTAssertTrue(cap2.waitForExistence(timeout: 5))
+        cap2.tap()
+        let closeOut = app.buttons["teamCloseOut"].firstMatch
+        XCTAssertTrue(scrollTo(closeOut), "Close out the day")
+        closeOut.tap()
+
+        let allDone = app.buttons["closeOutAll-Tasha Green"].firstMatch
+        XCTAssertTrue(allDone.waitForExistence(timeout: 5))
+        allDone.tap()
+        let pull = app.buttons["closeOutPiece-Dev Kumar-Pull"].firstMatch
+        XCTAssertTrue(scrollTo(pull))
+        pull.tap()
+        app.buttons["closeOutSave"].firstMatch.tap()
+
+        XCTAssertTrue(scrollTo(element(containing: "Not finished: Breakdown"), up: true), "Dev's Breakdown is left")
+        XCTAssertTrue(element(containing: "All done").exists, "Tasha finished")
+
+        let next = app.buttons["Next day"].firstMatch
+        XCTAssertTrue(scrollTo(next, up: true))
+        next.tap()
+        let carried = app.buttons["teamCarry-Breakdown"].firstMatch
+        XCTAssertTrue(carried.waitForExistence(timeout: 5), "What's left waits on tomorrow's plan")
+        XCTAssertFalse(app.buttons["teamCarry-Throw truck"].exists, "Not what got done")
+        carried.tap()
+        let handled = app.buttons["It's handled, take it off"].firstMatch
+        XCTAssertTrue(handled.waitForExistence(timeout: 5))
+        handled.tap()
+        XCTAssertFalse(app.buttons["teamCarry-Breakdown"].waitForExistence(timeout: 2), "Taken off when you say so")
+    }
+
     func testHomeKeepsToWhatNeedsYouNow() throws {
         XCTAssertTrue(app.descendants(matching: .any)["homeSummary"].waitForExistence(timeout: 5), "Today's counts are in the header")
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["nextUpCard"].firstMatch), "One Next up list")
@@ -479,6 +512,8 @@ final class SecondBrainUITests: XCTestCase {
         // The share row sits at the end of a list, so it's only built once it's scrolled to.
         let share = app.descendants(matching: .any).matching(identifier: "huddleShareButton").firstMatch
         XCTAssertTrue(scrollTo(share), "The huddle can be shared")
+        XCTAssertTrue(scrollTo(element(containing: "Tasha Green: Throw truck"), up: true), "Who's on what, from today's Planner")
+        XCTAssertFalse(element(containing: "Rosa Diaz").exists, "Who called off isn't read out")
     }
 
     func testFloorWalkTurnsAMissIntoATask() throws {

@@ -110,6 +110,95 @@ public enum ScheduleScreenshot {
         return shifts
     }
 
+    // MARK: The day on the screenshot
+
+    /// The day a schedule screenshot is for, from its date heading: "Wednesday, Dec 2", "Wed, Dec 2",
+    /// "December 2, 2026" or "Wednesday 12/2". Short dates in a row of day buttons ("Fri 12/4",
+    /// "Sat 12/5") aren't used. Nil when there's no date, more than one, or the weekday doesn't
+    /// match: you pick the day then. Without a year, it has to be within about four months of `now`.
+    public static func scheduleDate(in lines: [String], now: Date, calendar: Calendar) -> Date? {
+        let weekdays = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]
+        let months = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"]
+        let weekdayPattern = "(sun|mon|tue|tues|wed|thu|thur|thurs|fri|sat)(?:day|sday|nesday|rsday|urday)?"
+        let monthPattern = "(jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec)[a-z]*"
+
+        struct Found: Hashable { let month: Int, day: Int, year: Int?, weekday: Int? }
+        var strong = Set<Found>(), plain = Set<Found>()
+
+        func weekdayIndex(_ text: String) -> Int? {
+            let prefix = String(text.lowercased().prefix(3))
+            return weekdays.firstIndex { $0.hasPrefix(prefix) }.map { $0 + 1 }
+        }
+        func monthIndex(_ text: String) -> Int? {
+            let prefix = String(text.lowercased().prefix(3))
+            return months.firstIndex(of: prefix).map { $0 + 1 }
+        }
+        func groups(_ line: String, _ pattern: String) -> [String?]? {
+            guard let regex = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
+                  let match = regex.firstMatch(in: line, range: NSRange(line.startIndex..., in: line)) else { return nil }
+            return (1..<match.numberOfRanges).map { Range(match.range(at: $0), in: line).map { String(line[$0]) } }
+        }
+
+        for raw in lines {
+            let line = stripMarks(raw).trimmingCharacters(in: .whitespaces)
+            guard line.count <= 40 else { continue }
+            // Weekday, month name and day: "Wednesday, Dec 2", "Wed, December 2, 2026".
+            if let g = groups(line, "^" + weekdayPattern + "\\.?,?\\s+" + monthPattern + "\\.?\\s+(\\d{1,2})(?:,?\\s+(\\d{4}))?$"),
+               let wd = g[0].flatMap(weekdayIndex), let m = g[1].flatMap(monthIndex), let d = g[2].flatMap({ Int($0) }) {
+                strong.insert(Found(month: m, day: d, year: g[3].flatMap { Int($0) }, weekday: wd))
+                continue
+            }
+            // A full weekday name and a numeric date: "Wednesday 12/2". (Short ones are day buttons.)
+            if let g = groups(line, "^(sunday|monday|tuesday|wednesday|thursday|friday|saturday),?\\s+(\\d{1,2})/(\\d{1,2})(?:/(\\d{2,4}))?$"),
+               let wd = g[0].flatMap(weekdayIndex), let m = g[1].flatMap({ Int($0) }), let d = g[2].flatMap({ Int($0) }) {
+                let year = g[3].flatMap { Int($0) }.map { $0 < 100 ? 2000 + $0 : $0 }
+                strong.insert(Found(month: m, day: d, year: year, weekday: wd))
+                continue
+            }
+            // Month name and day alone: "December 2" or "Dec 2, 2026".
+            if let g = groups(line, "^" + monthPattern + "\\.?\\s+(\\d{1,2})(?:,?\\s+(\\d{4}))?$"),
+               let m = g[0].flatMap(monthIndex), let d = g[1].flatMap({ Int($0) }) {
+                plain.insert(Found(month: m, day: d, year: g[2].flatMap { Int($0) }, weekday: nil))
+            }
+        }
+
+        let tier = strong.isEmpty ? plain : strong
+        guard tier.count == 1, let found = tier.first, (1...12).contains(found.month), (1...31).contains(found.day) else { return nil }
+        let thisYear = calendar.component(.year, from: now)
+        let years = found.year.map { [$0] } ?? [thisYear, thisYear - 1, thisYear + 1]
+        let candidates = years.compactMap { year -> Date? in
+            guard let date = calendar.date(from: DateComponents(year: year, month: found.month, day: found.day)),
+                  calendar.component(.day, from: date) == found.day else { return nil }
+            if let weekday = found.weekday, calendar.component(.weekday, from: date) != weekday { return nil }
+            if found.year == nil, abs(date.timeIntervalSince(now)) > 120 * 86_400 { return nil }
+            return date
+        }
+        return candidates.min { abs($0.timeIntervalSince(now)) < abs($1.timeIntervalSince(now)) }
+    }
+
+    /// Several screenshots, in the order picked, filed by day. One with a date heading goes to that
+    /// day; one without (say, scrolled down the same list) goes with the screenshot before it, or to
+    /// `fallback` (the day being planned) if it's first. Someone on two screenshots of a day is kept once.
+    public static func days(from screenshots: [(date: Date?, shifts: [ImportedShift])], fallback: Date,
+                            calendar: Calendar) -> [ScreenshotDay] {
+        var result: [ScreenshotDay] = []
+        var previous: Date?
+        for shot in screenshots {
+            let found = shot.date.map { calendar.startOfDay(for: $0) }
+            let target = found ?? previous ?? calendar.startOfDay(for: fallback)
+            previous = target
+            if let index = result.firstIndex(where: { calendar.isDate($0.day, inSameDayAs: target) }) {
+                result[index].add(shot.shifts)
+                if found != nil { result[index].dateRead = true }
+            } else {
+                var day = ScreenshotDay(day: target, dateRead: found != nil)
+                day.add(shot.shifts)
+                result.append(day)
+            }
+        }
+        return result.sorted { $0.day < $1.day }
+    }
+
     // MARK: People without shifts
 
     /// Everyone listed on a roster or schedule screenshot, with their job title, whether or not they
@@ -369,5 +458,28 @@ public enum ScheduleScreenshot {
             }.joined(separator: " ")
         }
         return text
+    }
+}
+
+/// One day's screenshots, read and waiting to be checked.
+public struct ScreenshotDay: Identifiable, Sendable {
+    public let id = UUID()
+    public var day: Date
+    /// True when a screenshot for this day had a date heading.
+    public var dateRead: Bool
+    public private(set) var shifts: [ImportedShift] = []
+
+    public init(day: Date, dateRead: Bool) {
+        self.day = day
+        self.dateRead = dateRead
+    }
+
+    /// Adds another screenshot's shifts, leaving out anyone already read for this day.
+    public mutating func add(_ more: [ImportedShift]) {
+        for shift in more {
+            let key = shift.name.lowercased()
+            if !key.isEmpty, shifts.contains(where: { $0.name.lowercased() == key }) { continue }
+            shifts.append(shift)
+        }
     }
 }
