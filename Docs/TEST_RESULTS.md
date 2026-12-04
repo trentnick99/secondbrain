@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-04 (build 30: screenshots by date, close-out, huddle)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 229 / 229, adding 7: closing out marks what got done (pieces outside the assignment ignored, reopening keeps marks), unfinished work carries once to the next day and is given out or taken off only when asked, changing a close-out carries nothing twice and takes back work now done, older plans still open, the huddle's team section (call-offs as a count), the day read off a screenshot's heading (not the day buttons; ambiguous, mismatched or far-off dates left for you to pick), and screenshots filed by day (an undated one goes with the one before it) |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 47289798336, with the drawn Schedule screen now carrying day buttons and a "Wednesday, Dec 2" heading, read by Vision to the right day |
+| **SecondBrainUITests** | ✅ 27 / 27 on the first try (run 47289798336, Apple silicon), adding: close out the sample CAP 2 day, see All done and Not finished on the rows, find the unfinished work on the next day and take it off; the huddle shows who's on what from the Planner and not who called off |
+| Signed release + TestFlight upload | ✅ **Build 30 uploaded** (run 47291852415) |
+| On-device checks still to do | Pick several real schedule screenshots at once (Today and Tomorrow, plus a scrolled-down one) and check each lands on the right day; close out a real day; open the huddle |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-04 (build 29: teams by role, Associates import from any area)
 
 | Suite | Result |
