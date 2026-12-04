@@ -1,81 +1,15 @@
 import Foundation
 import SwiftData
+import WidgetKit
 import SecondBrainCore
 
-/// Stock 1 and CAP 2 day plans, kept on this iPhone for 14 days and then removed on their own.
-/// They live in the app's settings, so backups include them and Delete all data removes them.
-enum TeamPlanStore {
-    static let keepDays = 14
-
-    static func all(defaults: UserDefaults = AppGroup.defaults) -> [TeamDayPlan] {
-        TeamPlanStorage.decode(defaults.string(forKey: SettingsKey.teamPlans) ?? "")
-    }
-
-    static func plan(day: String, team: PlanTeam, defaults: UserDefaults = AppGroup.defaults) -> TeamDayPlan {
-        all(defaults: defaults).first { $0.day == day && $0.team == team } ?? TeamDayPlan(day: day, team: team)
-    }
-
-    /// Saves one day's plan (an empty plan is removed) and drops plans older than two weeks.
-    static func save(_ plan: TeamDayPlan, defaults: UserDefaults = AppGroup.defaults,
-                     now: Date = Date(), calendar: Calendar = .current) {
-        let oldest = calendar.date(byAdding: .day, value: -keepDays, to: calendar.startOfDay(for: now)) ?? now
-        let oldestKey = TeamDayPlan.dayKey(oldest, calendar: calendar)
-        var plans = all(defaults: defaults).filter { $0.key != plan.key && $0.day >= oldestKey }
-        if !plan.isEmpty { plans.append(plan) }
-        plans.sort { $0.key < $1.key }
-        defaults.set(TeamPlanStorage.encode(plans), forKey: SettingsKey.teamPlans)
-    }
-
-    /// The most recent earlier day for this team that has blocks, to copy from.
-    static func lastPlanWithBlocks(before day: String, team: PlanTeam, defaults: UserDefaults = AppGroup.defaults) -> TeamDayPlan? {
-        all(defaults: defaults)
-            .filter { $0.team == team && $0.day < day && !$0.blocks.isEmpty }
-            .max { $0.day < $1.day }
-    }
-}
-
-/// Your key tasks per job, kept until you change them. Backups include them and Delete all data
-/// removes them.
-enum JobKeyTasksStore {
-    static func all(defaults: UserDefaults = AppGroup.defaults) -> [JobKeyTasks] {
-        JobKeyTasksStorage.decode(defaults.string(forKey: SettingsKey.jobKeyTasks) ?? "")
-    }
-
-    static func save(_ lists: [JobKeyTasks], defaults: UserDefaults = AppGroup.defaults) {
-        if lists.isEmpty {
-            defaults.removeObject(forKey: SettingsKey.jobKeyTasks)
-        } else {
-            defaults.set(JobKeyTasksStorage.encode(lists), forKey: SettingsKey.jobKeyTasks)
-        }
-    }
-}
-
-/// The Planner's teams: the ones you've set, otherwise the teams for your role (Stock 1 and CAP 2
-/// for a stocking coach, the GM departments for a GM coach, and so on).
-enum PlannerTeamsStore {
-    static func teams(defaults: UserDefaults = AppGroup.defaults, role: UserRole?? = nil) -> [PlannerTeam] {
-        let saved = PlannerTeamsStorage.decode(defaults.string(forKey: SettingsKey.plannerTeams) ?? "")
-        if !saved.isEmpty { return saved }
-        let role = role ?? RoleStorage.decode(defaults.string(forKey: SettingsKey.userRole) ?? "")
-        return PlannerTeam.defaults(for: role)
-    }
-
-    /// True once you've added, renamed, reordered or removed a team.
-    static func isCustom(defaults: UserDefaults = AppGroup.defaults) -> Bool {
-        !PlannerTeamsStorage.decode(defaults.string(forKey: SettingsKey.plannerTeams) ?? "").isEmpty
-    }
-
-    static func save(_ teams: [PlannerTeam], defaults: UserDefaults = AppGroup.defaults) {
-        if teams.isEmpty {
-            defaults.removeObject(forKey: SettingsKey.plannerTeams)
-        } else {
-            defaults.set(PlannerTeamsStorage.encode(teams), forKey: SettingsKey.plannerTeams)
-        }
-    }
-
-    /// Back to the teams for your role. Day plans aren't touched.
-    static func reset(defaults: UserDefaults = AppGroup.defaults) {
-        defaults.removeObject(forKey: SettingsKey.plannerTeams)
+/// After the Planner changes: the Lock Screen widget, the Watch and the close-out reminder catch up.
+enum PlannerSync {
+    @MainActor
+    static func plansChanged() {
+        WidgetCenter.shared.reloadTimelines(ofKind: "SecondBrainPlannerNow")
+        WatchSyncService.shared.requestPush()
+        NotificationService.shared.requestResync()
     }
 }
 

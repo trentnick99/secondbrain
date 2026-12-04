@@ -436,6 +436,56 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertFalse(app.buttons["teamCarry-Breakdown"].waitForExistence(timeout: 2), "Taken off when you say so")
     }
 
+    func testThePlannerSuggestsAssignmentsAndWarnsAboutGaps() throws {
+        app.tabBars.buttons["Planner"].tap()
+        let cap2 = app.buttons["CAP 2"].firstMatch
+        XCTAssertTrue(cap2.waitForExistence(timeout: 5))
+        cap2.tap()
+        XCTAssertTrue(element(containing: "No one on Zone").waitForExistence(timeout: 5), "Zone is starred as every day for Stocking 2 TA")
+        XCTAssertTrue(element(containing: "at lunch at once").exists, "Two of three at lunch at 6")
+
+        let dev = app.descendants(matching: .any)["teamPerson-Dev Kumar"].firstMatch
+        XCTAssertTrue(scrollTo(dev))
+        dev.tap()
+        let same = app.buttons["teamSameAsLastTime"].firstMatch
+        XCTAssertTrue(same.waitForExistence(timeout: 5), "Yesterday's assignment is offered")
+        XCTAssertTrue(same.label.contains("Breakdown / Zone"), same.label)
+        XCTAssertTrue(app.buttons["teamUsualChip-Zone"].exists, "And what he usually has")
+        same.tap()
+        XCTAssertEqual(app.textFields["teamPersonAssignment"].firstMatch.value as? String, "Breakdown / Zone")
+        app.buttons["teamPersonSave"].firstMatch.tap()
+        XCTAssertTrue(scrollTo(element(containing: "at lunch at once"), up: true))
+        XCTAssertFalse(element(containing: "No one on Zone").exists, "Dev has Zone now")
+    }
+
+    func testTheWeekAndAllTeamsAtAGlance() throws {
+        app.tabBars.buttons["Planner"].tap()
+        let more = app.buttons["teamMore"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        let week = app.buttons["Week view"].firstMatch
+        XCTAssertTrue(week.waitForExistence(timeout: 5))
+        week.tap()
+        XCTAssertTrue(app.navigationBars["Week"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "working").exists, "Today's CAP 2 headcount")
+        XCTAssertTrue(element(containing: "Not planned yet").exists, "Days not imported yet")
+        app.navigationBars["Week"].buttons["Done"].tap()
+
+        more.tap()
+        let allTeams = app.buttons["All teams today"].firstMatch
+        XCTAssertTrue(allTeams.waitForExistence(timeout: 5))
+        allTeams.tap()
+        let row = app.buttons["allTeams-CAP 2"].firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "3 working · 1 called off").exists)
+        row.tap()
+
+        let share = app.buttons["teamShare"].firstMatch
+        XCTAssertTrue(share.waitForExistence(timeout: 5))
+        share.tap()
+        XCTAssertTrue(app.buttons["Share or print as PDF"].waitForExistence(timeout: 5), "A printable PDF of the day")
+    }
+
     func testHomeKeepsToWhatNeedsYouNow() throws {
         XCTAssertTrue(app.descendants(matching: .any)["homeSummary"].waitForExistence(timeout: 5), "Today's counts are in the header")
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["nextUpCard"].firstMatch), "One Next up list")

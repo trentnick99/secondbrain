@@ -6,11 +6,27 @@ public struct JobKeyTasks: Codable, Hashable, Identifiable, Sendable {
     public var id: UUID
     public var job: String
     public var tasks: [String]
+    /// Key tasks someone should be on every day this job works. The Planner warns when no one is.
+    public var everyDay: [String]
 
-    public init(id: UUID = UUID(), job: String, tasks: [String] = []) {
+    public init(id: UUID = UUID(), job: String, tasks: [String] = [], everyDay: [String] = []) {
         self.id = id
         self.job = job
         self.tasks = tasks
+        self.everyDay = everyDay
+    }
+
+    /// Lists saved before every-day tasks still open.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        job = try c.decode(String.self, forKey: .job)
+        tasks = try c.decodeIfPresent([String].self, forKey: .tasks) ?? []
+        everyDay = try c.decodeIfPresent([String].self, forKey: .everyDay) ?? []
+    }
+
+    public func isEveryDay(_ task: String) -> Bool {
+        everyDay.contains { $0.lowercased() == task.lowercased() }
     }
 
     /// "STOCKING 2 TA (1-695-7540)" and "Stocking 2  TA" are the same job.

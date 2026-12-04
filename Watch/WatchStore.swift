@@ -8,6 +8,16 @@ struct WatchItem: Identifiable, Hashable {
     let safety: Bool
 }
 
+/// A Planner time block from the iPhone: who's on what during it.
+struct WatchBlock: Identifiable, Hashable {
+    let team: String
+    let title: String
+    let start: Date
+    let end: Date
+    let lines: [String]
+    var id: String { "\(team)|\(start.timeIntervalSince1970)|\(title)" }
+}
+
 /// Talks to the iPhone app. Keys must match `WatchSyncService` in the iPhone app.
 @MainActor
 @Observable
@@ -20,6 +30,19 @@ final class WatchStore: NSObject, WCSessionDelegate {
     private(set) var done = 0
     private(set) var total = 0
     private(set) var updated: Date?
+    private(set) var blocks: [WatchBlock] = []
+
+    /// The blocks going on at `date`, one per team; or the next one within 12 hours.
+    func planner(at date: Date) -> (blocks: [WatchBlock], isNext: Bool) {
+        let now = blocks.filter { $0.start <= date && date < $0.end }
+        var seen = Set<String>()
+        let current = now.filter { seen.insert($0.team).inserted }
+        if !current.isEmpty { return (current, false) }
+        if let next = blocks.filter({ $0.start > date && $0.start.timeIntervalSince(date) < 12 * 3600 }).min(by: { $0.start < $1.start }) {
+            return ([next], true)
+        }
+        return ([], false)
+    }
 
     private var waiting: [[String: Any]] = []
     private static let savedKey = "lastContext"
@@ -68,6 +91,12 @@ final class WatchStore: NSObject, WCSessionDelegate {
         total = context["total"] as? Int ?? 0
         let stamp = context["updated"] as? Double ?? 0
         updated = stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
+        blocks = (context["planner"] as? [[String: Any]] ?? []).compactMap { raw in
+            guard let team = raw["team"] as? String, let title = raw["title"] as? String,
+                  let start = raw["start"] as? Double, let end = raw["end"] as? Double else { return nil }
+            return WatchBlock(team: team, title: title, start: Date(timeIntervalSince1970: start),
+                              end: Date(timeIntervalSince1970: end), lines: raw["lines"] as? [String] ?? [])
+        }
         items = (context["items"] as? [[String: Any]] ?? []).compactMap { raw in
             guard let id = raw["id"] as? String, let title = raw["title"] as? String else { return nil }
             return WatchItem(id: id, title: title, safety: raw["safety"] as? Bool ?? false)

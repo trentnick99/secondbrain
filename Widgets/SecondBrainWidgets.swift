@@ -8,6 +8,7 @@ struct SecondBrainWidgetsBundle: WidgetBundle {
     var body: some Widget {
         TodayWidget()
         LockScreenWidget()
+        PlannerNowWidget()
         QuickCaptureControl()
         FloorWalkControl()
         WalkNotesControl()
@@ -316,4 +317,132 @@ struct WalkNotesControl: ControlWidget {
         .displayName("Walk Notes")
         .description("Talk through what you see; each sentence becomes an item.")
     }
+}
+
+// MARK: - Planner now (Lock Screen and Home Screen)
+
+struct PlannerNowEntry: TimelineEntry {
+    let date: Date
+    /// The block going on now, or the next one today.
+    let block: PlannerNow.Block?
+    let isNext: Bool
+    /// Other teams with something going on now.
+    let otherTeams: Int
+
+    static var placeholder: PlannerNowEntry {
+        PlannerNowEntry(date: Date(), block: PlannerNow.Block(team: "CAP 2", title: "Freight", start: Date(),
+                                                               end: Date().addingTimeInterval(3 * 3600),
+                                                               lines: ["Tasha G.: Throw truck", "Marcus L.: Process", "Dev K.: Breakdown"]),
+                        isNext: false, otherTeams: 0)
+    }
+
+    static func at(_ date: Date, blocks: [PlannerNow.Block]) -> PlannerNowEntry {
+        let now = blocks.filter { $0.start <= date && date < $0.end }
+        if let first = now.first {
+            return PlannerNowEntry(date: date, block: first, isNext: false, otherTeams: Set(now.map(\.team)).count - 1)
+        }
+        let soon = PlannerNow.next(blocks, after: date).flatMap { $0.start.timeIntervalSince(date) < 12 * 3600 ? $0 : nil }
+        return PlannerNowEntry(date: date, block: soon, isNext: soon != nil, otherTeams: 0)
+    }
+}
+
+struct PlannerNowProvider: TimelineProvider {
+    func placeholder(in context: Context) -> PlannerNowEntry { .placeholder }
+
+    func getSnapshot(in context: Context, completion: @escaping (PlannerNowEntry) -> Void) {
+        if context.isPreview { completion(.placeholder); return }
+        completion(.at(Date(), blocks: PlannerToday.blocks()))
+    }
+
+    /// An entry now and at each time a block starts or ends over the next day, so the Lock Screen
+    /// moves on by itself. The app reloads it whenever the plan changes.
+    func getTimeline(in context: Context, completion: @escaping (Timeline<PlannerNowEntry>) -> Void) {
+        let now = Date()
+        let blocks = PlannerToday.blocks(around: now)
+        let horizon = now.addingTimeInterval(24 * 3600)
+        let changes = Set(blocks.flatMap { [$0.start, $0.end] }).filter { $0 > now && $0 < horizon }.sorted().prefix(40)
+        let entries = [PlannerNowEntry.at(now, blocks: blocks)] + changes.map { PlannerNowEntry.at($0, blocks: blocks) }
+        let midnight = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: now)) ?? horizon
+        completion(Timeline(entries: entries, policy: .after(min(midnight, changes.last ?? midnight))))
+    }
+}
+
+struct PlannerNowWidget: Widget {
+    let kind = "SecondBrainPlannerNow"
+
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: kind, provider: PlannerNowProvider()) { entry in
+            PlannerNowView(entry: entry)
+                .containerBackground(for: .widget) { Color.clear }
+        }
+        .configurationDisplayName("Planner now")
+        .description("The time block going on now and who's on what, from the Planner.")
+        .supportedFamilies([.accessoryRectangular, .accessoryInline, .systemSmall, .systemMedium])
+    }
+}
+
+struct PlannerNowView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: PlannerNowEntry
+
+    var body: some View {
+        Group {
+            if let block = entry.block {
+                switch family {
+                case .accessoryInline:
+                    Label(entry.isNext ? "\(block.team): \(block.title) at \(time(block.start))"
+                                       : "\(block.team): \(block.title) till \(time(block.end))",
+                          systemImage: "person.3.sequence.fill")
+                case .accessoryRectangular:
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(header(block)).font(.caption.weight(.bold)).widgetAccentable().lineLimit(1)
+                        ForEach(Array(block.lines.prefix(2).enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.caption).lineLimit(1)
+                        }
+                        if block.lines.count > 2 {
+                            Text("+\(block.lines.count - 2) more").font(.caption2).foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                default:
+                    VStack(alignment: .leading, spacing: 4) {
+                        Label(block.team, systemImage: "person.3.sequence.fill")
+                            .font(.caption.weight(.bold)).foregroundStyle(.secondary)
+                        Text(block.title).font(.headline).lineLimit(1)
+                        Text(entry.isNext ? "Starts \(time(block.start))" : "Until \(time(block.end))")
+                            .font(.caption).foregroundStyle(.secondary)
+                        let shown = family == .systemMedium ? 5 : 3
+                        ForEach(Array(block.lines.prefix(shown).enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.caption).lineLimit(1)
+                        }
+                        if block.lines.count > shown {
+                            Text("+\(block.lines.count - shown) more").font(.caption2).foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            } else {
+                switch family {
+                case .accessoryInline:
+                    Label("Nothing planned now", systemImage: "person.3.sequence")
+                default:
+                    VStack(alignment: .leading, spacing: 2) {
+                        Label("Planner", systemImage: "person.3.sequence.fill").font(.caption.weight(.bold)).widgetAccentable()
+                        Text("Nothing planned right now").font(.caption).foregroundStyle(.secondary)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                }
+            }
+        }
+        .widgetURL(DeepLink.planner)
+    }
+
+    private func header(_ block: PlannerNow.Block) -> String {
+        let when = entry.isNext ? "at \(time(block.start))" : "till \(time(block.end))"
+        let others = entry.otherTeams > 0 ? " +\(entry.otherTeams)" : ""
+        return "\(block.team) · \(block.title) \(when)\(others)"
+    }
+
+    private func time(_ date: Date) -> String { date.formatted(date: .omitted, time: .shortened) }
 }

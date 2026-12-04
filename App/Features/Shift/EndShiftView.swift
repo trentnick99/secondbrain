@@ -39,6 +39,25 @@ struct EndShiftView: View {
                     .accessibilityLabel(BriefingBuilder.shiftSummary(review))
                 }
 
+                let toCloseOut = PlannerDay.needingCloseOut(on: now)
+                if !toCloseOut.isEmpty {
+                    Section {
+                        ForEach(toCloseOut, id: \.team.id) { item in
+                            Button {
+                                AppGroup.defaults.set(item.team.id, forKey: "teamPlannerTeam")
+                                dismiss()
+                                router.open(.tab(.planner))
+                            } label: {
+                                Label("Close out \(item.team.name) in the Planner", systemImage: "checklist.checked")
+                            }
+                        }
+                    } header: {
+                        Text("Planner")
+                    } footer: {
+                        Text("Tap what each person finished so what's left carries to the next day.")
+                    }
+                }
+
                 if !carryCandidates.isEmpty {
                     Section {
                         Button {

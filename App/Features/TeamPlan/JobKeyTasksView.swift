@@ -47,16 +47,35 @@ struct JobKeyTasksView: View {
                 } footer: {
                     Text(lists.isEmpty
                          ? "Add a job for each kind of associate you plan, then the key tasks you hand out for it. When you give someone with that job an assignment, those are the ones you tap."
-                         : "Swipe left on a key task to delete it. Tap Edit to change the order.")
+                         : "Star a key task someone should be on every day; the Planner warns when no one is. Swipe left on a key task to delete it, and tap Edit to change the order.")
                 }
 
                 ForEach($lists) { $list in
                     Section {
                         ForEach(list.tasks, id: \.self) { task in
-                            Text(task)
+                            HStack {
+                                Text(task)
+                                Spacer()
+                                Button {
+                                    if list.isEveryDay(task) {
+                                        list.everyDay.removeAll { $0.lowercased() == task.lowercased() }
+                                    } else {
+                                        list.everyDay.append(task)
+                                    }
+                                    save()
+                                } label: {
+                                    Image(systemName: list.isEveryDay(task) ? "star.fill" : "star")
+                                        .foregroundStyle(list.isEveryDay(task) ? Theme.warning : Color.secondary)
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel(list.isEveryDay(task) ? "\(task), every day" : "\(task), not every day")
+                                .accessibilityIdentifier("jobEveryDay-\(task)")
+                            }
                         }
                         .onDelete { offsets in
+                            let removed = offsets.map { list.tasks[$0].lowercased() }
                             list.tasks.remove(atOffsets: offsets)
+                            list.everyDay.removeAll { removed.contains($0.lowercased()) }
                             save()
                         }
                         .onMove { from, to in

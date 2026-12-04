@@ -5,6 +5,7 @@ struct WatchHomeView: View {
     @State private var note = ""
     @State private var confirming: WatchItem?
     @State private var sentNote = false
+    @State private var now = Date()
 
     var body: some View {
         NavigationStack {
@@ -21,6 +22,22 @@ struct WatchHomeView: View {
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
+                    }
+                }
+
+                // The Planner's block going on now (or next), from the iPhone. `now` ticks each minute.
+                let planner = store.planner(at: now)
+                ForEach(planner.blocks) { block in
+                    Section {
+                        Text(planner.isNext ? "Starts \(block.start.formatted(date: .omitted, time: .shortened))"
+                                            : "Until \(block.end.formatted(date: .omitted, time: .shortened))")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        ForEach(Array(block.lines.enumerated()), id: \.offset) { _, line in
+                            Text(line).font(.footnote)
+                        }
+                    } header: {
+                        Text("\(block.team) · \(block.title)")
                     }
                 }
 
@@ -55,6 +72,12 @@ struct WatchHomeView: View {
                 }
             }
             .navigationTitle("Coach Spark")
+            .task {
+                while !Task.isCancelled {
+                    try? await Task.sleep(for: .seconds(60))
+                    now = Date()
+                }
+            }
             .alert("Mark done?", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
                    presenting: confirming) { item in
                 Button("Done") { store.complete(item) }

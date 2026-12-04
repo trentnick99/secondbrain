@@ -1,0 +1,301 @@
+import Foundation
+
+// MARK: Suggested assignments and repeating a day
+
+extension TeamDayPlan {
+    /// The pieces someone has had most often on earlier days (ties go to the most recent), from
+    /// these plans. Names match without regard to case, dots or a middle initial.
+    public static func usualPieces(for name: String, in plans: [TeamDayPlan], before day: String, limit: Int = 4) -> [String] {
+        let key = AssociateMatch.key(name)
+        guard !key.isEmpty else { return [] }
+        var counts: [String: (text: String, count: Int, last: String)] = [:]
+        for plan in plans where plan.day < day {
+            for person in plan.people where !person.calledOff && AssociateMatch.key(person.name) == key {
+                for part in RosterEntry.parts(of: person.assignment) {
+                    let k = part.lowercased()
+                    let current = counts[k]
+                    counts[k] = (current?.text ?? part, (current?.count ?? 0) + 1, max(current?.last ?? "", plan.day))
+                }
+            }
+        }
+        return counts.values
+            .sorted { $0.count != $1.count ? $0.count > $1.count : ($0.last != $1.last ? $0.last > $1.last : $0.text < $1.text) }
+            .prefix(limit)
+            .map(\.text)
+    }
+
+    /// The last whole assignment someone had before this day, and that day.
+    public static func lastAssignment(for name: String, in plans: [TeamDayPlan], before day: String) -> (text: String, day: String)? {
+        let key = AssociateMatch.key(name)
+        guard !key.isEmpty else { return nil }
+        return plans.filter { $0.day < day }
+            .sorted { $0.day > $1.day }
+            .lazy
+            .compactMap { plan -> (String, String)? in
+                guard let person = plan.people.first(where: { !$0.calledOff && AssociateMatch.key($0.name) == key }),
+                      let text = person.assignmentText else { return nil }
+                return (text, plan.day)
+            }
+            .first
+    }
+
+    /// For each person working without an assignment, the one they had last time (from these plans).
+    public func usualAssignments(from plans: [TeamDayPlan]) -> [UUID: String] {
+        var result: [UUID: String] = [:]
+        for person in working where person.assignmentText == nil {
+            if let last = Self.lastAssignment(for: person.name, in: plans.filter { $0.team == team }, before: day) {
+                result[person.id] = last.text
+            }
+        }
+        return result
+    }
+
+    /// Copies from another day: people and their shift times (anyone not here yet), assignments for
+    /// people here without one, and the time blocks with areas for people working both days.
+    /// Nothing already set here is changed, except the time blocks when you copy them.
+    @discardableResult
+    public mutating func copy(from other: TeamDayPlan, people copyPeople: Bool, assignments: Bool, blocks copyBlocks: Bool)
+        -> (people: Int, assignments: Int, blocks: Int) {
+        var addedPeople = 0, filled = 0
+        if copyPeople {
+            for person in other.people where !person.calledOff {
+                let key = AssociateMatch.key(person.name)
+                guard !key.isEmpty, !people.contains(where: { AssociateMatch.key($0.name) == key }) else { continue }
+                people.append(RosterEntry(name: person.name, start: person.start, end: person.end,
+                                          lunchStart: person.lunchStart, lunchEnd: person.lunchEnd, job: person.job))
+                addedPeople += 1
+            }
+        }
+        if assignments {
+            for index in people.indices where people[index].assignmentText == nil && !people[index].calledOff {
+                let key = AssociateMatch.key(people[index].name)
+                if let match = other.people.first(where: { AssociateMatch.key($0.name) == key }), let text = match.assignmentText {
+                    people[index].assignment = text
+                    filled += 1
+                }
+            }
+        }
+        if copyBlocks, !other.blocks.isEmpty {
+            self = withBlocks(from: other)
+        }
+        return (addedPeople, filled, copyBlocks ? other.blocks.count : 0)
+    }
+}
+
+// MARK: Coverage
+
+/// Something to look at in a day's plan before the shift gets going.
+public struct CoverageWarning: Hashable, Sendable, Identifiable {
+    public enum Kind: String, Sendable {
+        case noOne, uncovered, idle, lunches, carryOver
+    }
+
+    public let kind: Kind
+    public let text: String
+    public var id: String { kind.rawValue + ":" + text }
+}
+
+extension TeamDayPlan {
+    /// What might be missed: no one working, an every-day key task nobody has, people with nothing
+    /// to do in a work block, more than half the floor at lunch at once, and carried work waiting.
+    public func coverageWarnings(keyTasks: [JobKeyTasks]) -> [CoverageWarning] {
+        var warnings: [CoverageWarning] = []
+        let working = self.working
+
+        if working.isEmpty {
+            if !people.isEmpty {
+                warnings.append(.init(kind: .noOne, text: "Everyone on this day has called off"))
+            } else if !blocks.isEmpty || !carryOver.isEmpty {
+                warnings.append(.init(kind: .noOne, text: "No one is working yet"))
+            }
+        }
+
+        // Every-day key tasks for the jobs of people working, that no assignment or area covers.
+        var needed: [String] = []
+        for person in working {
+            guard let list = JobKeyTasks.list(for: person.job, in: keyTasks) else { continue }
+            for task in list.everyDay where !needed.contains(where: { $0.lowercased() == task.lowercased() }) {
+                needed.append(task)
+            }
+        }
+        if !needed.isEmpty {
+            var covered = Set<String>()
+            for person in working { RosterEntry.parts(of: person.assignment).forEach { covered.insert($0.lowercased()) } }
+            for block in blocks {
+                for assignment in block.assignments { RosterEntry.parts(of: assignment.area).forEach { covered.insert($0.lowercased()) } }
+            }
+            let missing = needed.filter { !covered.contains($0.lowercased()) }
+            if !missing.isEmpty {
+                warnings.append(.init(kind: .uncovered, text: "No one on " + missing.joined(separator: ", ")))
+            }
+        }
+
+        // People on shift in a work block with no area and no assignment.
+        for block in orderedBlocks where block.kind == .work {
+            let idle = unassigned(in: block)
+            guard !idle.isEmpty else { continue }
+            let who = idle.count <= 2 ? idle.map(\.name).joined(separator: " and ") : "\(idle.count) people"
+            warnings.append(.init(kind: .idle,
+                                  text: "\(block.displayTitle) \(PlanTime.range(block.start, block.end)): \(who) with nothing to do"))
+        }
+
+        // More than half the people on shift at lunch at the same time.
+        var lunchStarts = Set<Int>()
+        for person in working { if let start = person.lunchStart { lunchStarts.insert(start) } }
+        for minute in lunchStarts.sorted() {
+            let onShift = working.filter { $0.start <= minute && minute < $0.end }
+            let atLunch = onShift.filter { ($0.lunchStart ?? .max) <= minute && minute < ($0.lunchEnd ?? .min) }
+            guard onShift.count >= 3, atLunch.count * 2 > onShift.count else { continue }
+            let end = atLunch.compactMap(\.lunchEnd).min() ?? minute + 60
+            warnings.append(.init(kind: .lunches,
+                                  text: "\(PlanTime.range(minute, end)): \(atLunch.count) of \(onShift.count) at lunch at once"))
+        }
+
+        if !carryOver.isEmpty {
+            let count = carryOver.count
+            warnings.append(.init(kind: .carryOver, text: "\(count) left from earlier to hand out"))
+        }
+        return warnings
+    }
+}
+
+// MARK: Summaries
+
+/// A team's day at a glance, for All teams today and the week view.
+public struct TeamDaySummary: Hashable, Sendable {
+    public let working: Int
+    public let calledOff: Int
+    public let carried: Int
+    public let warnings: [CoverageWarning]
+    public let closedOut: Bool
+    public let planned: Bool
+}
+
+extension TeamDayPlan {
+    public func summary(keyTasks: [JobKeyTasks]) -> TeamDaySummary {
+        TeamDaySummary(working: working.count, calledOff: calledOffPeople.count, carried: carryOver.count,
+                       warnings: coverageWarnings(keyTasks: keyTasks), closedOut: isClosedOut, planned: !people.isEmpty)
+    }
+}
+
+/// A week of days for each team: how many are working, and the days that look short next to the
+/// team's usual headcount.
+public enum WeekOverview {
+    public struct Cell: Hashable, Sendable, Identifiable {
+        public let teamID: String
+        public let name: String
+        public let working: Int
+        public let calledOff: Int
+        public let planned: Bool
+        /// Fewer than about 80% of the team's usual headcount.
+        public let isShort: Bool
+        public var id: String { teamID }
+    }
+
+    public struct Day: Hashable, Sendable, Identifiable {
+        public let key: String
+        public let date: Date
+        public let cells: [Cell]
+        public var id: String { key }
+    }
+
+    public static func build(teams: [PlannerTeam], plans: [TeamDayPlan], start: Date, days: Int = 7, calendar: Calendar) -> [Day] {
+        var usual: [String: Int] = [:]
+        for team in teams {
+            let counts = plans.filter { $0.team == team.team && !$0.people.isEmpty }.map(\.working.count)
+            if let typical = typical(counts) { usual[team.id] = typical }
+        }
+        let first = calendar.startOfDay(for: start)
+        return (0..<days).compactMap { offset in
+            guard let date = calendar.date(byAdding: .day, value: offset, to: first) else { return nil }
+            let key = TeamDayPlan.dayKey(date, calendar: calendar)
+            let cells = teams.map { team -> Cell in
+                let plan = plans.first { $0.day == key && $0.team == team.team }
+                let working = plan?.working.count ?? 0
+                let planned = !(plan?.people.isEmpty ?? true)
+                let typical = usual[team.id] ?? 0
+                let short = planned && typical >= 3 && Double(working) < Double(typical) * 0.8
+                return Cell(teamID: team.id, name: team.name, working: working, calledOff: plan?.calledOffPeople.count ?? 0,
+                            planned: planned, isShort: short)
+            }
+            return Day(key: key, date: date, cells: cells)
+        }
+    }
+
+    /// The middle headcount of the days planned (the lower middle for an even count).
+    static func typical(_ counts: [Int]) -> Int? {
+        guard !counts.isEmpty else { return nil }
+        let sorted = counts.sorted()
+        return sorted[(sorted.count - 1) / 2]
+    }
+}
+
+// MARK: Planner now (Lock Screen and Watch)
+
+/// A day's plan as dated blocks with who's on what in each, for the Lock Screen widget and the Watch.
+public enum PlannerNow {
+    public struct Block: Codable, Hashable, Sendable {
+        public var team: String
+        public var title: String
+        public var start: Date
+        public var end: Date
+        /// "Tasha G.: Throw truck", or the names on a lunch or break.
+        public var lines: [String]
+
+        public init(team: String, title: String, start: Date, end: Date, lines: [String]) {
+            self.team = team
+            self.title = title
+            self.start = start
+            self.end = end
+            self.lines = lines
+        }
+    }
+
+    /// The day's blocks. With no time blocks, one block for the whole day from people's assignments.
+    public static func blocks(name: String, plan: TeamDayPlan, calendar: Calendar) -> [Block] {
+        guard let day = TeamDayPlan.date(fromKey: plan.day, calendar: calendar) else { return [] }
+        func at(_ minutes: Int) -> Date { day.addingTimeInterval(TimeInterval(minutes * 60)) }
+        let working = plan.working
+        if plan.blocks.isEmpty {
+            guard let start = working.map(\.start).min(), let end = working.map(\.end).max() else { return [] }
+            let lines = working.map { "\(shortName($0.name)): \($0.assignmentText ?? "no assignment yet")" }
+            return [Block(team: name, title: "Shift", start: at(start), end: at(end), lines: lines)]
+        }
+        return plan.orderedBlocks.map { block in
+            let lines: [String]
+            if block.kind.takesAreas {
+                lines = plan.onShift(during: block).map { person in
+                    let doing = plan.area(for: person.id, in: block) ?? plan.dayAssignment(for: person.id, in: block)
+                    return doing.map { "\(shortName(person.name)): \($0)" } ?? shortName(person.name)
+                }
+            } else {
+                // Lunches and breaks: whoever's lunch falls in it, or who you put in it.
+                let named = Set(block.assignments.map(\.personID))
+                let names = working.filter { person in
+                    if named.contains(person.id) { return true }
+                    guard let start = person.lunchStart, let end = person.lunchEnd else { return false }
+                    return start < block.end && block.start < end
+                }.map { shortName($0.name) }
+                lines = names.isEmpty ? [] : [names.joined(separator: ", ")]
+            }
+            return Block(team: name, title: block.displayTitle, start: at(block.start), end: at(block.end), lines: lines)
+        }
+    }
+
+    /// The block going on at `date`, if any.
+    public static func current(_ blocks: [Block], at date: Date) -> Block? {
+        blocks.first { $0.start <= date && date < $0.end }
+    }
+
+    /// The next block to start after `date`.
+    public static func next(_ blocks: [Block], after date: Date) -> Block? {
+        blocks.filter { $0.start > date }.min { $0.start < $1.start }
+    }
+
+    /// "Tasha Green" → "Tasha G."; one name stays as it is.
+    public static func shortName(_ name: String) -> String {
+        let words = name.split(separator: " ").map(String.init)
+        guard words.count >= 2, let last = words.last?.first else { return name }
+        return "\(words[0]) \(last)."
+    }
+}

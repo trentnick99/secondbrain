@@ -22,6 +22,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.notifyDeadlines, store: AppGroup.defaults) private var notifyDeadlines = true
     @AppStorage(SettingsKey.notifyOverdue, store: AppGroup.defaults) private var notifyOverdue = true
     @AppStorage(SettingsKey.notifyBriefing, store: AppGroup.defaults) private var notifyBriefing = true
+    @AppStorage(SettingsKey.closeOutReminder, store: AppGroup.defaults) private var closeOutReminder = true
     @AppStorage(SettingsKey.overdueGraceMinutes, store: AppGroup.defaults) private var overdueGrace = SettingsDefault.overdueGraceMinutes
     @AppStorage(SettingsKey.hidePreviews, store: AppGroup.defaults) private var hidePreviews = false
     @AppStorage(SettingsKey.showBadge, store: AppGroup.defaults) private var showBadge = true
@@ -79,7 +80,7 @@ struct SettingsView: View {
 
     /// Any setting that changes which notifications are scheduled.
     private var resyncKey: [String] {
-        [notifyReminders, notifyDeadlines, notifyOverdue, notifyBriefing, hidePreviews, showBadge]
+        [notifyReminders, notifyDeadlines, notifyOverdue, notifyBriefing, closeOutReminder, hidePreviews, showBadge]
             .map { $0 ? "1" : "0" } + [String(overdueGrace), scheduleJSON]
     }
 
@@ -167,6 +168,7 @@ struct SettingsView: View {
                 }
             }
             Toggle("Daily briefing at shift start", isOn: $notifyBriefing)
+            Toggle("Close-out reminder before shift end", isOn: $closeOutReminder)
             Toggle("App icon badge", isOn: $showBadge)
             if notificationStatus == .authorized || notificationStatus == .provisional {
                 Button("Send a test notification") { Task { await NotificationService.shared.sendTest() } }

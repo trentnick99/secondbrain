@@ -145,9 +145,31 @@ enum SampleData {
                                     TeamAssignment(personID: rosa.id, area: "Paper and chemicals")])
         ]
         TeamPlanStore.save(plan, defaults: defaults, now: now)
+
+        // Yesterday, closed out, so "Same as last time", usual assignments and the week have something to show.
+        if let yesterday = Calendar.current.date(byAdding: .day, value: -1, to: now) {
+            let key = TeamDayPlan.dayKey(yesterday, calendar: .current)
+            if TeamPlanStore.plan(day: key, team: .cap2, defaults: defaults).isEmpty {
+                var before = TeamDayPlan(day: key, team: .cap2, people: [
+                    RosterEntry(name: "Tasha Green", start: 14 * h, end: 23 * h, lunchStart: 18 * h, lunchEnd: 19 * h,
+                                job: "Stocking 2 TA", assignment: "Throw truck / Pull"),
+                    RosterEntry(name: "Marcus Lee", start: 14 * h, end: 23 * h, lunchStart: 18 * h, lunchEnd: 19 * h,
+                                job: "Stocking 2 TL", assignment: "Process / Cleanup"),
+                    RosterEntry(name: "Dev Kumar", start: 15 * h, end: 24 * h, lunchStart: 19 * h, lunchEnd: 20 * h,
+                                job: "Stocking 2 TA", assignment: "Breakdown / Zone"),
+                    RosterEntry(name: "Rosa Diaz", start: 16 * h, end: 25 * h, lunchStart: 20 * h, lunchEnd: 21 * h,
+                                job: "Stocking 2 TA", assignment: "Bins / Zone")
+                ])
+                var done: [UUID: [String]] = [:]
+                for person in before.people { done[person.id] = RosterEntry.parts(of: person.assignment) }
+                before.closeOut(finished: done, at: yesterday)
+                TeamPlanStore.save(before, defaults: defaults, now: now)
+            }
+        }
+
         if JobKeyTasksStore.all(defaults: defaults).isEmpty {
             JobKeyTasksStore.save([
-                JobKeyTasks(job: "Stocking 2 TA", tasks: ["Throw truck", "Breakdown", "Pull", "Zone", "Bins"]),
+                JobKeyTasks(job: "Stocking 2 TA", tasks: ["Throw truck", "Breakdown", "Pull", "Zone", "Bins"], everyDay: ["Throw truck", "Zone"]),
                 JobKeyTasks(job: "Stocking 2 TL", tasks: ["Process", "Pull", "Cleanup", "Audits", "Train new hires"])
             ], defaults: defaults)
         }

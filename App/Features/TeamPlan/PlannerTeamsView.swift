@@ -112,6 +112,7 @@ struct PlannerTeamsView: View {
     private func save() {
         PlannerTeamsStore.save(teams)
         isCustom = true
+        PlannerSync.plansChanged()
     }
 }
 

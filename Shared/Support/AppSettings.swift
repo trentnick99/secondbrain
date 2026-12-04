@@ -65,6 +65,8 @@ enum SettingsKey {
     /// The Planner's teams once you've changed them (JSON of `[PlannerTeam]`). Empty: the teams for
     /// your role.
     static let plannerTeams = "plannerTeams"
+    /// A nudge to close out the Planner before your shift ends.
+    static let closeOutReminder = "closeOutReminder"
     /// Set by the Focus filter: when off duty, widgets and Home stay quiet.
     static let offDuty = "offDuty"
 }

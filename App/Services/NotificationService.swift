@@ -12,7 +12,7 @@ enum NotificationIDs {
     static let snooze60 = "SNOOZE_60"
     static let snoozeTomorrow = "SNOOZE_TOMORROW"
     static let open = "OPEN"
-    static let managedPrefixes = ["task.", "briefing."]
+    static let managedPrefixes = ["task.", "briefing.", "closeout."]
 }
 
 /// Schedules local notifications from the planner's output.
@@ -99,10 +99,12 @@ final class NotificationService {
         let pending = await center.pendingNotificationRequests()
         // Share iOS's 64-notification limit with the shift timeline's nudges.
         let reserved = pending.filter { request in !NotificationIDs.managedPrefixes.contains { request.identifier.hasPrefix($0) } }.count
+        let closeOut = AppGroup.defaults.bool(forKey: SettingsKey.closeOutReminder, default: true) ? CloseOutReminder.next(now: now) : nil
         var preferences = AppSettings.notificationPreferences
-        preferences.maxPending = NotificationPlanner.taskBudget(reserved: reserved, cap: preferences.maxPending)
+        preferences.maxPending = NotificationPlanner.taskBudget(reserved: reserved + (closeOut == nil ? 0 : 1), cap: preferences.maxPending)
         let plan = NotificationPlanner.plan(tasks: snapshots, preferences: preferences, now: now, calendar: .current)
-        let desired = Set(plan.map(\.id))
+        var desired = Set(plan.map(\.id))
+        if let closeOut { desired.insert(closeOut.id) }
 
         let stale = pending.map(\.identifier).filter { id in
             NotificationIDs.managedPrefixes.contains { id.hasPrefix($0) } && !desired.contains(id)
@@ -115,6 +117,19 @@ final class NotificationService {
             try? await center.add(request)
         }
         lastPlanCount = plan.count
+
+        if let closeOut {
+            let content = UNMutableNotificationContent()
+            content.title = closeOut.title
+            content.body = closeOut.body
+            content.sound = .default
+            content.threadIdentifier = "planner"
+            content.categoryIdentifier = NotificationIDs.briefingCategory
+            content.userInfo = ["kind": "closeout"]
+            let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: closeOut.fireDate)
+            try? await center.add(UNNotificationRequest(identifier: closeOut.id, content: content,
+                                                        trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
+        }
 
         // Badge = items needing attention today (overdue + urgent), when enabled.
         let badge: Int
@@ -185,6 +200,10 @@ enum NotificationActionHandler {
             AppRouter.shared.open(.tab(.home))
             return
         }
+        if identifier.hasPrefix("closeout.") {
+            AppRouter.shared.open(.tab(.planner))
+            return
+        }
         guard let taskID = PlannedNotification.taskID(fromIdentifier: identifier) else { return }
         let context = PersistenceController.shared.mainContext
         guard let task = TaskActions.task(with: taskID, in: context) else { return }
@@ -204,5 +223,42 @@ enum NotificationActionHandler {
             break
         }
         await NotificationService.shared.resyncNow()
+    }
+}
+
+/// A nudge to close out the Planner: 30 minutes before your shift ends (or, with no shift that day,
+/// before the last shift on the plan ends), on a day with assignments that isn't closed out yet.
+enum CloseOutReminder {
+    struct Planned: Equatable {
+        let id: String
+        let fireDate: Date
+        let title: String
+        let body: String
+    }
+
+    /// The next one, today or tomorrow.
+    static func next(now: Date, calendar: Calendar = .current, defaults: UserDefaults = AppGroup.defaults) -> Planned? {
+        for offset in 0...1 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: now) else { continue }
+            let teams = PlannerDay.needingCloseOut(on: day, calendar: calendar, defaults: defaults)
+            if let planned = plan(teams: teams.map { (name: $0.team.name, plan: $0.plan) },
+                                  shiftEnd: AppSettings.shiftWindow(on: day, calendar: calendar)?.end, now: now, calendar: calendar) {
+                return planned
+            }
+        }
+        return nil
+    }
+
+    static func plan(teams: [(name: String, plan: TeamDayPlan)], shiftEnd: Date?, now: Date, calendar: Calendar) -> Planned? {
+        let open = teams.filter { !$0.plan.assigned.isEmpty && !$0.plan.isClosedOut }
+        guard let first = open.first, let day = TeamDayPlan.date(fromKey: first.plan.day, calendar: calendar) else { return nil }
+        let lastShift = open.flatMap { $0.plan.working.map(\.end) }.max()
+        guard let end = shiftEnd ?? lastShift.map({ day.addingTimeInterval(TimeInterval($0 * 60)) }) else { return nil }
+        let fire = end.addingTimeInterval(-30 * 60)
+        guard fire > now else { return nil }
+        let names = open.map(\.name)
+        let list = names.count <= 2 ? names.joined(separator: " and ") : names.dropLast().joined(separator: ", ") + " and " + names.last!
+        return Planned(id: "closeout.\(first.plan.day)", fireDate: fire, title: "Close out \(list)?",
+                       body: "Tap what got done so what's left carries to the next day.")
     }
 }

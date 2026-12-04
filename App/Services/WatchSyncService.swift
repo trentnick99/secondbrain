@@ -3,7 +3,8 @@ import SwiftData
 import WatchConnectivity
 import SecondBrainCore
 
-/// Keeps the Apple Watch app up to date with today's top three, and handles what the watch sends:
+/// Keeps the Apple Watch app up to date with today's top three and the Planner's time blocks, and
+/// handles what the watch sends:
 /// marking a task done (confirmed on the watch) and quick notes (saved exactly as written).
 /// Keys must match `WatchStore` in the watch app.
 @MainActor
@@ -41,7 +42,16 @@ final class WatchSyncService: NSObject, WCSessionDelegate {
         let state = ShiftActivityController.state(in: context, now: now)
         let window = AppSettings.shiftWindow(on: now)
         let label = AppSettings.shiftSchedule.shift(on: now, calendar: .current).map { "Shift \($0.shortLabel)" } ?? ""
+        // The Planner's blocks from an hour ago to a day ahead; the watch picks the current one itself.
+        let planner = PlannerToday.blocks(around: now)
+            .filter { $0.end > now.addingTimeInterval(-3600) && $0.start < now.addingTimeInterval(24 * 3600) }
+            .prefix(24)
+            .map { block -> [String: Any] in
+                ["team": block.team, "title": block.title, "start": block.start.timeIntervalSince1970,
+                 "end": block.end.timeIntervalSince1970, "lines": Array(block.lines.prefix(12))]
+            }
         return [
+            "planner": Array(planner),
             "updated": now.timeIntervalSince1970,
             "shift": label,
             "end": window?.end.timeIntervalSince1970 ?? 0,

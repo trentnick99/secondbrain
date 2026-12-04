@@ -4,8 +4,8 @@ import SwiftUI
 import UIKit
 import SecondBrainCore
 
-/// Planner tab: who's working today on Stock 1 and CAP 2 (also called Stock 2), and the day in time
-/// blocks with who's on which area. People can come from a screenshot of the daily schedule, read on
+/// Planner tab: who's working each day on your teams (Stock 1 and CAP 2 for a stocking coach), what
+/// they're on, and the day in time blocks with who's on which area. People can come from a screenshot of the daily schedule, read on
 /// this iPhone; the picture itself isn't kept.
 struct TeamPlannerView: View {
     @Environment(AppRouter.self) private var router
@@ -24,6 +24,11 @@ struct TeamPlannerView: View {
     @State private var teams: [PlannerTeam] = PlannerTeamsStore.teams()
     @State private var editingTeams = false
     @State private var closingOut = false
+    @State private var copyingDay = false
+    @State private var showingWeek = false
+    @State private var showingAllTeams = false
+    @State private var confirmUsual = false
+    @State private var keyTasks: [JobKeyTasks] = JobKeyTasksStore.all()
 
     /// The team being planned: the one picked last time, or the first of your teams.
     private var teamInfo: PlannerTeam {
@@ -43,6 +48,7 @@ struct TeamPlannerView: View {
                 } footer: {
                     if !teamInfo.note.isEmpty { Text(teamInfo.note) }
                 }
+                headsUpSection
                 peopleSection
                 carrySection
                 blocksSection
@@ -54,11 +60,37 @@ struct TeamPlannerView: View {
             .toolbar {
                 ToolbarItemGroup(placement: .primaryAction) {
                     if !plan.isEmpty {
-                        ShareLink(item: plan.shareText(dateTitle: dayTitle, teamName: teamInfo.name)) {
+                        Menu {
+                            ShareLink(item: plan.shareText(dateTitle: dayTitle, teamName: teamInfo.name)) {
+                                Label("Share as text", systemImage: "text.alignleft")
+                            }
+                            ShareLink(item: PlanPrintout(plan: plan, teamName: teamInfo.name, dateTitle: longDayTitle),
+                                      preview: SharePreview("\(teamInfo.name) · \(dayTitle)", image: Image(systemName: "doc.richtext"))) {
+                                Label("Share or print as PDF", systemImage: "printer")
+                            }
+                        } label: {
                             Label("Share plan", systemImage: "square.and.arrow.up")
                         }
+                        .accessibilityIdentifier("teamShare")
                     }
                     Menu {
+                        if !usualAssignments.isEmpty {
+                            Button { confirmUsual = true } label: {
+                                Label("Fill in usual assignments", systemImage: "wand.and.stars")
+                            }
+                        }
+                        Button { copyingDay = true } label: {
+                            Label("Copy from another day…", systemImage: "doc.on.doc")
+                        }
+                        Button { showingWeek = true } label: {
+                            Label("Week view", systemImage: "calendar")
+                        }
+                        if teams.count > 1 {
+                            Button { showingAllTeams = true } label: {
+                                Label("All teams today", systemImage: "square.grid.2x2")
+                            }
+                        }
+                        Divider()
                         Button { editingTeams = true } label: {
                             Label("Edit teams", systemImage: "person.3.sequence")
                         }
@@ -81,7 +113,41 @@ struct TeamPlannerView: View {
             }
             .onAppear {
                 teams = PlannerTeamsStore.teams()
+                keyTasks = JobKeyTasksStore.all()
                 load()
+            }
+            .sheet(isPresented: $copyingDay) {
+                CopyDaySheet(plan: plan, teamName: teamInfo.name, history: TeamPlanStore.all().filter { $0.team == team }) { source, people, assignments, blocks in
+                    let result = plan.copy(from: source, people: people, assignments: assignments, blocks: blocks)
+                    save()
+                    var parts: [String] = []
+                    if result.people > 0 { parts.append("\(result.people) people") }
+                    if result.assignments > 0 { parts.append("\(result.assignments) assignments") }
+                    if result.blocks > 0 { parts.append("\(result.blocks) time blocks") }
+                    router.showToast(parts.isEmpty ? "Nothing new to copy" : "Copied " + parts.joined(separator: ", "))
+                }
+            }
+            .sheet(isPresented: $showingWeek) {
+                WeekView(teams: teams, start: calendar.startOfDay(for: Date())) { date, teamID in
+                    if let teamID { teamRaw = teamID }
+                    day = date
+                }
+            }
+            .sheet(isPresented: $showingAllTeams) {
+                AllTeamsView(teams: teams, day: day, keyTasks: keyTasks) { teamID in teamRaw = teamID }
+            }
+            .confirmationDialog("Give \(usualAssignments.count) \(usualAssignments.count == 1 ? "person" : "people") the assignment they had last time?",
+                                isPresented: $confirmUsual, titleVisibility: .visible) {
+                Button("Fill in \(usualAssignments.count)") {
+                    let usual = usualAssignments
+                    for index in plan.people.indices {
+                        if let text = usual[plan.people[index].id] { plan.people[index].assignment = text }
+                    }
+                    save()
+                    router.showToast("Filled in \(usual.count) assignment\(usual.count == 1 ? "" : "s")")
+                }
+            } message: {
+                Text("Only people working without an assignment get one. You can change any of them after.")
             }
             .sheet(isPresented: $closingOut) {
                 CloseOutSheet(plan: plan, nextDayTitle: nextDayTitle) { finished, carryToPlan, addTasks in
@@ -98,8 +164,12 @@ struct TeamPlannerView: View {
             .onChange(of: day) { load() }
             .onChange(of: importItems) { _, items in readScreenshots(items) }
             .sheet(item: $personDraft) { draft in
+                let history = TeamPlanStore.all().filter { $0.team == team }
                 TeamPersonEditor(person: draft.entry, isNew: draft.isNew, day: day,
-                                 suggestions: TeamDayPlan.assignmentSuggestions(from: TeamPlanStore.all().filter { $0.team == team })) { saved in
+                                 suggestions: TeamDayPlan.assignmentSuggestions(from: history),
+                                 usual: TeamDayPlan.usualPieces(for: draft.entry.name, in: history, before: dayKey),
+                                 lastTime: TeamDayPlan.lastAssignment(for: draft.entry.name, in: history, before: dayKey)
+                                    .map { (text: $0.text, day: shortTitle($0.day)) }) { saved in
                     if let index = plan.people.firstIndex(where: { $0.id == saved.id }) {
                         plan.people[index] = saved
                     } else {
@@ -124,7 +194,7 @@ struct TeamPlannerView: View {
                     save()
                 }
             }
-            .sheet(isPresented: $showingJobs) { JobKeyTasksView() }
+            .sheet(isPresented: $showingJobs, onDismiss: { keyTasks = JobKeyTasksStore.all() }) { JobKeyTasksView() }
             .sheet(item: $review) { review in
                 ScheduleImportSheet(days: review.days, teamName: teamInfo.name) { batches, alsoAssociates in
                     addImported(batches, alsoAssociates: alsoAssociates)
@@ -318,6 +388,45 @@ struct TeamPlannerView: View {
         }
     }
 
+    private var longDayTitle: String { day.formatted(.dateTime.weekday(.wide).month(.wide).day()) }
+
+    /// People working without an assignment, and the one each had last time.
+    private var usualAssignments: [UUID: String] {
+        plan.usualAssignments(from: TeamPlanStore.all())
+    }
+
+    /// Things to look at before the shift gets going.
+    @ViewBuilder
+    private var headsUpSection: some View {
+        let warnings = plan.coverageWarnings(keyTasks: keyTasks)
+        if !warnings.isEmpty {
+            Section {
+                ForEach(warnings) { warning in
+                    Label(warning.text, systemImage: icon(for: warning.kind))
+                        .font(.subheadline)
+                        .foregroundStyle(warning.kind == .carryOver ? Color.primary : Theme.warning)
+                }
+            } header: {
+                Text("Heads up")
+            } footer: {
+                if warnings.contains(where: { $0.kind == .uncovered }) {
+                    Text("Every-day key tasks are starred under More › Key tasks by job.")
+                }
+            }
+            .accessibilityIdentifier("teamHeadsUp")
+        }
+    }
+
+    private func icon(for kind: CoverageWarning.Kind) -> String {
+        switch kind {
+        case .noOne: return "person.fill.questionmark"
+        case .uncovered: return "star.slash"
+        case .idle: return "person.fill.questionmark"
+        case .lunches: return "fork.knife"
+        case .carryOver: return "arrow.turn.down.right"
+        }
+    }
+
     private var nextDay: Date { calendar.date(byAdding: .day, value: 1, to: day) ?? day }
     private var nextDayTitle: String { nextDay.formatted(.dateTime.weekday(.wide)) }
 
@@ -336,6 +445,7 @@ struct TeamPlannerView: View {
             next.uncarry(nowDone)
             if carryToPlan { next.carry(newly) }
             TeamPlanStore.save(next)
+            PlannerSync.plansChanged()
         }
         if addTasks {
             let fromDay = day.formatted(.dateTime.weekday(.abbreviated))
@@ -393,6 +503,7 @@ struct TeamPlannerView: View {
     }
 
     private func save() {
+        defer { PlannerSync.plansChanged() }
         TeamPlanStore.save(plan)
     }
 
@@ -485,6 +596,7 @@ struct TeamPlannerView: View {
             message += " · " + PlannerAssociates.summary(PlannerAssociates.add(everyone, area: teamInfo.area, in: context))
         }
         router.showToast(message)
+        PlannerSync.plansChanged()
         if let first = touched.sorted().first, !touched.contains(where: { calendar.isDate($0, inSameDayAs: day) }) {
             day = first
         }
@@ -639,16 +751,22 @@ struct TeamPersonEditor: View {
     let isNew: Bool
     let day: Date
     let suggestions: [String]
+    /// What this person has had most often lately, and their whole assignment last time.
+    let usual: [String]
+    let lastTime: (text: String, day: String)?
     let onSave: (RosterEntry) -> Void
     let onDelete: () -> Void
 
     init(person: RosterEntry, isNew: Bool, day: Date, suggestions: [String] = TeamDayPlan.commonAssignments,
+         usual: [String] = [], lastTime: (text: String, day: String)? = nil,
          onSave: @escaping (RosterEntry) -> Void, onDelete: @escaping () -> Void) {
         _person = State(initialValue: person)
         _hasLunch = State(initialValue: person.lunchStart != nil)
         self.isNew = isNew
         self.day = day
         self.suggestions = suggestions
+        self.usual = usual
+        self.lastTime = lastTime
         self.onSave = onSave
         self.onDelete = onDelete
     }
@@ -667,6 +785,29 @@ struct TeamPersonEditor: View {
                     TextField("Like Throw truck / Breakdown / Pull", text: $person.assignment, axis: .vertical)
                         .lineLimit(1...3)
                         .accessibilityIdentifier("teamPersonAssignment")
+                    if let lastTime, person.assignmentText != lastTime.text {
+                        Button {
+                            person.assignment = lastTime.text
+                        } label: {
+                            Label("Same as \(lastTime.day): \(lastTime.text)", systemImage: "arrow.uturn.backward")
+                                .font(.subheadline)
+                        }
+                        .accessibilityIdentifier("teamSameAsLastTime")
+                    }
+                    if !usual.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("Usually").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            FlowLayout(spacing: 8) {
+                                ForEach(usual, id: \.self) { piece in
+                                    Chip(title: piece, isSelected: RosterEntry.contains(piece, in: person.assignment)) {
+                                        person.assignment = RosterEntry.toggling(piece, in: person.assignment)
+                                    }
+                                    .accessibilityIdentifier("teamUsualChip-\(piece)")
+                                }
+                            }
+                        }
+                        .padding(.vertical, 4)
+                    }
                     VStack(alignment: .leading, spacing: 8) {
                         Text(keyTasks == nil ? "Most used" : "Key tasks for \(person.jobText ?? "")")
                             .font(.caption.weight(.semibold))

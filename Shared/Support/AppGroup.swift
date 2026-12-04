@@ -53,6 +53,7 @@ enum DeepLink {
     static var associates: URL { url("associates") }
     static var notes: URL { url("notes") }
     static var shift: URL { url("shift") }
+    static var planner: URL { url("team") }
     static var planner: URL { url("planner") }
     static var overdue: URL { url("overdue") }
 
