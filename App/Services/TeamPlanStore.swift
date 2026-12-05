@@ -10,6 +10,7 @@ enum PlannerSync {
         WidgetCenter.shared.reloadTimelines(ofKind: "SecondBrainPlannerNow")
         WatchSyncService.shared.requestPush()
         NotificationService.shared.requestResync()
+        SecondBrainShortcuts.updateAppShortcutParameters()   // Siri learns today's names and tasks
     }
 }
 

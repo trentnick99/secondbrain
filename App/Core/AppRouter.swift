@@ -75,6 +75,8 @@ final class AppRouter {
     var standardsQuery: String?
     var storeTermsQuery: String?
     var taskFilterRequest: TaskFilter?
+    /// Something to open in the Planner once it's showing (from Siri or a notification).
+    var plannerAction: PlannerAction?
     var toast: String?
     private var toastTask: Task<Void, Never>?
 
@@ -142,7 +144,10 @@ final class AppRouter {
         case "matrix": open(.tab(.tasks))   // links from older widgets
         case "associates": open(.tab(.associates))
         case "notes": open(.tab(.notes))
-        case "team": open(.tab(.planner))
+        case "team":
+            open(.tab(.planner))
+            plannerAction = URLComponents(url: url, resolvingAgainstBaseURL: false)?
+                .queryItems?.first { $0.name == "do" }?.value.flatMap(PlannerAction.init(rawValue:))
         case "shift": open(.shift)
         case "planner": open(.planner)
         case "overdue": open(.overdue)
@@ -184,4 +189,11 @@ final class AppRouter {
             withAnimation(.easeOut) { self?.toast = nil }
         }
     }
+}
+
+/// What the Planner can open by itself: from Siri, Shortcuts or a notification.
+enum PlannerAction: String {
+    case checkIn = "checkin"
+    case closeOut = "closeout"
+    case planDay = "plan"
 }

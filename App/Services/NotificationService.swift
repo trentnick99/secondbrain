@@ -12,7 +12,7 @@ enum NotificationIDs {
     static let snooze60 = "SNOOZE_60"
     static let snoozeTomorrow = "SNOOZE_TOMORROW"
     static let open = "OPEN"
-    static let managedPrefixes = ["task.", "briefing.", "closeout."]
+    static let managedPrefixes = ["task.", "briefing.", "closeout.", "checkin."]
 }
 
 /// Schedules local notifications from the planner's output.
@@ -100,11 +100,14 @@ final class NotificationService {
         // Share iOS's 64-notification limit with the shift timeline's nudges.
         let reserved = pending.filter { request in !NotificationIDs.managedPrefixes.contains { request.identifier.hasPrefix($0) } }.count
         let closeOut = AppGroup.defaults.bool(forKey: SettingsKey.closeOutReminder, default: true) ? CloseOutReminder.next(now: now) : nil
+        let checkIn = AppGroup.defaults.bool(forKey: SettingsKey.checkInReminder, default: false)
+            ? CheckInReminder.next(now: now, minute: CheckInReminder.minute()) : nil
+        let plannerReminders = [closeOut, checkIn].compactMap { $0 }
         var preferences = AppSettings.notificationPreferences
-        preferences.maxPending = NotificationPlanner.taskBudget(reserved: reserved + (closeOut == nil ? 0 : 1), cap: preferences.maxPending)
+        preferences.maxPending = NotificationPlanner.taskBudget(reserved: reserved + plannerReminders.count, cap: preferences.maxPending)
         let plan = NotificationPlanner.plan(tasks: snapshots, preferences: preferences, now: now, calendar: .current)
         var desired = Set(plan.map(\.id))
-        if let closeOut { desired.insert(closeOut.id) }
+        for reminder in plannerReminders { desired.insert(reminder.id) }
 
         let stale = pending.map(\.identifier).filter { id in
             NotificationIDs.managedPrefixes.contains { id.hasPrefix($0) } && !desired.contains(id)
@@ -118,16 +121,15 @@ final class NotificationService {
         }
         lastPlanCount = plan.count
 
-        if let closeOut {
+        for reminder in plannerReminders {
             let content = UNMutableNotificationContent()
-            content.title = closeOut.title
-            content.body = closeOut.body
+            content.title = reminder.title
+            content.body = reminder.body
             content.sound = .default
             content.threadIdentifier = "planner"
             content.categoryIdentifier = NotificationIDs.briefingCategory
-            content.userInfo = ["kind": "closeout"]
-            let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: closeOut.fireDate)
-            try? await center.add(UNNotificationRequest(identifier: closeOut.id, content: content,
+            let comps = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute, .second], from: reminder.fireDate)
+            try? await center.add(UNNotificationRequest(identifier: reminder.id, content: content,
                                                         trigger: UNCalendarNotificationTrigger(dateMatching: comps, repeats: false)))
         }
 
@@ -200,8 +202,9 @@ enum NotificationActionHandler {
             AppRouter.shared.open(.tab(.home))
             return
         }
-        if identifier.hasPrefix("closeout.") {
+        if identifier.hasPrefix("closeout.") || identifier.hasPrefix("checkin.") {
             AppRouter.shared.open(.tab(.planner))
+            AppRouter.shared.plannerAction = identifier.hasPrefix("closeout.") ? .closeOut : .checkIn
             return
         }
         guard let taskID = PlannedNotification.taskID(fromIdentifier: identifier) else { return }
@@ -260,5 +263,40 @@ enum CloseOutReminder {
         let list = names.count <= 2 ? names.joined(separator: " and ") : names.dropLast().joined(separator: ", ") + " and " + names.last!
         return Planned(id: "closeout.\(first.plan.day)", fireDate: fire, title: "Close out \(list)?",
                        body: "Tap what got done so what's left carries to the next day.")
+    }
+}
+
+/// A nudge to check in on the team mid-shift, at the time you pick in Settings, on a day with
+/// assignments that isn't closed out. Off unless you turn it on.
+enum CheckInReminder {
+    /// Minutes from midnight; 6:00 PM unless you've picked a time.
+    static func minute(defaults: UserDefaults = AppGroup.defaults) -> Int {
+        let saved = defaults.integer(forKey: SettingsKey.checkInReminderMinute)
+        return saved > 0 ? saved : 18 * 60
+    }
+
+    static func next(now: Date, minute: Int, calendar: Calendar = .current,
+                     defaults: UserDefaults = AppGroup.defaults) -> CloseOutReminder.Planned? {
+        for offset in 0...1 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: now) else { continue }
+            let teams = PlannerDay.needingCloseOut(on: day, calendar: calendar, defaults: defaults)
+            if let planned = plan(teams: teams.map { (name: $0.team.name, plan: $0.plan) }, minute: minute, now: now, calendar: calendar) {
+                return planned
+            }
+        }
+        return nil
+    }
+
+    static func plan(teams: [(name: String, plan: TeamDayPlan)], minute: Int, now: Date, calendar: Calendar) -> CloseOutReminder.Planned? {
+        let open = teams.filter { !$0.plan.assigned.isEmpty && !$0.plan.isClosedOut }
+        guard let first = open.first, let day = TeamDayPlan.date(fromKey: first.plan.day, calendar: calendar) else { return nil }
+        let fire = day.addingTimeInterval(TimeInterval(minute * 60))
+        guard fire > now else { return nil }
+        // Already checked in within the last hour before it would fire: no need.
+        if open.allSatisfy({ ($0.plan.checkedInAt.map { fire.timeIntervalSince($0) < 3600 && $0 <= fire }) ?? false }) { return nil }
+        let names = open.map(\.name)
+        let list = names.count <= 2 ? names.joined(separator: " and ") : names.dropLast().joined(separator: ", ") + " and " + names.last!
+        return CloseOutReminder.Planned(id: "checkin.\(first.plan.day)", fireDate: fire, title: "Check in on \(list)",
+                                        body: "Mark what's done and what's behind, so you can move people while there's time.")
     }
 }

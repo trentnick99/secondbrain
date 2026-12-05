@@ -55,6 +55,7 @@ enum DeepLink {
     static var shift: URL { url("shift") }
     /// The Planner tab (who's on what); `planner` is the task planner.
     static var teamPlanner: URL { url("team") }
+    static func teamPlanner(_ action: String) -> URL { url("team?do=\(action)") }
     static var planner: URL { url("planner") }
     static var overdue: URL { url("overdue") }
 

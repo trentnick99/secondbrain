@@ -46,6 +46,36 @@ final class PlannerExtrasTests: XCTestCase {
                                            shiftEnd: shiftEnd, now: noon, calendar: calendar), "Nothing assigned, nothing to close out")
     }
 
+    func testCheckInReminderAtYourTime() throws {
+        let day = calendar.date(from: DateComponents(year: 2026, month: 12, day: 3))!
+        let noon = day.addingTimeInterval(12 * 3600)
+        var open = plan(on: day)
+        let reminder = CheckInReminder.plan(teams: [(name: "CAP 2", plan: open)], minute: 18 * 60, now: noon, calendar: calendar)
+        XCTAssertEqual(reminder?.fireDate, day.addingTimeInterval(18 * 3600))
+        XCTAssertEqual(reminder?.title, "Check in on CAP 2")
+        XCTAssertEqual(reminder?.id, "checkin.2026-12-03")
+        XCTAssertNil(CheckInReminder.plan(teams: [(name: "CAP 2", plan: open)], minute: 11 * 60, now: noon, calendar: calendar), "Already past")
+        open.checkIn([:], at: day.addingTimeInterval(17.5 * 3600))
+        XCTAssertNil(CheckInReminder.plan(teams: [(name: "CAP 2", plan: open)], minute: 18 * 60, now: noon, calendar: calendar),
+                     "You checked in half an hour before")
+        XCTAssertNil(CheckInReminder.plan(teams: [(name: "CAP 2", plan: plan(on: day, closedOut: true))], minute: 18 * 60, now: noon, calendar: calendar))
+
+        let store = try defaults()
+        XCTAssertEqual(CheckInReminder.minute(defaults: store), 18 * 60, "6:00 PM until you pick")
+        store.set(15 * 60 + 30, forKey: SettingsKey.checkInReminderMinute)
+        XCTAssertEqual(CheckInReminder.minute(defaults: store), 15 * 60 + 30)
+    }
+
+    func testTemplatesAreStoredAndBackedUp() throws {
+        let store = try defaults()
+        let template = DayTemplate(name: "Truck day", team: "cap2", blocks: [.init(start: 840, end: 1080, title: "Truck", kind: .work)],
+                                   jobs: [.init(job: "Stocking 2 TA", assignments: ["Throw truck"])])
+        DayTemplatesStore.save([template], defaults: store)
+        XCTAssertEqual(DayTemplatesStore.all(defaults: store), [template])
+        DayTemplatesStore.save([], defaults: store)
+        XCTAssertNil(store.string(forKey: SettingsKey.dayTemplates))
+    }
+
     func testThePlannerForTheLockScreenAndWatchIncludesLastNight() throws {
         let store = try defaults()
         let today = calendar.startOfDay(for: Date())

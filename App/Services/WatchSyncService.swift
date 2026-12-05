@@ -50,7 +50,16 @@ final class WatchSyncService: NSObject, WCSessionDelegate {
                 ["team": block.team, "title": block.title, "start": block.start.timeIntervalSince1970,
                  "end": block.end.timeIntervalSince1970, "lines": Array(block.lines.prefix(12))]
             }
+        // Today's teams to check in on: each person's pieces and where they stand.
+        let checkIn = PlannerDay.needingCloseOut(on: now).map { item -> [String: Any] in
+            ["team": item.team.id, "teamName": item.team.name, "day": item.plan.day,
+             "people": item.plan.assigned.map { person -> [String: Any] in
+                 ["id": person.id.uuidString, "name": PlannerNow.shortName(person.name),
+                  "pieces": RosterEntry.parts(of: person.assignment).map { ["text": $0, "status": person.status(of: $0).rawValue] }]
+             }]
+        }
         return [
+            "checkin": checkIn,
             "planner": Array(planner),
             "updated": now.timeIntervalSince1970,
             "shift": label,
@@ -61,9 +70,23 @@ final class WatchSyncService: NSObject, WCSessionDelegate {
         ]
     }
 
-    private func handle(action: String?, id: String?, text: String?) {
+    private func handle(action: String?, id: String?, text: String?, info: [String: Any] = [:]) {
         let context = PersistenceController.shared.mainContext
         switch action {
+        case "piece":
+            // A check-in from the watch: one piece of someone's assignment marked done, behind or neither.
+            guard let team = info["team"] as? String, let day = info["day"] as? String,
+                  let personID = (info["person"] as? String).flatMap(UUID.init(uuidString:)),
+                  let piece = info["piece"] as? String,
+                  let status = (info["status"] as? String).flatMap(PieceStatus.init(rawValue:)) else { break }
+            var plan = TeamPlanStore.plan(day: day, team: PlanTeam(rawValue: team))
+            guard let index = plan.people.firstIndex(where: { $0.id == personID }),
+                  RosterEntry.contains(piece, in: plan.people[index].assignment), !plan.isClosedOut else { break }
+            plan.people[index].setStatus(status, for: piece)
+            plan.checkedInAt = Date()
+            TeamPlanStore.save(plan)
+            PlannerSync.plansChanged()
+            return
         case "complete":
             if let id, let uuid = UUID(uuidString: id),
                let task = TaskActions.allTasks(in: context).first(where: { $0.id == uuid }), task.status.isOpen {
@@ -95,6 +118,9 @@ final class WatchSyncService: NSObject, WCSessionDelegate {
         let action = userInfo["action"] as? String
         let id = userInfo["id"] as? String
         let text = userInfo["text"] as? String
-        Task { @MainActor in self.handle(action: action, id: id, text: text) }
+        // Only plain values cross over, so the dictionary is rebuilt as strings for the main actor.
+        var info: [String: String] = [:]
+        for key in ["team", "day", "person", "piece", "status"] { if let value = userInfo[key] as? String { info[key] = value } }
+        Task { @MainActor in self.handle(action: action, id: id, text: text, info: info) }
     }
 }

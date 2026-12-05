@@ -488,6 +488,91 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Share or print as PDF"].waitForExistence(timeout: 5), "A printable PDF of the day")
     }
 
+    func testCheckingInMarksPiecesDoneOrBehind() throws {
+        app.tabBars.buttons["Planner"].tap()
+        let cap2 = app.buttons["CAP 2"].firstMatch
+        XCTAssertTrue(cap2.waitForExistence(timeout: 5))
+        cap2.tap()
+        let checkIn = app.buttons["teamCheckIn"].firstMatch
+        XCTAssertTrue(scrollTo(checkIn), "Check in on the team")
+        checkIn.tap()
+        let throwTruck = app.buttons["checkInPiece-Tasha Green-Throw truck"].firstMatch
+        XCTAssertTrue(throwTruck.waitForExistence(timeout: 5))
+        throwTruck.tap()
+        let pull = app.buttons["checkInPiece-Marcus Lee-Pull"].firstMatch
+        XCTAssertTrue(scrollTo(pull))
+        pull.tap()
+        pull.tap()
+        XCTAssertEqual(pull.value as? String, "Behind")
+        app.buttons["checkInSave"].firstMatch.tap()
+
+        XCTAssertTrue(scrollTo(element(containing: "Behind: Pull (Marcus Lee)"), up: true), "Behind shows in Heads up")
+        XCTAssertTrue(scrollTo(element(containing: "1 of 3 done")), "Tasha's row shows her progress")
+    }
+
+    func testPlanTheDayTimelineAndTemplates() throws {
+        app.tabBars.buttons["Planner"].tap()
+        let cap2 = app.buttons["CAP 2"].firstMatch
+        XCTAssertTrue(cap2.waitForExistence(timeout: 5))
+        cap2.tap()
+
+        // Add someone with a job and no assignment, so there's someone to plan.
+        let add = app.buttons["teamAddPerson"].firstMatch
+        XCTAssertTrue(scrollTo(add))
+        add.tap()
+        let name = app.textFields["teamPersonName"].firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 5))
+        name.tap()
+        name.typeText("Kai Moreno")
+        hideKeyboard()
+        let job = app.buttons["teamPersonJob"].firstMatch
+        XCTAssertTrue(scrollTo(job))
+        job.tap()
+        let ta = app.buttons["Stocking 2 TA"].firstMatch
+        XCTAssertTrue(ta.waitForExistence(timeout: 5))
+        ta.tap()
+        app.buttons["teamPersonSave"].firstMatch.tap()
+
+        let more = app.buttons["teamMore"].firstMatch
+        XCTAssertTrue(more.waitForExistence(timeout: 5))
+        more.tap()
+        let plan = app.buttons["Plan the day…"].firstMatch
+        XCTAssertTrue(plan.waitForExistence(timeout: 5))
+        plan.tap()
+        let suggestion = app.textFields["planDay-Kai Moreno"].firstMatch
+        XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
+        XCTAssertEqual(suggestion.value as? String, "Zone", "Zone is starred and nobody has it")
+        XCTAssertTrue(element(containing: "Covers Zone").exists)
+        app.buttons["planDayApply"].firstMatch.tap()
+        XCTAssertTrue(element(containing: "Gave 1 assignment").waitForExistence(timeout: 5), "Given")
+
+        more.tap()
+        let timeline = app.buttons["Coverage timeline"].firstMatch
+        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        timeline.tap()
+        XCTAssertTrue(element(containing: "On the floor each hour").waitForExistence(timeout: 5))
+        app.buttons["Done"].firstMatch.tap()
+
+        more.tap()
+        let templates = app.buttons["Templates"].firstMatch
+        XCTAssertTrue(templates.waitForExistence(timeout: 5))
+        templates.tap()
+        let save = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Save as a template")).firstMatch
+        XCTAssertTrue(save.waitForExistence(timeout: 5))
+        save.tap()
+        let templateName = app.alerts.textFields.firstMatch
+        XCTAssertTrue(templateName.waitForExistence(timeout: 5))
+        templateName.typeText("Truck day")
+        app.alerts.buttons["Save"].firstMatch.tap()
+
+        more.tap()
+        templates.tap()
+        let apply = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Apply a template")).firstMatch
+        XCTAssertTrue(apply.waitForExistence(timeout: 5))
+        apply.tap()
+        XCTAssertTrue(app.buttons["template-Truck day"].waitForExistence(timeout: 5), "The saved template is listed")
+    }
+
     func testHomeKeepsToWhatNeedsYouNow() throws {
         XCTAssertTrue(app.descendants(matching: .any)["homeSummary"].waitForExistence(timeout: 5), "Today's counts are in the header")
         XCTAssertTrue(scrollTo(app.descendants(matching: .any)["nextUpCard"].firstMatch), "One Next up list")

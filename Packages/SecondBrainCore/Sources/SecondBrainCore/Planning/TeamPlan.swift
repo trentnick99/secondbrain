@@ -60,11 +60,13 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
     public var assignment: String
     /// Marked out for this day. No reason is kept.
     public var calledOff: Bool
-    /// Pieces of the assignment marked done when the day was closed out.
+    /// Pieces of the assignment marked done (at a check-in or the close-out).
     public var finished: [String]
+    /// Pieces marked behind at a mid-shift check-in.
+    public var behind: [String]
 
     public init(id: UUID = UUID(), name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil,
-                job: String = "", assignment: String = "", calledOff: Bool = false, finished: [String] = []) {
+                job: String = "", assignment: String = "", calledOff: Bool = false, finished: [String] = [], behind: [String] = []) {
         self.id = id
         self.name = name
         self.start = start
@@ -75,6 +77,7 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         self.assignment = assignment
         self.calledOff = calledOff
         self.finished = finished
+        self.behind = behind
     }
 
     /// The job, or nil when there isn't one.
@@ -96,6 +99,7 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         assignment = try c.decodeIfPresent(String.self, forKey: .assignment) ?? ""
         calledOff = try c.decodeIfPresent(Bool.self, forKey: .calledOff) ?? false
         finished = try c.decodeIfPresent([String].self, forKey: .finished) ?? []
+        behind = try c.decodeIfPresent([String].self, forKey: .behind) ?? []
     }
 
     /// The assignment, or nil when there isn't one.
@@ -131,6 +135,42 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
     /// Adds a piece to an assignment if it isn't there already.
     public static func adding(_ piece: String, to assignment: String) -> String {
         contains(piece, in: assignment) ? assignment : toggling(piece, in: assignment)
+    }
+
+    /// Where a piece of the assignment stands.
+    public func status(of piece: String) -> PieceStatus {
+        let key = piece.lowercased()
+        if finished.contains(where: { $0.lowercased() == key }) { return .done }
+        if behind.contains(where: { $0.lowercased() == key }) { return .behind }
+        return .open
+    }
+
+    /// Marks a piece done, behind or neither.
+    public mutating func setStatus(_ status: PieceStatus, for piece: String) {
+        let key = piece.lowercased()
+        finished.removeAll { $0.lowercased() == key }
+        behind.removeAll { $0.lowercased() == key }
+        switch status {
+        case .done: finished.append(piece)
+        case .behind: behind.append(piece)
+        case .open: break
+        }
+    }
+
+    /// Pieces of the assignment marked behind.
+    public var behindParts: [String] {
+        Self.parts(of: assignment).filter { status(of: $0) == .behind }
+    }
+
+    /// "1 of 3 done · Pull behind", or nil before anything is marked.
+    public var progressText: String? {
+        let parts = Self.parts(of: assignment)
+        let done = parts.filter { status(of: $0) == .done }.count
+        let late = parts.filter { status(of: $0) == .behind }
+        guard done > 0 || !late.isEmpty else { return nil }
+        var text = done == parts.count ? "All done" : "\(done) of \(parts.count) done"
+        if !late.isEmpty { text += " · " + late.joined(separator: ", ") + " behind" }
+        return text
     }
 
     /// Pieces of the assignment marked done, and the ones that aren't.
@@ -223,6 +263,8 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
     public var carryOver: [CarryOver]
     /// When the day was closed out, if it has been.
     public var closedOutAt: Date?
+    /// When you last checked in on the team during the shift.
+    public var checkedInAt: Date?
 
     public init(day: String, team: PlanTeam, people: [RosterEntry] = [], blocks: [TeamBlock] = [],
                 carryOver: [CarryOver] = [], closedOutAt: Date? = nil) {
@@ -243,6 +285,7 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
         blocks = try c.decodeIfPresent([TeamBlock].self, forKey: .blocks) ?? []
         carryOver = try c.decodeIfPresent([CarryOver].self, forKey: .carryOver) ?? []
         closedOutAt = try c.decodeIfPresent(Date.self, forKey: .closedOutAt)
+        checkedInAt = try c.decodeIfPresent(Date.self, forKey: .checkedInAt)
     }
 
     public var key: String { "\(day)|\(team.rawValue)" }
@@ -262,14 +305,34 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
     public var assigned: [RosterEntry] { working.filter { $0.assignmentText != nil } }
 
     /// Marks which pieces each person finished. Pieces not in their assignment are ignored;
-    /// anyone not listed keeps what they had.
+    /// anyone not listed keeps what they had. What's done is no longer behind.
     public mutating func closeOut(finished: [UUID: [String]], at date: Date) {
         for index in people.indices {
             guard let done = finished[people[index].id] else { continue }
             let parts = RosterEntry.parts(of: people[index].assignment)
             people[index].finished = parts.filter { part in done.contains { $0.lowercased() == part.lowercased() } }
+            let doneNow = Set(people[index].finished.map { $0.lowercased() })
+            people[index].behind.removeAll { doneNow.contains($0.lowercased()) }
         }
         closedOutAt = date
+    }
+
+    /// A mid-shift check-in: where each piece stands for the people listed. Pieces not in their
+    /// assignment are ignored; anyone not listed keeps what they had.
+    public mutating func checkIn(_ statuses: [UUID: [String: PieceStatus]], at date: Date) {
+        for index in people.indices {
+            guard let marks = statuses[people[index].id] else { continue }
+            for part in RosterEntry.parts(of: people[index].assignment) {
+                let status = marks.first { $0.key.lowercased() == part.lowercased() }?.value ?? .open
+                people[index].setStatus(status, for: part)
+            }
+        }
+        checkedInAt = date
+    }
+
+    /// Everything marked behind, by person.
+    public var behindNow: [(piece: String, person: String)] {
+        working.flatMap { person in person.behindParts.map { (piece: $0, person: person.name) } }
     }
 
     /// Opens a closed-out day again. What was marked done stays marked.
@@ -537,5 +600,19 @@ public struct CarryOver: Codable, Hashable, Identifiable, Sendable {
     /// The same piece, person and day, whatever the id.
     public func isSameWork(as other: CarryOver) -> Bool {
         text.lowercased() == other.text.lowercased() && person.lowercased() == other.person.lowercased() && fromDay == other.fromDay
+    }
+}
+
+/// Where a piece of someone's assignment stands during the shift.
+public enum PieceStatus: String, Codable, CaseIterable, Sendable {
+    case open, done, behind
+
+    /// Tapping a piece goes open → done → behind → open.
+    public var next: PieceStatus {
+        switch self {
+        case .open: return .done
+        case .done: return .behind
+        case .behind: return .open
+        }
     }
 }

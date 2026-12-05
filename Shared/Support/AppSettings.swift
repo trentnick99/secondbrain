@@ -67,6 +67,11 @@ enum SettingsKey {
     static let plannerTeams = "plannerTeams"
     /// A nudge to close out the Planner before your shift ends.
     static let closeOutReminder = "closeOutReminder"
+    /// A nudge to check in on the team mid-shift, and when (minutes from midnight).
+    static let checkInReminder = "checkInReminder"
+    static let checkInReminderMinute = "checkInReminderMinute"
+    /// Saved day templates (JSON of `[DayTemplate]`).
+    static let dayTemplates = "dayTemplates"
     /// Set by the Focus filter: when off duty, widgets and Home stay quiet.
     static let offDuty = "offDuty"
 }
@@ -251,6 +256,11 @@ enum StoreEventStorage {
 enum TeamPlanStorage {
     static func decode(_ json: String) -> [TeamDayPlan] { JSONStorage.decode([TeamDayPlan].self, from: json) ?? [] }
     static func encode(_ plans: [TeamDayPlan]) -> String { JSONStorage.encode(plans) }
+}
+
+enum DayTemplatesStorage {
+    static func decode(_ json: String) -> [DayTemplate] { JSONStorage.decode([DayTemplate].self, from: json) ?? [] }
+    static func encode(_ templates: [DayTemplate]) -> String { JSONStorage.encode(templates) }
 }
 
 enum PlannerTeamsStorage {

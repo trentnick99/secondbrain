@@ -41,6 +41,14 @@ struct WatchHomeView: View {
                     }
                 }
 
+                if !store.checkIn.isEmpty {
+                    NavigationLink {
+                        WatchCheckInView(store: store)
+                    } label: {
+                        Label("Check in", systemImage: "checklist")
+                    }
+                }
+
                 Section("Top three") {
                     if store.items.isEmpty {
                         Text(store.updated == nil ? "Open Coach Spark on your iPhone to sync." : "Nothing open. Nice work.")
@@ -85,6 +93,53 @@ struct WatchHomeView: View {
             } message: { item in
                 Text(item.title)
             }
+        }
+    }
+}
+
+/// Mid-shift check-in on the watch: tap a piece once for done, again for behind, again to clear.
+/// Each tap is sent to the iPhone, which saves it to the Planner.
+struct WatchCheckInView: View {
+    let store: WatchStore
+
+    var body: some View {
+        List {
+            ForEach(store.checkIn) { team in
+                Section(team.name) {
+                    ForEach(team.people) { person in
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(person.name).font(.headline)
+                            ForEach(person.pieces, id: \.text) { piece in
+                                Button {
+                                    store.cycle(team: team.id, person: person.id, piece: piece.text)
+                                } label: {
+                                    Label(piece.text, systemImage: icon(piece.status))
+                                        .foregroundStyle(color(piece.status))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityValue(piece.status == "done" ? "Done" : piece.status == "behind" ? "Behind" : "Not marked")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .navigationTitle("Check in")
+    }
+
+    private func icon(_ status: String) -> String {
+        switch status {
+        case "done": return "checkmark.circle.fill"
+        case "behind": return "exclamationmark.triangle.fill"
+        default: return "circle"
+        }
+    }
+
+    private func color(_ status: String) -> Color {
+        switch status {
+        case "done": return .green
+        case "behind": return .orange
+        default: return .primary
         }
     }
 }

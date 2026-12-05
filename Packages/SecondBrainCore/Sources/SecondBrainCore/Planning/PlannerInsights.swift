@@ -87,7 +87,7 @@ extension TeamDayPlan {
 /// Something to look at in a day's plan before the shift gets going.
 public struct CoverageWarning: Hashable, Sendable, Identifiable {
     public enum Kind: String, Sendable {
-        case noOne, uncovered, idle, lunches, carryOver
+        case noOne, behind, uncovered, idle, lunches, carryOver
     }
 
     public let kind: Kind
@@ -108,6 +108,12 @@ extension TeamDayPlan {
             } else if !blocks.isEmpty || !carryOver.isEmpty {
                 warnings.append(.init(kind: .noOne, text: "No one is working yet"))
             }
+        }
+
+        // Pieces marked behind at a check-in, until the day is closed out.
+        let late = behindNow
+        if !isClosedOut, !late.isEmpty {
+            warnings.append(.init(kind: .behind, text: "Behind: " + late.map { "\($0.piece) (\($0.person))" }.joined(separator: ", ")))
         }
 
         // Every-day key tasks for the jobs of people working, that no assignment or area covers.

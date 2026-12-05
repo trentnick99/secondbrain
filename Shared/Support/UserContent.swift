@@ -69,6 +69,8 @@ enum UserContent {
         case teamPlans
         /// Key tasks per job: jobs the phone doesn't have are added; ones it has are kept.
         case jobKeyTasks
+        /// Day templates: ones the phone doesn't have (by id) are added.
+        case dayTemplates
     }
 
     /// Keys a backup carries, with how each is restored.
@@ -80,7 +82,10 @@ enum UserContent {
         SettingsKey.customSeasonEvents: .storeEvents,
         SettingsKey.teamPlans: .teamPlans,
         SettingsKey.jobKeyTasks: .jobKeyTasks,
+        SettingsKey.dayTemplates: .dayTemplates,
         SettingsKey.plannerTeams: .fillIfMissing,
+        SettingsKey.checkInReminder: .fillIfMissing,
+        SettingsKey.checkInReminderMinute: .fillIfMissing,
         SettingsKey.userRole: .fillIfMissing,
         SettingsKey.shiftSchedule: .fillIfMissing,
         SettingsKey.shiftPlanBlocks: .fillIfMissing,
@@ -119,7 +124,7 @@ enum UserContent {
     static let personal: [String] = [
         SettingsKey.standardLists, SettingsKey.askStoreSteps, SettingsKey.customGuides, SettingsKey.customSeasonEvents,
         SettingsKey.userRole, SettingsKey.shiftSchedule, SettingsKey.shiftPlanBlocks, SettingsKey.floorWalkState,
-        SettingsKey.teamPlans, SettingsKey.jobKeyTasks, SettingsKey.plannerTeams,
+        SettingsKey.teamPlans, SettingsKey.jobKeyTasks, SettingsKey.plannerTeams, SettingsKey.dayTemplates,
         SettingsKey.seasonAdded, SettingsKey.seasonHidden, SettingsKey.routinesAdded,
         SettingsKey.storeLatitude, SettingsKey.storeLongitude, SettingsKey.storeLocationName,
         SettingsKey.weatherCache, SettingsKey.weatherNotified, SettingsKey.lastShiftEndedDay,
@@ -201,6 +206,13 @@ enum UserContent {
                 let merged = JobKeyTasks.merged(mine, with: JobKeyTasksStorage.decode(json))
                 guard merged.count != mine.count else { continue }
                 defaults.set(JobKeyTasksStorage.encode(merged), forKey: key)
+                changed += 1
+            case .dayTemplates:
+                guard case .string(let json) = value else { continue }
+                let mine = DayTemplatesStorage.decode(defaults.string(forKey: key) ?? "")
+                let added = DayTemplatesStorage.decode(json).filter { theirs in !mine.contains { $0.id == theirs.id } }
+                guard !added.isEmpty else { continue }
+                defaults.set(DayTemplatesStorage.encode(mine + added), forKey: key)
                 changed += 1
             }
         }

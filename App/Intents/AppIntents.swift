@@ -297,24 +297,29 @@ struct SecondBrainShortcuts: AppShortcutsProvider {
             "What should I do next in \(.applicationName)",
             "What's overdue in \(.applicationName)"
         ], shortTitle: "What's Next", systemImageName: "arrow.forward.circle")
-        AppShortcut(intent: FollowUpsIntent(), phrases: [
-            "Show my associate follow-ups in \(.applicationName)",
-            "Show my follow-ups in \(.applicationName)"
-        ], shortTitle: "Follow-ups", systemImageName: "person.2")
         AppShortcut(intent: EndShiftIntent(), phrases: [
             "End my shift in \(.applicationName)"
         ], shortTitle: "End My Shift", systemImageName: "moon.stars")
-        AppShortcut(intent: LookUpStoreTermIntent(), phrases: [
-            "Look up a store term in \(.applicationName)",
-            "What does a term mean in \(.applicationName)"
-        ], shortTitle: "Store Terms", systemImageName: "character.book.closed")
-        AppShortcut(intent: ImportNotesIntent(), phrases: [
-            "Import notes into \(.applicationName)",
-            "Import market notes in \(.applicationName)"
-        ], shortTitle: "Import Notes", systemImageName: "square.and.arrow.down")
-        AppShortcut(intent: OpenQuickCaptureIntent(), phrases: [
-            "Quick capture in \(.applicationName)",
-            "Open \(.applicationName) capture"
-        ], shortTitle: "Quick Capture", systemImageName: "bolt")
+        // The Planner. (An app can have 10 of these; Follow-ups, Store Terms, Import Notes and Quick
+        // Capture are still in the Shortcuts app as actions.)
+        AppShortcut(intent: PlannerNowIntent(), phrases: [
+            "What's going on in \(.applicationName)",
+            "What's happening now in \(.applicationName)",
+            "Who's on what in \(.applicationName)"
+        ], shortTitle: "Going On Now", systemImageName: "person.3.sequence")
+        AppShortcut(intent: WhoIsOnIntent(), phrases: [
+            "Who's on \(\.$task) in \(.applicationName)",
+            "Who has \(\.$task) in \(.applicationName)",
+            "Who's on a task in \(.applicationName)"
+        ], shortTitle: "Who's On", systemImageName: "person.crop.circle.badge.questionmark")
+        AppShortcut(intent: GiveTaskIntent(), phrases: [
+            "Give \(\.$person) a task in \(.applicationName)",
+            "Give someone a task in \(.applicationName)",
+            "Hand out work in \(.applicationName)"
+        ], shortTitle: "Give a Task", systemImageName: "arrow.turn.down.right")
+        AppShortcut(intent: CheckInIntent(), phrases: [
+            "Check in on the team in \(.applicationName)",
+            "Check in with \(.applicationName)"
+        ], shortTitle: "Check In", systemImageName: "checklist")
     }
 }

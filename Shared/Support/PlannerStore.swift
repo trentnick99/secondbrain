@@ -118,3 +118,18 @@ enum PlannerToday {
         return result.sorted { $0.start < $1.start }
     }
 }
+
+/// Day templates you've saved, kept until you delete them.
+enum DayTemplatesStore {
+    static func all(defaults: UserDefaults = AppGroup.defaults) -> [DayTemplate] {
+        DayTemplatesStorage.decode(defaults.string(forKey: SettingsKey.dayTemplates) ?? "")
+    }
+
+    static func save(_ templates: [DayTemplate], defaults: UserDefaults = AppGroup.defaults) {
+        if templates.isEmpty {
+            defaults.removeObject(forKey: SettingsKey.dayTemplates)
+        } else {
+            defaults.set(DayTemplatesStorage.encode(templates), forKey: SettingsKey.dayTemplates)
+        }
+    }
+}

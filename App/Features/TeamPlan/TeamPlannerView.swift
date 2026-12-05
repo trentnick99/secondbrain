@@ -28,6 +28,12 @@ struct TeamPlannerView: View {
     @State private var showingWeek = false
     @State private var showingAllTeams = false
     @State private var confirmUsual = false
+    @State private var checkingIn = false
+    @State private var planningDay = false
+    @State private var showingTimeline = false
+    @State private var showingTemplates = false
+    @State private var namingTemplate = false
+    @State private var templateName = ""
     @State private var keyTasks: [JobKeyTasks] = JobKeyTasksStore.all()
 
     /// The team being planned: the one picked last time, or the first of your teams.
@@ -74,6 +80,36 @@ struct TeamPlannerView: View {
                         .accessibilityIdentifier("teamShare")
                     }
                     Menu {
+                        if plan.working.contains(where: { $0.assignmentText == nil }) {
+                            Button { planningDay = true } label: {
+                                Label("Plan the day…", systemImage: "sparkles")
+                            }
+                        }
+                        if !plan.assigned.isEmpty && !plan.isClosedOut {
+                            Button { checkingIn = true } label: {
+                                Label("Check in on the team", systemImage: "checklist")
+                            }
+                        }
+                        if !plan.working.isEmpty {
+                            Button { showingTimeline = true } label: {
+                                Label("Coverage timeline", systemImage: "chart.bar.xaxis")
+                            }
+                        }
+                        Menu {
+                            Button { showingTemplates = true } label: {
+                                Label("Apply a template…", systemImage: "square.on.square")
+                            }
+                            if !plan.blocks.isEmpty || !plan.assigned.isEmpty {
+                                Button {
+                                    templateName = ""
+                                    namingTemplate = true
+                                } label: {
+                                    Label("Save as a template…", systemImage: "square.and.arrow.down")
+                                }
+                            }
+                        } label: {
+                            Label("Templates", systemImage: "square.stack")
+                        }
                         if !usualAssignments.isEmpty {
                             Button { confirmUsual = true } label: {
                                 Label("Fill in usual assignments", systemImage: "wand.and.stars")
@@ -115,6 +151,7 @@ struct TeamPlannerView: View {
                 teams = PlannerTeamsStore.teams()
                 keyTasks = JobKeyTasksStore.all()
                 load()
+                handle(router.plannerAction)
             }
             .sheet(isPresented: $copyingDay) {
                 CopyDaySheet(plan: plan, teamName: teamInfo.name, history: TeamPlanStore.all().filter { $0.team == team }) { source, people, assignments, blocks in
@@ -127,6 +164,47 @@ struct TeamPlannerView: View {
                     router.showToast(parts.isEmpty ? "Nothing new to copy" : "Copied " + parts.joined(separator: ", "))
                 }
             }
+            .sheet(isPresented: $checkingIn) {
+                CheckInSheet(plan: plan) { marks in
+                    plan.checkIn(marks, at: Date())
+                    save()
+                    let behind = plan.behindNow.count
+                    router.showToast(behind == 0 ? "Checked in · nothing behind" : "Checked in · \(behind) behind")
+                }
+            }
+            .sheet(isPresented: $planningDay) {
+                PlanDaySheet(proposals: plan.proposals(keyTasks: keyTasks, history: TeamPlanStore.all()),
+                             alreadySet: plan.assigned.count) { chosen in
+                    for index in plan.people.indices {
+                        if let text = chosen[plan.people[index].id], plan.people[index].assignmentText == nil {
+                            plan.people[index].assignment = text
+                        }
+                    }
+                    save()
+                    router.showToast("Gave \(chosen.count) assignment\(chosen.count == 1 ? "" : "s")")
+                }
+            }
+            .sheet(isPresented: $showingTimeline) {
+                CoverageTimelineView(plan: plan, title: "\(teamInfo.name) · \(dayTitle)")
+            }
+            .sheet(isPresented: $showingTemplates) {
+                TemplatesSheet(plan: plan, teamName: teamInfo.name) { template, replaceBlocks in
+                    let result = template.apply(to: &plan, history: TeamPlanStore.all(), replaceBlocks: replaceBlocks)
+                    save()
+                    var parts: [String] = []
+                    if result.blocks > 0 { parts.append("\(result.blocks) time blocks") }
+                    if result.assignments > 0 { parts.append("\(result.assignments) assignments") }
+                    router.showToast(parts.isEmpty ? "\(template.name): nothing new to add" : "\(template.name): " + parts.joined(separator: ", "))
+                }
+            }
+            .alert("Save as a template", isPresented: $namingTemplate) {
+                TextField("Name, like Truck day", text: $templateName)
+                Button("Save") { saveTemplate() }
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("Keeps this day's time blocks and the assignments by job, to use on another day.")
+            }
+            .onChange(of: router.plannerAction) { _, action in handle(action) }
             .sheet(isPresented: $showingWeek) {
                 WeekView(teams: teams, start: calendar.startOfDay(for: Date())) { date, teamID in
                     if let teamID { teamRaw = teamID }
@@ -373,6 +451,12 @@ struct TeamPlannerView: View {
     private var closeOutSection: some View {
         if !plan.assigned.isEmpty {
             Section {
+                if !plan.isClosedOut {
+                    Button { checkingIn = true } label: {
+                        Label("Check in on the team", systemImage: "checklist")
+                    }
+                    .accessibilityIdentifier("teamCheckIn")
+                }
                 Button { closingOut = true } label: {
                     Label(plan.isClosedOut ? "Change the close-out" : "Close out the day", systemImage: "checklist.checked")
                 }
@@ -386,6 +470,39 @@ struct TeamPlannerView: View {
                 }
             }
         }
+    }
+
+    /// Opens what Siri, a Shortcut or a notification asked for, once the Planner is showing.
+    private func handle(_ action: PlannerAction?) {
+        guard let action else { return }
+        router.plannerAction = nil
+        let today = calendar.startOfDay(for: Date())
+        if !calendar.isDate(day, inSameDayAs: today) { day = today }
+        // Go to the first team today that has something to check in on or close out.
+        if action != .planDay,
+           let first = PlannerDay.needingCloseOut(on: today, calendar: calendar).first, first.team.id != teamInfo.id {
+            teamRaw = first.team.id
+        }
+        load()
+        switch action {
+        case .checkIn: checkingIn = !plan.assigned.isEmpty
+        case .closeOut: closingOut = !plan.assigned.isEmpty
+        case .planDay: planningDay = true
+        }
+    }
+
+    private func saveTemplate() {
+        let name = templateName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty else { return }
+        var templates = DayTemplatesStore.all()
+        let template = DayTemplate.from(plan, name: name)
+        if let index = templates.firstIndex(where: { $0.name.lowercased() == name.lowercased() && $0.team == template.team }) {
+            templates[index] = DayTemplate(id: templates[index].id, name: name, team: template.team, blocks: template.blocks, jobs: template.jobs)
+        } else {
+            templates.append(template)
+        }
+        DayTemplatesStore.save(templates)
+        router.showToast("Saved “\(name)” · \(template.summary)")
     }
 
     private var longDayTitle: String { day.formatted(.dateTime.weekday(.wide).month(.wide).day()) }
@@ -420,6 +537,7 @@ struct TeamPlannerView: View {
     private func icon(for kind: CoverageWarning.Kind) -> String {
         switch kind {
         case .noOne: return "person.fill.questionmark"
+        case .behind: return "exclamationmark.triangle.fill"
         case .uncovered: return "star.slash"
         case .idle: return "person.fill.questionmark"
         case .lunches: return "fork.knife"
@@ -646,6 +764,11 @@ struct TeamPersonRow: View {
                             .font(.subheadline.weight(.medium))
                             .foregroundStyle(Theme.blue)
                             .fixedSize(horizontal: false, vertical: true)
+                        if !closedOut, let progress = person.progressText {
+                            Label(progress, systemImage: person.behindParts.isEmpty ? "checkmark.circle" : "exclamationmark.triangle.fill")
+                                .font(.caption.weight(.semibold))
+                                .foregroundStyle(person.behindParts.isEmpty ? Theme.success : Theme.warning)
+                        }
                         if closedOut {
                             let left = person.unfinishedParts
                             if left.isEmpty {
