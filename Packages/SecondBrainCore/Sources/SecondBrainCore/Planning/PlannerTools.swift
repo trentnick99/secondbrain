@@ -145,12 +145,24 @@ public struct DayTemplate: Codable, Hashable, Identifiable, Sendable {
         public var end: Int
         public var title: String
         public var kind: TeamBlockKind
+
+        public init(start: Int, end: Int, title: String, kind: TeamBlockKind) {
+            self.start = start
+            self.end = end
+            self.title = title
+            self.kind = kind
+        }
     }
 
     public struct JobAssignments: Codable, Hashable, Sendable {
         /// The job, or empty for people without one.
         public var job: String
         public var assignments: [String]
+
+        public init(job: String, assignments: [String]) {
+            self.job = job
+            self.assignments = assignments
+        }
     }
 
     public var id: UUID
