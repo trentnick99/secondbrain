@@ -1,5 +1,16 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-05 (build 34: stop repeating, Home notes, due today for imports)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 241 / 241 (no engine changes) |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 47548043109, adding: Stop repeating removes upcoming un-started copies even when edited, keeps today's, started ones and history, and nothing new is made after; stopping from a future copy keeps that copy; Due today gives undated imported items today (all day) and keeps stated dates, notes and repeating items as they are |
+| **SecondBrainUITests** | ✅ 33 / 33 (run 47548043109, Apple silicon), adding: Stop repeating from a repeating task's screen (asks first, then Repeats shows Stopped), and Due today if no date on the import review (Today chip, then on Tasks › Today). The Plan the day test failed once and passed on its retry. The first run (47545129924) passed the stop test; the import test looked for "Today" while the chip reads "Today 5", which the test now allows for |
+| Screenshots | run 47551913647 (started with the upload) |
+| Signed release + TestFlight upload | ✅ **Build 34 uploaded** (run 47551911185) |
+| On-device checks still to do | Stop a repeating task from its screen and from a long-press on Home; check the rest of the week's copies are gone; unpin and delete a pinned note from Home; import notes with Due today on |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-05 (build 33: check-in, Plan the day, timeline, templates, Siri)
 
 | Suite | Result |
