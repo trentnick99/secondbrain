@@ -721,7 +721,8 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(scrollTo(add))
         add.tap()
         app.tabBars.buttons["Tasks"].tap()
-        let today = app.buttons["Today"].firstMatch
+        // The chip reads "Today 5" when there's work due.
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Today")).firstMatch
         XCTAssertTrue(today.waitForExistence(timeout: 5))
         today.tap()
         XCTAssertTrue(scrollTo(element(containing: "Restock the bread aisle endcap")), "It's on Today")
