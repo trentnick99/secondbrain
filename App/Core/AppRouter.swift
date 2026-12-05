@@ -77,6 +77,8 @@ final class AppRouter {
     var taskFilterRequest: TaskFilter?
     /// Something to open in the Planner once it's showing (from Siri or a notification).
     var plannerAction: PlannerAction?
+    /// A repeating task whose "Stop repeating?" question is waiting on screen (asked from Home's long-press menu).
+    var stopRepeatingTask: UUID?
     var toast: String?
     private var toastTask: Task<Void, Never>?
 

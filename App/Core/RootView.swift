@@ -38,6 +38,7 @@ struct RootView: View {
         .fullScreenCover(isPresented: Binding(get: { !hasCompletedOnboarding }, set: { hasCompletedOnboarding = !$0 })) {
             OnboardingView()
         }
+        .modifier(StopRepeatingDialog())
         .overlay(alignment: .top) { StoreWarningBanner() }
         .overlay(alignment: .bottom) { ToastView(message: router.toast) }
         .overlay {

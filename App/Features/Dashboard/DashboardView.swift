@@ -13,6 +13,7 @@ struct DashboardView: View {
     @Query(TaskQueries.home()) private var tasks: [TaskItem]
     @Query(sort: \Note.updatedAt, order: .reverse) private var notes: [Note]
     @State private var showMoreTools = false
+    @State private var noteToDelete: Note?
     @State private var pendingTool: Route?
     /// The clock Home is built from. Refreshed every minute, when the app comes back, and at midnight.
     @State private var now = Date()
@@ -234,10 +235,37 @@ struct DashboardView: View {
             ForEach(pinnedNotes) { note in
                 NavigationLink { NoteEditorView(note: note) } label: { HomeNoteRow(note: note) }
                     .buttonStyle(.plain)
+                    .contextMenu {
+                        Button {
+                            note.isPinned = false
+                            note.updatedAt = Date()
+                            TaskActions.save(context)
+                            router.showToast("Unpinned. It's still in Notes")
+                        } label: { Label("Unpin from Home", systemImage: "pin.slash") }
+                        Button(role: .destructive) { noteToDelete = note } label: { Label("Delete Note…", systemImage: "trash") }
+                    }
                 if note.id != pinnedNotes.last?.id { Divider() }
             }
         }
         .card()
+        .confirmationDialog("Delete this note?", isPresented: Binding(get: { noteToDelete != nil }, set: { if !$0 { noteToDelete = nil } }),
+                            titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                if let note = noteToDelete {
+                    PhotoStore.deleteAll(for: note.id)
+                    context.delete(note)
+                    TaskActions.save(context)
+                }
+                noteToDelete = nil
+            }
+            Button("Just unpin it") {
+                noteToDelete?.isPinned = false
+                TaskActions.save(context)
+                noteToDelete = nil
+            }
+        } message: {
+            Text("Linked tasks are kept. Deleting can't be undone.")
+        }
     }
 
     /// Overdue, then urgent work (including urgent items with no date), what's due today and follow-ups,

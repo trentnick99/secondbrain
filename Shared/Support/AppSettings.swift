@@ -72,6 +72,8 @@ enum SettingsKey {
     static let checkInReminderMinute = "checkInReminderMinute"
     /// Saved day templates (JSON of `[DayTemplate]`).
     static let dayTemplates = "dayTemplates"
+    /// When on, items imported from a set of notes that don't state a date are due today.
+    static let importDueToday = "importDueToday"
     /// Set by the Focus filter: when off duty, widgets and Home stay quiet.
     static let offDuty = "offDuty"
 }

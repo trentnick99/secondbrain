@@ -38,6 +38,21 @@ struct CaptureDraft: Equatable {
 
     init() {}
 
+    /// Whether "due today" would apply: a task-like item with no date and no repeat of its own.
+    var isUndatedTask: Bool {
+        dueDate == nil && recurrence == nil && ![.note, .meetingNote, .idea].contains(kind)
+    }
+
+    /// For imported notes with "Due today if no date" on: makes an undated item due today (all day, so it's
+    /// due by the end of the day). Items with a date or a repeat keep theirs. Returns whether it changed.
+    @discardableResult
+    mutating func makeDueTodayIfUndated(now: Date = Date(), calendar: Calendar = .current) -> Bool {
+        guard isUndatedTask else { return false }
+        dueDate = calendar.startOfDay(for: now)
+        hasDueTime = false
+        return true
+    }
+
     init(parsed: ParsedCapture) {
         rawText = parsed.rawText
         title = parsed.title

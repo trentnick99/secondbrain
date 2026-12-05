@@ -700,6 +700,52 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(element(containing: "Rotate the bread aisle").waitForExistence(timeout: 5))
     }
 
+    func testImportedItemsCanBeDueToday() throws {
+        openMoreTool("Import notes")
+        let editor = app.textViews["importTextEditor"].firstMatch
+        XCTAssertTrue(editor.waitForExistence(timeout: 5))
+        editor.tap()
+        editor.typeText("- Restock the bread aisle endcap")
+        app.buttons["importReviewButton"].firstMatch.tap()
+        let toggle = app.switches["importDueTodayToggle"].firstMatch
+        XCTAssertTrue(scrollTo(toggle), "Due today if no date is on the review screen")
+        let knob = toggle.switches.firstMatch
+        (knob.exists ? knob : toggle).tap()
+        if toggle.value as? String != "1" {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(toggle.value as? String, "1")
+        let chip = app.descendants(matching: .any).matching(identifier: "importDueTodayChip").firstMatch
+        XCTAssertTrue(scrollTo(chip, up: true), "The undated item shows it'll be due today")
+        let add = app.buttons["importAddButton"].firstMatch
+        XCTAssertTrue(scrollTo(add))
+        add.tap()
+        app.tabBars.buttons["Tasks"].tap()
+        let today = app.buttons["Today"].firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 5))
+        today.tap()
+        XCTAssertTrue(scrollTo(element(containing: "Restock the bread aisle endcap")), "It's on Today")
+    }
+
+    func testARepeatingTaskCanBeStopped() throws {
+        app.tabBars.buttons["Tasks"].tap()
+        let search = app.searchFields.firstMatch
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("Walk the sales floor")
+        let row = element(containing: "Walk the sales floor")
+        XCTAssertTrue(row.waitForExistence(timeout: 5), "The sample repeating task has copies made ahead")
+        row.tap()
+        let stop = app.buttons["taskStopRepeating"].firstMatch
+        XCTAssertTrue(scrollTo(stop), "Stop repeating is on the task itself")
+        stop.tap()
+        let confirm = app.buttons["Stop repeating"].firstMatch
+        XCTAssertTrue(confirm.waitForExistence(timeout: 3), "It asks first")
+        confirm.tap()
+        XCTAssertTrue(element(containing: "Stopped").waitForExistence(timeout: 5), "Repeats now says Stopped")
+        XCTAssertFalse(app.buttons["taskStopRepeating"].exists)
+    }
+
     func testStoreTermsLookup() throws {
         openMoreTool("Store terms")
         let search = app.searchFields.firstMatch

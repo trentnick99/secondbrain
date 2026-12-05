@@ -84,6 +84,35 @@ final class PersistenceTests: XCTestCase {
         XCTAssertTrue(MyArea.belongs(tasks[0], to: UserRole(role: .coach, areas: ["Food"])))
     }
 
+    func testDueTodayGivesUndatedImportsTodayAndKeepsStatedDates() throws {
+        let notes = """
+        - Clear all fire exits by Friday
+        - Rotate the bread aisle
+        """
+        let result = NoteImporter.parse(notes, role: nil, context: AppSettings.captureContext(knownAssociates: []))
+        XCTAssertEqual(result.items.count, 2)
+        let now = Date()
+        for item in result.items {
+            var draft = CaptureDraft(parsed: item.parsed)
+            draft.makeDueTodayIfUndated(now: now)
+            _ = CaptureSaver.save(draft, in: context)
+        }
+        let tasks = try context.fetch(FetchDescriptor<TaskItem>())
+        let bread = try XCTUnwrap(tasks.first { $0.title.localizedCaseInsensitiveContains("bread") })
+        XCTAssertEqual(bread.dueDate, Calendar.current.startOfDay(for: now), "No date stated: due today")
+        XCTAssertFalse(bread.hasDueTime, "Due by the end of the day, not at a set time")
+        let exits = try XCTUnwrap(tasks.first { $0.title.localizedCaseInsensitiveContains("fire exits") })
+        let friday = try XCTUnwrap(result.items.first { $0.text.contains("fire exits") }?.parsed.dueDate)
+        XCTAssertEqual(exits.dueDate, friday, "A stated date is kept")
+
+        var note = CaptureDraft()
+        note.kind = .note
+        XCTAssertFalse(note.makeDueTodayIfUndated(), "Notes don't get a due date")
+        var repeating = CaptureDraft()
+        repeating.recurrence = .daily
+        XCTAssertFalse(repeating.makeDueTodayIfUndated(), "A repeating item keeps its own schedule")
+    }
+
     // MARK: Season Planner
 
     func testSeasonPrepStepBecomesATaskOnlyWhenAdded() throws {
@@ -168,6 +197,44 @@ final class PersistenceTests: XCTestCase {
         RecurrenceService.pause(series, in: context)
         let remaining = RecurrenceService.occurrences(of: series, in: context)
         XCTAssertEqual(remaining.count, 1, "Today's occurrence stays; future untouched ones are removed")
+    }
+
+    func testStopRepeatingRemovesUpcomingCopiesEvenEditedOnesAndKeepsToday() throws {
+        let series = RecurrenceService.createSeries(title: "Zone the front", details: "", rule: .daily, anchor: Date(), timeMinutes: nil,
+                                                    kind: .task, category: .operations, priority: .normal, quadrant: nil,
+                                                    associate: nil, department: "", in: context)
+        let before = RecurrenceService.occurrences(of: series, in: context)
+        XCTAssertGreaterThan(before.count, 3, "A week of copies is made ahead")
+        // Edit a future copy and start another: the edited one goes, the started one stays.
+        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: Calendar.current.startOfDay(for: Date()))!
+        let future = before.filter { ($0.dueDate ?? .distantPast) >= tomorrow }
+        future[0].title = "Zone the front (edited)"
+        future[0].updatedAt = Date().addingTimeInterval(60)
+        future[1].status = .inProgress
+        let today = try XCTUnwrap(before.first)
+
+        XCTAssertEqual(RecurrenceService.activeSeries(of: today, in: context)?.id, series.id)
+        let removed = RecurrenceService.stop(series, in: context)
+        XCTAssertEqual(removed, future.count - 1)
+        XCTAssertTrue(series.isDiscontinued)
+        XCTAssertNil(RecurrenceService.activeSeries(of: today, in: context), "No more Stop repeating once stopped")
+
+        RecurrenceService.materialize(in: context)
+        let after = RecurrenceService.occurrences(of: series, in: context)
+        XCTAssertEqual(after.count, 2, "Today's copy and the started one stay; nothing new is made")
+        XCTAssertTrue(after.contains { $0.id == today.id })
+        XCTAssertTrue(after.contains { $0.status == .inProgress })
+    }
+
+    func testStoppingFromAFutureCopyKeepsThatCopy() throws {
+        let series = RecurrenceService.createSeries(title: "Bale cardboard", details: "", rule: .daily, anchor: Date(), timeMinutes: nil,
+                                                    kind: .task, category: .operations, priority: .normal, quadrant: nil,
+                                                    associate: nil, department: "", in: context)
+        let last = try XCTUnwrap(RecurrenceService.occurrences(of: series, in: context).last)
+        RecurrenceService.stop(series, keeping: last.id, in: context)
+        let after = RecurrenceService.occurrences(of: series, in: context)
+        XCTAssertEqual(after.count, 2, "Today's copy and the one you were looking at")
+        XCTAssertTrue(after.contains { $0.id == last.id })
     }
 
     // MARK: Task lifecycle

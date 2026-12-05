@@ -98,7 +98,8 @@ Quick Capture sends Vizio and onn. to Electronics, and treats digital shelf labe
 **Import notes.** Copy an email or notes (for example a market manager's follow-up in Outlook), then tap **More tools › Import notes** on Home, or the Import button in Notes, and tap **Paste**. You can also use Siri or Shortcuts ("Import notes into Coach Spark"). Coach Spark:
 - **Finds action items:** it reads bullet points and action sentences, skips greetings, sign-offs and the quoted earlier email, and uses the subject line.
 - **Routes each item:** using area headings ("Food", "Fresh:"), inline labels ("Front End - …") and the departments mentioned, it sorts items into **For you**, **Total store** and **No area mentioned**. Items for other areas are hidden, with a count shown. "Dairy" or "Frozen" count as Food, "Produce" or "Bakery" as Fresh, and so on.
-- **Uses only stated dates:** an item gets a due date only if the notes give one ("by Wednesday"). Nothing is invented.
+- **Uses only stated dates:** an item gets a due date only if the notes give one ("by Wednesday"). Nothing is invented, unless you switch on **Due today if no date**.
+- **Due today if no date (optional):** a switch on the review screen, also in **Settings › Importing notes**. When it's on, items that don't state a date are due by the end of today (all day, no set time) and show a **Today** chip before you add them. Items with a date, or that repeat, keep theirs, and notes don't get a date. It remembers your choice and is off until you turn it on.
 - **Lets you review first:** your items and total store items start ticked, and you can untick or edit any of them. Nothing saves until you tap **Add**. Each task records where it came from, and you can choose to keep the original text as a note.
 
 Copy and paste only content you're allowed to keep on a personal device. If your company's Outlook blocks copying, that's company policy and the app doesn't try to work around it. The privacy note still appears if pasted text looks like personnel, medical or case details.
@@ -113,7 +114,7 @@ Home shows only what needs you right now, so it fits on about one screen:
 - **Four tools:** **Capture**, **Floor walk**, **Huddle** and **More tools**. More tools holds everything else: Task, Follow-up, Note, Reminder, Standards, Shift timeline, Walk notes, Import notes, Team lead lists, Task planner, Season planner, Weekly review and Store terms.
 - **Today's top 3** (or suggestions).
 - **Next up:** the next five things that need you, overdue first, then urgent work (including urgent items with no date), the rest due today and follow-ups, without repeating your top 3. **See all** opens Tasks › Today, and **To sort** opens the Inbox when it has items.
-- **Pinned notes**, up to three, when you've pinned any. **See all** opens Notes.
+- **Pinned notes**, up to three, when you've pinned any. **See all** opens Notes. Long-press one to **Unpin from Home** (it stays in Notes) or **Delete Note…** (it asks first).
 - At large text sizes, the tools stack in one column.
 
 Everything else has a home of its own: reminders and later tasks are in **Tasks › Upcoming**, your area's work in **Tasks › My area**, the week in the **task planner**, finished work in **Tasks › Completed**, and season events in the **Season planner**.
@@ -291,6 +292,8 @@ Types: general, associate, meeting, department, operational, safety, idea. Each 
 ## Recurring tasks
 
 Daily, weekdays, specific weekdays, every N days/weeks/months, and monthly on a given day (clamped to short months). Each occurrence is a real task (seriesID + date key). The app generates a week ahead, never creates duplicates, and remembers deleted occurrences. **Pause / Resume / Discontinue** remove only future occurrences you haven't touched. History is kept. Manage them in Tasks › ⋯ › Recurring Tasks or Settings.
+
+**Stop repeating** works from the task itself, so you don't need to find it in Recurring Tasks: open any copy and tap **Stop repeating…** under **Repeats**, or long-press it in Tasks or on Home. It asks first. No more copies are made, and the upcoming copies you haven't started are removed, even ones you edited. Today's copy (or the one you stopped it from), anything started or finished, and the history stay. Pick **Stop and delete this one too** to clear that copy as well. Deleting a repeating task also offers **Delete and stop repeating**; **Delete just this one** leaves the rest coming, because the week's copies are made ahead.
 
 ## Notifications
 

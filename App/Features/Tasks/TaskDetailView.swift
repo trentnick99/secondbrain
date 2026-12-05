@@ -18,6 +18,7 @@ struct TaskDetailView: View {
     @State private var calendarMessage: String?
     @State private var showSeries = false
     @State private var showDelegate = false
+    @State private var confirmStop = false
 
     var body: some View {
         Form {
@@ -71,14 +72,33 @@ struct TaskDetailView: View {
             }
         }
         .confirmationDialog("Delete this task permanently?", isPresented: $confirmDelete, titleVisibility: .visible) {
-            Button("Delete", role: .destructive) {
-                PhotoStore.deleteAll(for: task.id)
-                TaskActions.delete(task, in: context)
-                dismiss()
+            if let series = RecurrenceService.activeSeries(of: task, in: context) {
+                Button("Delete and stop repeating", role: .destructive) { stopRepeating(series, deletingThisOne: true) }
+                Button("Delete just this one", role: .destructive) {
+                    PhotoStore.deleteAll(for: task.id)
+                    TaskActions.delete(task, in: context)
+                    dismiss()
+                }
+            } else {
+                Button("Delete", role: .destructive) {
+                    PhotoStore.deleteAll(for: task.id)
+                    TaskActions.delete(task, in: context)
+                    dismiss()
+                }
             }
             Button("Archive instead") { TaskActions.archive(task, in: context) }
         } message: {
-            Text("Archiving keeps the history. Deleting can't be undone.")
+            Text(RecurrenceService.activeSeries(of: task, in: context) == nil
+                 ? "Archiving keeps the history. Deleting can't be undone."
+                 : "This one repeats. Deleting just this one leaves the rest coming. Archiving keeps the history; deleting can't be undone.")
+        }
+        .confirmationDialog("Stop repeating “\(task.title)”?", isPresented: $confirmStop, titleVisibility: .visible) {
+            if let series = RecurrenceService.activeSeries(of: task, in: context) {
+                Button("Stop repeating") { stopRepeating(series, deletingThisOne: false) }
+                Button("Stop and delete this one too", role: .destructive) { stopRepeating(series, deletingThisOne: true) }
+            }
+        } message: {
+            Text("No more copies are made, and the upcoming ones you haven't started are removed. Finished ones and their history are kept.")
         }
         .alert("Calendar", isPresented: Binding(get: { calendarMessage != nil }, set: { if !$0 { calendarMessage = nil } })) {
             Button("OK", role: .cancel) {}
@@ -157,10 +177,16 @@ struct TaskDetailView: View {
                     showSeries = true
                 } label: {
                     LabeledContent {
-                        Text(series.summary()).foregroundStyle(.secondary)
+                        Text(series.isDiscontinued ? "Stopped" : series.summary()).foregroundStyle(.secondary)
                     } label: {
                         Label("Repeats", systemImage: "repeat")
                     }
+                }
+                if !series.isDiscontinued {
+                    Button(role: .destructive) { confirmStop = true } label: {
+                        Label("Stop repeating…", systemImage: "repeat.circle")
+                    }
+                    .accessibilityIdentifier("taskStopRepeating")
                 }
             }
         } header: {
@@ -368,5 +394,15 @@ struct TaskDetailView: View {
         item.task = task
         newSubtask = ""
         TaskActions.touch(task, in: context)
+    }
+
+    private func stopRepeating(_ series: RecurrenceSeries, deletingThisOne: Bool) {
+        RecurrenceService.stop(series, keeping: task.id, in: context)
+        NotificationService.shared.requestResync()
+        if deletingThisOne {
+            PhotoStore.deleteAll(for: task.id)
+            TaskActions.delete(task, in: context)
+            dismiss()
+        }
     }
 }

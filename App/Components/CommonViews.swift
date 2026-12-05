@@ -95,6 +95,11 @@ struct TaskQuickMenu: View {
             Button {
                 if !TaskActions.toggleFocus(task, in: context) { router.showToast("You already have 3 priorities today") }
             } label: { Label("Toggle Top 3", systemImage: "star") }
+            if RecurrenceService.activeSeries(of: task, in: context) != nil {
+                Button(role: .destructive) { router.stopRepeatingTask = task.id } label: {
+                    Label("Stop Repeating…", systemImage: "repeat.circle")
+                }
+            }
         } else {
             Button { TaskActions.reopen(task, in: context) } label: { Label("Reopen", systemImage: "arrow.uturn.backward") }
         }

@@ -157,6 +157,30 @@ enum RecurrenceService {
         TaskActions.save(context)
     }
 
+    /// Stops a repeating task from the task itself: no more copies are made, and upcoming copies you
+    /// haven't started are removed, even ones you edited. Today's, started, finished and past ones stay.
+    /// `keeping` is the copy you stopped it from, which stays. Returns how many upcoming copies were removed.
+    @discardableResult
+    static func stop(_ series: RecurrenceSeries, keeping: UUID? = nil, in context: ModelContext, now: Date = Date(),
+                     calendar: Calendar = .current) -> Int {
+        series.isDiscontinued = true
+        series.updatedAt = now
+        let tomorrow = calendar.date(byAdding: .day, value: 1, to: calendar.startOfDay(for: now)) ?? now
+        var removed = 0
+        for task in occurrences(of: series, in: context) where task.id != keeping && task.status == .notStarted && (task.dueDate ?? .distantPast) >= tomorrow {
+            context.delete(task)
+            removed += 1
+        }
+        TaskActions.save(context)
+        return removed
+    }
+
+    /// The repeating series a task belongs to, if it's still repeating.
+    static func activeSeries(of task: TaskItem, in context: ModelContext) -> RecurrenceSeries? {
+        guard let id = task.seriesID, let series = series(with: id, in: context), !series.isDiscontinued else { return nil }
+        return series
+    }
+
     /// Applies template edits to upcoming open occurrences.
     static func applyEdits(_ series: RecurrenceSeries, in context: ModelContext) {
         series.updatedAt = Date()

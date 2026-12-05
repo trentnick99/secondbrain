@@ -11,6 +11,9 @@ struct TaskInteractions: ViewModifier {
     @State private var showReschedule = false
     @State private var showDelegate = false
     @State private var confirmDelete = false
+    @State private var confirmStop = false
+
+    private var repeating: RecurrenceSeries? { RecurrenceService.activeSeries(of: task, in: context) }
 
     func body(content: Content) -> some View {
         content
@@ -47,14 +50,44 @@ struct TaskInteractions: ViewModifier {
             }
             .sheet(isPresented: $showDelegate) { DelegateSheet(task: task) }
             .confirmationDialog("Delete this task permanently?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Delete", role: .destructive) {
-                    PhotoStore.deleteAll(for: task.id)
-                    TaskActions.delete(task, in: context)
+                if let series = repeating {
+                    Button("Delete and stop repeating", role: .destructive) {
+                        stop(series, deletingThisOne: true)
+                    }
+                    Button("Delete just this one", role: .destructive) {
+                        PhotoStore.deleteAll(for: task.id)
+                        TaskActions.delete(task, in: context)
+                    }
+                } else {
+                    Button("Delete", role: .destructive) {
+                        PhotoStore.deleteAll(for: task.id)
+                        TaskActions.delete(task, in: context)
+                    }
                 }
                 Button("Archive instead") { TaskActions.archive(task, in: context) }
             } message: {
-                Text("Archiving keeps it in your history. Deleting can't be undone.")
+                Text(repeating == nil
+                     ? "Archiving keeps it in your history. Deleting can't be undone."
+                     : "This one repeats. Deleting just this one leaves the rest coming. Archiving keeps it in your history; deleting can't be undone.")
             }
+            .confirmationDialog("Stop repeating “\(task.title)”?", isPresented: $confirmStop, titleVisibility: .visible) {
+                if let series = repeating {
+                    Button("Stop repeating") { stop(series, deletingThisOne: false) }
+                    Button("Stop and delete this one too", role: .destructive) { stop(series, deletingThisOne: true) }
+                }
+            } message: {
+                Text("No more copies are made, and the upcoming ones you haven't started are removed. Finished ones and their history are kept.")
+            }
+    }
+
+    private func stop(_ series: RecurrenceSeries, deletingThisOne: Bool) {
+        RecurrenceService.stop(series, keeping: task.id, in: context)
+        if deletingThisOne {
+            PhotoStore.deleteAll(for: task.id)
+            TaskActions.delete(task, in: context)
+        }
+        NotificationService.shared.requestResync()
+        router.showToast(deletingThisOne ? "Stopped repeating and deleted" : "Stopped repeating")
     }
 
     @ViewBuilder
@@ -99,6 +132,9 @@ struct TaskInteractions: ViewModifier {
         Button { TaskActions.duplicate(task, in: context) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
         if task.status != .archived {
             Button { TaskActions.archive(task, in: context) } label: { Label("Archive", systemImage: "archivebox") }
+        }
+        if repeating != nil {
+            Button(role: .destructive) { confirmStop = true } label: { Label("Stop Repeating…", systemImage: "repeat.circle") }
         }
         Button(role: .destructive) { confirmDelete = true } label: { Label("Delete…", systemImage: "trash") }
     }
@@ -188,5 +224,43 @@ struct RescheduleSheet: View {
             .first { (2...6).contains(cal.component(.weekday, from: $0)) } ?? nextWeek
         return [QuickDay(label: "Today", date: today), QuickDay(label: "Tomorrow", date: add(1)),
                 QuickDay(label: "In 2 days", date: add(2)), QuickDay(label: "Next week", date: nextWeekWorkday)]
+    }
+}
+
+/// Asks "Stop repeating?" for the task Home's long-press menu picked. Lives on the root view so the
+/// question survives the menu closing.
+struct StopRepeatingDialog: ViewModifier {
+    @Environment(\.modelContext) private var context
+    @Environment(AppRouter.self) private var router
+
+    private var task: TaskItem? {
+        guard let id = router.stopRepeatingTask else { return nil }
+        return TaskActions.task(with: id, in: context)
+    }
+
+    func body(content: Content) -> some View {
+        content.confirmationDialog(
+            "Stop repeating “\(task?.title ?? "this task")”?",
+            isPresented: Binding(get: { router.stopRepeatingTask != nil }, set: { if !$0 { router.stopRepeatingTask = nil } }),
+            titleVisibility: .visible
+        ) {
+            if let task, let series = RecurrenceService.activeSeries(of: task, in: context) {
+                Button("Stop repeating") { stop(series, task: task, deletingThisOne: false) }
+                Button("Stop and delete this one too", role: .destructive) { stop(series, task: task, deletingThisOne: true) }
+            }
+        } message: {
+            Text("No more copies are made, and the upcoming ones you haven't started are removed. Finished ones and their history are kept.")
+        }
+    }
+
+    private func stop(_ series: RecurrenceSeries, task: TaskItem, deletingThisOne: Bool) {
+        RecurrenceService.stop(series, keeping: task.id, in: context)
+        if deletingThisOne {
+            PhotoStore.deleteAll(for: task.id)
+            TaskActions.delete(task, in: context)
+        }
+        NotificationService.shared.requestResync()
+        router.stopRepeatingTask = nil
+        router.showToast(deletingThisOne ? "Stopped repeating and deleted" : "Stopped repeating")
     }
 }

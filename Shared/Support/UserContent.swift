@@ -106,6 +106,7 @@ enum UserContent {
         SettingsKey.notifyOverdue: .fillIfMissing,
         SettingsKey.notifyBriefing: .fillIfMissing,
         SettingsKey.closeOutReminder: .fillIfMissing,
+        SettingsKey.importDueToday: .fillIfMissing,
         SettingsKey.overdueGraceMinutes: .fillIfMissing,
         SettingsKey.hidePreviews: .fillIfMissing,
         SettingsKey.showBadge: .fillIfMissing,

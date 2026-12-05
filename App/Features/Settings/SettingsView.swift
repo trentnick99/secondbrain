@@ -30,6 +30,7 @@ struct SettingsView: View {
     @AppStorage(SettingsKey.showBadge, store: AppGroup.defaults) private var showBadge = true
     @AppStorage(SettingsKey.appLockEnabled, store: AppGroup.defaults) private var appLockEnabled = false
     @AppStorage(SettingsKey.smartSuggestions, store: AppGroup.defaults) private var smartSuggestions = true
+    @AppStorage(SettingsKey.importDueToday, store: AppGroup.defaults) private var importDueToday = false
     @AppStorage(SettingsKey.calendarEnabled, store: AppGroup.defaults) private var calendarEnabled = false
     @AppStorage(SettingsKey.iCloudSync, store: AppGroup.defaults) private var iCloudSync = false
     @AppStorage(SettingsKey.autoBackup, store: AppGroup.defaults) private var autoBackup = true
@@ -60,6 +61,7 @@ struct SettingsView: View {
             notificationSection
             privacySection
             intelligenceSection
+            importSection
             calendarSection
             storeSection
             displaySection
@@ -258,6 +260,17 @@ struct SettingsView: View {
             Text("Display")
         } footer: {
             Text("Standards, the Huddle, the Season planner, Store terms and other tools are in More tools on Home.")
+        }
+    }
+
+    private var importSection: some View {
+        Section {
+            Toggle("Imported notes are due today", isOn: $importDueToday)
+                .accessibilityIdentifier("settingsImportDueToday")
+        } header: {
+            Text("Importing notes")
+        } footer: {
+            Text("When you import a set of notes, items without a date of their own are due by the end of today. Items with a date, or that repeat, keep theirs. You can also switch this on the review screen before adding.")
         }
     }
 

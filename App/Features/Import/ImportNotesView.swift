@@ -17,6 +17,7 @@ struct ImportNotesView: View {
     @Environment(AppRouter.self) private var router
     @Query(sort: \Associate.name) private var associates: [Associate]
     @AppStorage(SettingsKey.userRole, store: AppGroup.defaults) private var roleJSON = ""
+    @AppStorage(SettingsKey.importDueToday, store: AppGroup.defaults) private var dueToday = false
 
     @State private var text: String
     @State private var result: NoteImport?
@@ -272,6 +273,10 @@ struct ImportNotesView: View {
                 }
             }
             Section {
+                Toggle(isOn: $dueToday) {
+                    Label("Due today if no date", systemImage: "calendar.badge.clock")
+                }
+                .accessibilityIdentifier("importDueTodayToggle")
                 Toggle("Also save the original as a note", isOn: $saveOriginal)
                 Button {
                     save(chosen, result: result)
@@ -284,7 +289,9 @@ struct ImportNotesView: View {
                 .disabled(chosen.isEmpty && !saveOriginal)
                 .accessibilityIdentifier("importAddButton")
             } footer: {
-                Text("Dates are read only when the notes state them, relative to today. Check them before adding.")
+                Text(dueToday
+                     ? "Items without a date are due by the end of today. Dates the notes state are kept; check them before adding."
+                     : "Dates are read only when the notes state them, relative to today. Check them before adding.")
             }
         }
     }
@@ -307,6 +314,9 @@ struct ImportNotesView: View {
                 HStack(spacing: 6) {
                     if let due = item.parsed.dueDate {
                         chip(RelativeDateText.dayLabel(for: due, now: Date(), calendar: .current), "calendar", Theme.accent)
+                    } else if dueToday && CaptureDraft(parsed: item.parsed).isUndatedTask {
+                        chip("Today", "calendar.badge.clock", Theme.warning)
+                            .accessibilityIdentifier("importDueTodayChip")
                     }
                     if let area = item.filingArea {
                         chip(StoreAreas.shortName(area), item.isTotalStore ? "building.2" : "square.grid.2x2", Theme.purple)
@@ -334,6 +344,7 @@ struct ImportNotesView: View {
         let stamp = Date().formatted(date: .abbreviated, time: .omitted)
         for item in items {
             var draft = CaptureDraft(parsed: item.parsed)
+            if dueToday { draft.makeDueTodayIfUndated() }
             let title = (titles[item.id] ?? item.parsed.title).trimmingCharacters(in: .whitespacesAndNewlines)
             draft.title = title.isEmpty ? item.text : title
             draft.details = ([draft.details, "From: \(source) (imported \(stamp))"].filter { !$0.isEmpty }).joined(separator: "\n")
