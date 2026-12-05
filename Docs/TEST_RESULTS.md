@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-05 (build 33: check-in, Plan the day, timeline, templates, Siri)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 241 / 241, adding 6: checking in marks pieces done or behind (ignoring pieces not assigned; close-out starts from it and clears behind), Plan the day (last time, starred key tasks nobody has, then the job's least-used key tasks; nobody with an assignment or called off is touched), the coverage timeline (rounded span, lunches off the floor, thinnest hour), day templates by job (last time's match first, blocks only replace when asked), Siri answers (who's on a task or an area now, names and first names, two people with one first name, called-off left out, what's going on now or next), and older plans still open |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 47468943665, adding the check-in reminder (your time, not when past, checked in within the hour or closed out; 6:00 PM until picked) and templates saved and cleared |
+| **SecondBrainUITests** | ✅ 31 / 31 on the first try (run 47468943665, Apple silicon), adding: a check-in marking one piece done and one behind, Heads up and the row showing it; adding someone with a job and Plan the day suggesting Zone because it's starred and nobody has it, the coverage timeline, and saving then finding a template |
+| Signed release + TestFlight upload | ✅ **Build 33 uploaded** (run 47475430532). Build 32's run (47470447029) stalled in Apple's upload step until its 60-minute limit |
+| On-device checks still to do | "Hey Siri, what's going on in Coach Spark", "who's on Zone in Coach Spark", "give Tasha a task in Coach Spark"; a check-in from the Watch; the check-in reminder at your time; apply a saved template on another day |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-04 (build 31: heads up, suggestions, copy, week, all teams, widget, reminder, PDF)
 
 | Suite | Result |
