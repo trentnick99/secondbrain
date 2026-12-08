@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-08 (build 35: No date? Due today in Capture)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 241 / 241 (no engine changes) |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 48132160426, adding: a date cleared in Adjust stays cleared, and the setting off or on decides whether an undated capture is due today |
+| **SecondBrainUITests** | ✅ 34 / 34 on the first try (run 48132160426, Apple silicon), adding: Capture shows **No date? Due today** when there's no date, saving with it on puts the item on Tasks › Today, and the next capture shows it still on. UI tests now start with the setting off |
+| Signed release + TestFlight upload | ✅ **Build 35 uploaded** (run 48142102531) |
+| On-device checks still to do | Capture something with no date with the switch on and see it on Today; check Siri capture follows the setting |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-05 (build 34: stop repeating, Home notes, due today for imports)
 
 | Suite | Result |
