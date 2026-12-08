@@ -35,6 +35,7 @@ struct SecondBrainApp: App {
             }
             AppGroup.defaults.removeObject(forKey: SettingsKey.plannerTeams)   // teams follow the test's role
             AppGroup.defaults.removeObject(forKey: SettingsKey.teamPlans)      // each test starts from the sample day
+            AppGroup.defaults.removeObject(forKey: SettingsKey.importDueToday) // "No date? Due today" starts off
             if ProcessInfo.processInfo.arguments.contains("-sampleData") {
                 SampleData.load(into: PersistenceController.shared.mainContext)
             }

@@ -58,10 +58,10 @@ struct SettingsView: View {
     private var form: some View {
         Form {
             shiftSection
+            importSection
             notificationSection
             privacySection
             intelligenceSection
-            importSection
             calendarSection
             storeSection
             displaySection
@@ -265,12 +265,12 @@ struct SettingsView: View {
 
     private var importSection: some View {
         Section {
-            Toggle("Imported notes are due today", isOn: $importDueToday)
+            Toggle("No date? Due today", isOn: $importDueToday)
                 .accessibilityIdentifier("settingsImportDueToday")
         } header: {
-            Text("Importing notes")
+            Text("Capture & import")
         } footer: {
-            Text("When you import a set of notes, items without a date of their own are due by the end of today. Items with a date, or that repeat, keep theirs. You can also switch this on the review screen before adding.")
+            Text("Anything you capture or import without a date of its own is due by the end of today, so it shows on Today. That covers Capture's Save button, Siri, Import notes and tasks found in a note. Items with a date, or that repeat, keep theirs, and notes and ideas stay notes. The Inbox button still saves exactly what you typed, with no date, to sort later.")
         }
     }
 

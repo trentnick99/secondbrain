@@ -226,7 +226,7 @@ struct CommitmentSuggestionsSheet: View {
     private func create() {
         var count = 0
         for s in suggestions where selected.contains(s.id) {
-            if case .task(let task)? = CaptureSaver.save(CaptureDraft(parsed: s.parsed), in: context) {
+            if case .task(let task)? = CaptureSaver.save(CaptureDraft(parsed: s.parsed).applyingDueTodaySetting(), in: context) {
                 var links = note.linkedTasks ?? []
                 links.append(task)
                 note.linkedTasks = links

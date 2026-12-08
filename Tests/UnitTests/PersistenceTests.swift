@@ -111,6 +111,14 @@ final class PersistenceTests: XCTestCase {
         var repeating = CaptureDraft()
         repeating.recurrence = .daily
         XCTAssertFalse(repeating.makeDueTodayIfUndated(), "A repeating item keeps its own schedule")
+        var cleared = CaptureDraft()
+        cleared.title = "Order tape"
+        cleared.locked.insert(.due)
+        XCTAssertFalse(cleared.makeDueTodayIfUndated(), "A date you cleared on purpose stays cleared")
+        var captured = CaptureDraft()
+        captured.title = "Order tape"
+        XCTAssertNil(captured.applyingDueTodaySetting(false).dueDate, "Off: no date")
+        XCTAssertNotNil(captured.applyingDueTodaySetting(true).dueDate, "On: due today")
     }
 
     // MARK: Season Planner

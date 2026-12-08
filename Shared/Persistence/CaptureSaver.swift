@@ -38,13 +38,22 @@ struct CaptureDraft: Equatable {
 
     init() {}
 
-    /// Whether "due today" would apply: a task-like item with no date and no repeat of its own.
-    var isUndatedTask: Bool {
-        dueDate == nil && recurrence == nil && ![.note, .meetingNote, .idea].contains(kind)
+    /// This draft as it will be saved: due today when "No date? Due today" is on and it has no date.
+    func applyingDueTodaySetting(_ on: Bool = AppGroup.defaults.bool(forKey: SettingsKey.importDueToday)) -> CaptureDraft {
+        var copy = self
+        if on { copy.makeDueTodayIfUndated() }
+        return copy
     }
 
-    /// For imported notes with "Due today if no date" on: makes an undated item due today (all day, so it's
-    /// due by the end of the day). Items with a date or a repeat keep theirs. Returns whether it changed.
+    /// Whether "due today" would apply: a task-like item with no date and no repeat of its own, whose date
+    /// you haven't cleared on purpose.
+    var isUndatedTask: Bool {
+        dueDate == nil && recurrence == nil && !locked.contains(.due) && ![.note, .meetingNote, .idea].contains(kind)
+    }
+
+    /// With "No date? Due today" on (Capture, Import notes, Siri, Found in this note): makes an undated item
+    /// due today (all day, so it's due by the end of the day). Items with a date or a repeat keep theirs.
+    /// Returns whether it changed.
     @discardableResult
     mutating func makeDueTodayIfUndated(now: Date = Date(), calendar: Calendar = .current) -> Bool {
         guard isUndatedTask else { return false }

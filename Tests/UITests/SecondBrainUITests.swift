@@ -46,6 +46,39 @@ final class SecondBrainUITests: XCTestCase {
         XCTAssertTrue(element(containing: "Dana").waitForExistence(timeout: 10))
     }
 
+    func testCaptureWithNoDateCanBeDueToday() throws {
+        tapTool("capture")
+        XCTAssertTrue(captureField.waitForExistence(timeout: 3))
+        captureField.tap()
+        captureField.typeText("Face the cereal aisle")
+        let toggle = app.switches["captureDueTodayToggle"].firstMatch
+        XCTAssertTrue(toggle.waitForExistence(timeout: 5), "The switch is right on Capture when there's no date")
+        let knob = toggle.switches.firstMatch
+        (knob.exists ? knob : toggle).tap()
+        if toggle.value as? String != "1" {
+            toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.93, dy: 0.5)).tap()
+        }
+        XCTAssertEqual(toggle.value as? String, "1")
+        app.buttons["captureSaveButton"].tap()
+        app.tabBars.buttons["Tasks"].tap()
+        // The chip reads "Today 5" when there's work due.
+        let today = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Today")).firstMatch
+        XCTAssertTrue(today.waitForExistence(timeout: 5))
+        today.tap()
+        XCTAssertTrue(scrollTo(element(containing: "Face the cereal aisle")), "It's on Today")
+
+        // It stays on: the next undated capture shows the switch already on.
+        let plus = app.buttons["quickCaptureButton"].firstMatch
+        XCTAssertTrue(plus.waitForExistence(timeout: 5))
+        plus.tap()
+        XCTAssertTrue(captureField.waitForExistence(timeout: 3))
+        captureField.tap()
+        captureField.typeText("Check the endcaps")
+        let again = app.switches["captureDueTodayToggle"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        XCTAssertEqual(again.value as? String, "1")
+    }
+
     func testAnUrgentCaptureIsDueTodayAndSaysWhy() throws {
         XCTAssertFalse(app.tabBars.buttons["Matrix"].exists, "The Matrix tab is gone")
         tapTool("capture")

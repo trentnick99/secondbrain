@@ -152,7 +152,7 @@ enum IntentCapture {
         let context = PersistenceController.shared.mainContext
         let known = TaskActions.associates(in: context).filter { !$0.isArchived }.map(\.name)
         let parsed = NaturalLanguageParser().parse(trimmed, context: AppSettings.captureContext(knownAssociates: known))
-        let draft = CaptureDraft(parsed: parsed)
+        let draft = CaptureDraft(parsed: parsed).applyingDueTodaySetting()
         if draft.needsReview {
             CaptureSaver.saveToInbox(trimmed, in: context)
             let reason = draft.ambiguities.first?.message ?? "a detail needs checking"

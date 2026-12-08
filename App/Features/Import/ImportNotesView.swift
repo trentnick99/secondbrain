@@ -344,7 +344,7 @@ struct ImportNotesView: View {
         let stamp = Date().formatted(date: .abbreviated, time: .omitted)
         for item in items {
             var draft = CaptureDraft(parsed: item.parsed)
-            if dueToday { draft.makeDueTodayIfUndated() }
+            draft = draft.applyingDueTodaySetting(dueToday)
             let title = (titles[item.id] ?? item.parsed.title).trimmingCharacters(in: .whitespacesAndNewlines)
             draft.title = title.isEmpty ? item.text : title
             draft.details = ([draft.details, "From: \(source) (imported \(stamp))"].filter { !$0.isEmpty }).joined(separator: "\n")

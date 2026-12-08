@@ -17,6 +17,9 @@ struct QuickCaptureView: View {
 
     @State private var text = ""
     @State private var draft = CaptureDraft()
+    @AppStorage(SettingsKey.importDueToday, store: AppGroup.defaults) private var dueToday = false
+    /// What Save will store: undated tasks are due today when that setting is on.
+    private var finalDraft: CaptureDraft { draft.applyingDueTodaySetting(dueToday) }
     @State private var speech = SpeechCaptureService()
     @State private var textBeforeDictation = ""
     @State private var showAdjust = false
@@ -38,7 +41,17 @@ struct QuickCaptureView: View {
                     kindChips
                     if !pendingPhotos.isEmpty { photoStatus }
                     if !draft.isEmpty {
-                        InterpretationCard(draft: draft, onAdjust: { showAdjust = true })
+                        InterpretationCard(draft: finalDraft, onAdjust: { showAdjust = true })
+                        if draft.isUndatedTask {
+                            Toggle(isOn: $dueToday) {
+                                Label("No date? Due today", systemImage: "calendar.badge.clock")
+                                    .font(.subheadline)
+                            }
+                            .tint(Theme.accent)
+                            .padding(.horizontal, 4)
+                            .accessibilityIdentifier("captureDueTodayToggle")
+                            .accessibilityHint("Saves anything without a date as due today. Stays on until you turn it off.")
+                        }
                         if draft.needsReview { ambiguityList }
                     } else {
                         examples
@@ -288,7 +301,7 @@ struct QuickCaptureView: View {
     private func save() {
         guard !draft.isEmpty else { return }
         speech.reset()
-        if let result = CaptureSaver.save(draft, in: context) {
+        if let result = CaptureSaver.save(finalDraft, in: context) {
             saveTrigger += 1
             var message = result.confirmation
             switch result {
