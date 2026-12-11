@@ -40,9 +40,30 @@ struct TaskRowView: View {
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        // The row is read as one item, so the circle's action isn't reachable on its own with VoiceOver.
+        // These put Complete and Next shift in the rotor's Actions wherever a task row shows.
+        .accessibilityAction(named: task.isCompleted ? "Mark not done" : "Mark complete") { toggleComplete() }
+        .accessibilityAction(named: "Next shift") { moveToNextShift() }
     }
 
     private var urgency: Color? { TaskUrgency.color(for: task) }
+
+    private func toggleComplete() {
+        if task.isCompleted {
+            TaskActions.reopen(task, in: context)
+        } else {
+            UndoableAction.complete(task, in: context)
+        }
+    }
+
+    /// Your next shift (Tomorrow when that's your next shift), with Undo.
+    private func moveToNextShift() {
+        guard task.isOpen else { return }
+        let choices = TaskActions.pushChoices(for: task)
+        guard let choice = choices.first(where: { $0.kind == .nextShift }) ?? choices.first(where: { $0.kind == .tomorrow })
+        else { return }
+        UndoableAction.push(task, to: choice, in: context)
+    }
 
     @ViewBuilder
     private var metaLine: some View {

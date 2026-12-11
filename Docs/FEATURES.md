@@ -11,7 +11,7 @@
 | 5. Schedule a reminder | "Call the electrician tomorrow at 2:30pm", or set it in the task's **Reminder** field | A local notification is scheduled for 2:30 PM |
 | 6. Receive a notification | — | The banner arrives even if the app is closed. Long-press for **Mark Complete / Snooze 15 Minutes / Snooze 1 Hour / Tomorrow Morning / Open Task**. |
 | 7. Complete a responsibility | Tap the circle on any row, swipe right, or use the widget checkbox | It's marked complete and logged. For a follow-up, the associate's history shows it resolved. |
-| 8. Review the weekly task planner | Home › calendar icon › **Week** | Seven days (your week start, Saturday by default) with a count per day (red when something urgent is due). Drag tasks between days. |
+| 8. Review your week in My day and week | Home › calendar icon › **Week** | Seven days (your week start, Saturday by default) with a count per day (red when something urgent is due). Drag tasks between days. |
 | 9. Use End My Shift | Home › **End My Shift** | Shows completed, unfinished, overdue, open commitments, unconfirmed hand-offs, upcoming deadlines and suggested priorities for tomorrow |
 | 10. Carry unfinished tasks into your next shift | **Carry all to next shift** (at the top), or per item swipe right for **Done**, left for **Next shift**, or tap ⋯ for **Pick a date** | They move to your next scheduled shift, skipping days off. Each item keeps its time of day and reminder offset, and postponements are counted. Starred suggestions become that shift's top 3. Nothing is discarded. |
 
@@ -114,14 +114,15 @@ Home shows only what needs you right now, so it fits on about one screen:
 
 - **Header:** a greeting ("Good morning"), the date, your shift and fiscal week, one line of counts ("4 due · **3 overdue** · 1 follow-up · 1 of 8 done"), and **End My Shift**. Home keeps its clock current: it refreshes every minute, when you come back to the app, and at midnight.
 - **One status line**, only when it applies: severe weather, **Off duty**, or **Now: [block] · until [time]** from your shift plan.
-- **Toolbar:** the task planner on the left and Settings on the right.
-- **Four tools:** **Capture**, **Floor walk**, **Huddle** and **More tools**. More tools holds everything else: Task, Follow-up, Note, Reminder, Standards, Shift timeline, Walk notes, Import notes, Team lead lists, Task planner, Season planner, Weekly review and Store terms.
+- **Toolbar:** **My day and week** (your own tasks) on the left and Settings on the right.
+- **Main button:** **Capture** most of the time. From 90 minutes before your shift ends until three hours after, **End My Shift** becomes the main button and Capture moves below it.
+- **Four tools:** **Capture**, **Floor walk**, **Huddle** and **More tools**. More tools holds everything else: Task, Follow-up, Note, Reminder, Standards, Shift timeline, Walk notes, Import notes, Team lead lists, My day and week, Season planner, Weekly review and Store terms.
 - **Today's top 3** (or suggestions).
 - **Next up:** the next five things that need you, overdue first, then urgent work (including urgent items with no date), the rest due today and follow-ups, without repeating your top 3. **See all** opens Tasks › Today, and **To sort** opens the Inbox when it has items.
 - **Pinned notes**, up to three, when you've pinned any. **See all** opens Notes. Long-press one to **Unpin from Home** (it stays in Notes) or **Delete Note…** (it asks first).
 - At large text sizes, the tools stack in one column.
 
-Everything else has a home of its own: reminders and later tasks are in **Tasks › Upcoming**, your area's work in **Tasks › My area**, the week in the **task planner**, finished work in **Tasks › Completed**, and season events in the **Season planner**.
+Everything else has a home of its own: reminders and later tasks are in **Tasks › Upcoming**, your area's work in **Tasks › My area**, the week in **My day and week**, finished work in **Tasks › Completed**, and season events in the **Season planner**.
 
 - **Start your shift:** from an hour before your shift until three hours in, a card shows last shift's **Notes for tomorrow** and four steps: **Plan who's on what**, **Pick today's top 3**, **Hold the huddle** and **Walk the floor**. Steps tick themselves when the app can tell, or tick one yourself; tapping a step opens it. Hide it for today from ⋯, or turn it off in **Settings › Display**.
 
@@ -297,9 +298,9 @@ Plan who's working and who's on what, a day at a time, for each of your teams. P
 - **Week view:** **More › Week view** shows the next seven days for each team: how many are working, call-offs, **Short** when a day has fewer than about 80% of the team's usual people, and days not planned yet. Tap one to plan it.
 - **All teams today:** with more than one team, **More › All teams today** shows each team's headcount, call-offs, the first thing to look at and whether it's closed out. Tap a team to go to it.
 - **Lock Screen, Home Screen and Watch:** add the **Planner now** widget to see the time block going on (or next) and who's on what; it moves on by itself as blocks change. The Apple Watch app shows the same at the top.
-- **Plan the day:** **More › Plan the day…** suggests an assignment for everyone working without one: first what they had last time, then any starred key task nobody has (to someone with that job who's done it most, then whoever has least), then key tasks from their job, spread around. Each shows why ("Same as last time", "Covers Zone"). Change or untick any before **Give**; people who already have an assignment aren't changed. Runs on the iPhone; no AI.
-- **Check in on the team:** mid-shift, **Check in on the team** (above Close out, or in More). Tap a piece once for done (✓), again for behind (!), again to clear. Rows show "1 of 3 done · Pull behind", and behind pieces show in Heads up so you can move people while there's time. The close-out starts from what you marked. On the Apple Watch, **Check in** does the same, a tap at a time. A **mid-shift check-in reminder** can nudge you at a time you pick (Settings › Notifications; off until you turn it on, and skipped if you checked in within the hour).
-- **Coverage timeline:** **More › Coverage timeline** shows a bar for each person across the day with their lunch, how many are on the floor each hour, and the thinnest hour.
+- **Plan the day:** the **Plan the day** button (in the row of buttons under Heads up) suggests an assignment for everyone working without one: first what they had last time, then any starred key task nobody has (to someone with that job who's done it most, then whoever has least), then key tasks from their job, spread around. Each shows why ("Same as last time", "Covers Zone"). Change or untick any before **Give**; people who already have an assignment aren't changed. Runs on the iPhone; no AI.
+- **Check in on the team:** mid-shift, tap **Check in** in the row of buttons under Heads up. Tap a piece once for done (✓), again for behind (!), again to clear. Rows show "1 of 3 done · Pull behind", and behind pieces show in Heads up so you can move people while there's time. The close-out starts from what you marked. On the Apple Watch, **Check in** does the same, a tap at a time. A **mid-shift check-in reminder** can nudge you at a time you pick (Settings › Notifications; off until you turn it on, and skipped if you checked in within the hour).
+- **Coverage timeline:** the **Timeline** button under Heads up shows a bar for each person across the day with their lunch, how many are on the floor each hour, and the thinnest hour.
 - **Day templates:** **More › Templates › Save as a template…** keeps the day's time blocks and the assignments by job under a name like "Truck day". **Apply a template…** adds them to another day: assignments go to people working without one with that job (someone who had one of them last time gets that one), and the time blocks are added if the day has none, or replace its blocks if you choose. Swipe to delete a template.
 - **Close out the day:** at the end of the shift, tap **Close out the day** and tap what each person finished (or **All done**). Rows then show **All done** or **Not finished: …**. What's left can carry to the next day's plan and, if you like, to your tasks (due the next day). You can change a close-out later; work you now mark done is taken back from the next day if it's still waiting, and nothing is carried twice.
 - **Left from earlier:** carried work waits at the top of the next day's plan. Tap one to give it to someone (it's added to their assignment), or **It's handled, take it off**. It only leaves the list when you say so.
@@ -319,7 +320,7 @@ Plan who's working and who's on what, a day at a time, for each of your teams. P
 
 ## Planning
 
-The task planner (Home's calendar icon, or **More tools › Task planner**) plans your own tasks; the **Planner tab** plans your teams.
+**My day and week** (Home's calendar icon, or **More tools › My day and week**) plans your own tasks; the **Planner tab** plans your teams. It used to be called the task planner.
 
 - **Daily planner:** a day strip (yesterday through +6 days). Choose **three main priorities**, with ranked suggestions (★). Sections for overdue, due, follow-ups, recurring, upcoming reminders, calendar events (optional) and completed.
 - **Weekly planner:** seven days from your chosen week start, with a count of what's due each day (red when something urgent is due), plus completed and event counts. Drag a task onto another day, or long-press › Move to. Also lists unfinished work from earlier, outstanding associate requests and operational issues.

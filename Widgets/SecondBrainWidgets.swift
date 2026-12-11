@@ -167,17 +167,20 @@ private struct LargeView: View {
 }
 
 /// A row with an interactive checkbox that completes the task without opening the app.
+/// Both buttons are toggles so the system shows them checked the moment they're tapped, before the
+/// timeline reloads. Each has a 44 pt tap area; negative padding keeps the rows compact in a medium widget.
 private struct WidgetTaskRow: View {
     let item: WidgetEntry.Item
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
-            Button(intent: CompleteTaskIntent(taskID: item.id)) {
-                Image(systemName: "circle")
-                    .font(.body)
-                    .foregroundStyle(item.isOverdue ? Theme.danger : item.isUrgent ? Theme.warning : .secondary)
+            Toggle(isOn: false, intent: CompleteTaskIntent(taskID: item.id)) {
+                Text("Complete \(item.title)")
             }
-            .buttonStyle(.plain)
+            .toggleStyle(WidgetTapTargetStyle(offImage: "circle", onImage: "checkmark.circle.fill",
+                                              offTint: item.isOverdue ? Theme.danger : item.isUrgent ? Theme.warning : .secondary,
+                                              font: .body))
+            .zIndex(1)
             .accessibilityLabel("Complete \(item.title)")
             Link(destination: DeepLink.task(item.id)) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -188,14 +191,34 @@ private struct WidgetTaskRow: View {
                 }
             }
             Spacer(minLength: 4)
-            Button(intent: MoveToNextShiftIntent(taskID: item.id)) {
-                Image(systemName: "arrow.uturn.forward")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+            Toggle(isOn: false, intent: MoveToNextShiftIntent(taskID: item.id)) {
+                Text("Move \(item.title) to next shift")
             }
-            .buttonStyle(.plain)
+            .toggleStyle(WidgetTapTargetStyle(offImage: "arrow.uturn.forward", onImage: "checkmark.circle.fill",
+                                              offTint: .secondary, font: .caption))
+            .zIndex(1)
             .accessibilityLabel("Move \(item.title) to next shift")
+            .accessibilityRemoveTraits(.isToggle)
+            .accessibilityAddTraits(.isButton)
         }
+    }
+}
+
+/// An icon with a 44 pt tap area that turns into a green check once tapped.
+private struct WidgetTapTargetStyle: ToggleStyle {
+    let offImage: String
+    let onImage: String
+    let offTint: Color
+    let font: Font
+
+    func makeBody(configuration: Configuration) -> some View {
+        Image(systemName: configuration.isOn ? onImage : offImage)
+            .font(font)
+            .foregroundStyle(configuration.isOn ? Theme.success : offTint)
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+            .padding(.horizontal, -10)
+            .padding(.vertical, -8)
     }
 }
 

@@ -140,11 +140,13 @@ struct ShiftStartCard: View {
                 Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
                     .font(.title3)
                     .foregroundStyle(item.done ? Theme.success : Color.secondary)
-                    .frame(width: 30, height: 30)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .disabled(autoDone)
-            .accessibilityLabel(item.done ? "Done: \(item.title)" : "Mark done: \(item.title)")
+            .accessibilityLabel(item.title)
+            .accessibilityValue(item.done ? "Done" : "Not done")
             Button { open(item.step) } label: {
                 HStack {
                     VStack(alignment: .leading, spacing: 2) {

@@ -9,6 +9,7 @@ struct TaskDetailView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(AppRouter.self) private var router
+    @Environment(\.openTaskInPlace) private var openTaskInPlace
     @Query(sort: \Associate.name) private var associates: [Associate]
     @State private var originalDue: Date?
     @State private var didCaptureOriginal = false
@@ -256,7 +257,7 @@ struct TaskDetailView: View {
             Button {
                 let created = TaskActions.createTask(title: "Next step: \(task.displayTitle)", associate: task.associate,
                                                      linkedFollowUpID: task.id, in: context)
-                router.open(.task(created.id))
+                router.openTask(created.id, inPlace: openTaskInPlace)
             } label: {
                 Label("Add related task", systemImage: "plus")
             }
@@ -273,8 +274,13 @@ struct TaskDetailView: View {
                     } label: {
                         Image(systemName: item.isDone ? "checkmark.square.fill" : "square")
                             .foregroundStyle(item.isDone ? Theme.success : .secondary)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
+                    .accessibilityLabel(item.text.isEmpty ? "Subtask" : item.text)
+                    .accessibilityValue(item.isDone ? "Done" : "Not done")
+                    .accessibilityHint(item.isDone ? "Marks it not done" : "Marks it done")
                     TextField("Subtask", text: Binding(get: { item.text }, set: { item.text = $0 }))
                         .strikethrough(item.isDone)
                     if item.convertedTaskID == nil {

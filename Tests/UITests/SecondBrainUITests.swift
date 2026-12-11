@@ -568,9 +568,8 @@ final class SecondBrainUITests: XCTestCase {
 
         let more = app.buttons["teamMore"].firstMatch
         XCTAssertTrue(more.waitForExistence(timeout: 5))
-        more.tap()
-        let plan = app.buttons["Plan the day…"].firstMatch
-        XCTAssertTrue(plan.waitForExistence(timeout: 5))
+        let plan = app.buttons["teamPlanDay"].firstMatch
+        XCTAssertTrue(scrollTo(plan, up: true), "Plan the day is on the Planner, not in More")
         plan.tap()
         let suggestion = app.textFields["planDay-Kai Moreno"].firstMatch
         XCTAssertTrue(suggestion.waitForExistence(timeout: 5))
@@ -579,9 +578,8 @@ final class SecondBrainUITests: XCTestCase {
         app.buttons["planDayApply"].firstMatch.tap()
         XCTAssertTrue(element(containing: "Gave 1 assignment").waitForExistence(timeout: 5), "Given")
 
-        more.tap()
-        let timeline = app.buttons["Coverage timeline"].firstMatch
-        XCTAssertTrue(timeline.waitForExistence(timeout: 5))
+        let timeline = app.buttons["teamTimeline"].firstMatch
+        XCTAssertTrue(scrollTo(timeline, up: true), "The timeline is on the Planner, not in More")
         timeline.tap()
         XCTAssertTrue(element(containing: "On the floor each hour").waitForExistence(timeout: 5))
         app.buttons["Done"].firstMatch.tap()
@@ -800,7 +798,7 @@ final class SecondBrainUITests: XCTestCase {
     }
 
     func testWeeklyPlannerOpens() throws {
-        let planner = app.buttons["Daily and weekly planner"].firstMatch
+        let planner = app.buttons["My day and week"].firstMatch
         XCTAssertTrue(planner.waitForExistence(timeout: 5))
         planner.tap()
         let week = app.buttons["Week"].firstMatch

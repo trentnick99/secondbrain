@@ -1,4 +1,5 @@
 import SwiftData
+import UIKit
 import SwiftUI
 import SecondBrainCore
 
@@ -18,8 +19,12 @@ final class UndoCenter {
 
     private(set) var offer: Offer?
     private var timer: Task<Void, Never>?
-    /// How long Undo stays on screen (longer in UI tests, so a slow simulator can still reach it).
-    static var seconds: UInt64 { PersistenceController.isUITesting ? 15 : 5 }
+    /// How long Undo stays on screen: longer with VoiceOver on, so there's time to hear it and reach the
+    /// button, and longer in UI tests so a slow simulator can still reach it.
+    static var seconds: UInt64 {
+        if PersistenceController.isUITesting { return 15 }
+        return UIAccessibility.isVoiceOverRunning ? 15 : 5
+    }
 
     /// Shows "message · Undo". `states` is how the tasks looked before the action.
     func show(_ message: String, states: [TaskUndoState]) {
@@ -29,6 +34,10 @@ final class UndoCenter {
         let next = Offer(message: message, states: states)
         let id = next.id
         withAnimation(.snappy) { offer = next }
+        // VoiceOver users hear what happened and that Undo is there.
+        if UIAccessibility.isVoiceOverRunning {
+            AccessibilityNotification.Announcement("\(message). Undo available.").post()
+        }
         timer = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UndoCenter.seconds * 1_000_000_000)
             guard !Task.isCancelled else { return }

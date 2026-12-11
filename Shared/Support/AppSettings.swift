@@ -96,7 +96,7 @@ enum SettingsDefault {
     static let defaultReminderEnabled = true
     static let defaultReminderMinutes = 7 * 60
     static let overdueGraceMinutes = 60
-    static let appearance = AppearanceMode.dark.rawValue
+    static let appearance = AppearanceMode.system.rawValue
     static let seasonMyAreasOnly = true
 }
 

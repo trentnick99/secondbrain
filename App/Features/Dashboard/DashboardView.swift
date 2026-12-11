@@ -59,7 +59,7 @@ struct DashboardView: View {
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { router.open(.planner) } label: { Image(systemName: "calendar") }
-                        .accessibilityLabel("Daily and weekly planner")
+                        .accessibilityLabel("My day and week")
                 }
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { router.open(.settings) } label: { Image(systemName: "gearshape") }
@@ -94,23 +94,64 @@ struct DashboardView: View {
                 .font(.subheadline)
                 .foregroundStyle(Theme.heroText)
                 .accessibilityIdentifier("homeSummary")
-            Button {
-                router.open(.shift)
-            } label: {
-                Label("End My Shift", systemImage: "moon.stars")
-                    .font(.headline)
-                    .foregroundStyle(Theme.heroFill)
-                    .frame(maxWidth: .infinity, minHeight: 48)
-                    .background(Theme.heroText, in: Capsule())
-                    .contentShape(Capsule())
-            }
-            .buttonStyle(.plain)
-            .padding(.top, 4)
-            .accessibilityIdentifier("endShiftButton")
+            headerActions
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.heroFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+    }
+
+    /// End My Shift leads from 90 minutes before your shift ends until 3 hours after (yesterday's shift
+    /// counts, for overnight shifts). The rest of the time Capture leads and End My Shift is smaller.
+    private var isNearShiftEnd: Bool {
+        let calendar = Calendar.current
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
+        for day in [now, yesterday] {
+            if let window = AppSettings.shiftWindow(on: day, calendar: calendar),
+               now >= window.end.addingTimeInterval(-90 * 60), now <= window.end.addingTimeInterval(3 * 3600) {
+                return true
+            }
+        }
+        return false
+    }
+
+    @ViewBuilder
+    private var headerActions: some View {
+        if isNearShiftEnd {
+            heroButton("End My Shift", systemImage: "moon.stars") { router.open(.shift) }
+                .accessibilityIdentifier("endShiftButton")
+            smallHeroButton("Capture", systemImage: "plus.circle") { router.open(.capture(nil)) }
+                .accessibilityIdentifier("homeCaptureButton")
+        } else {
+            heroButton("Capture", systemImage: "plus.circle.fill") { router.open(.capture(nil)) }
+                .accessibilityIdentifier("homeCaptureButton")
+            smallHeroButton("End My Shift", systemImage: "moon.stars") { router.open(.shift) }
+                .accessibilityIdentifier("endShiftButton")
+        }
+    }
+
+    private func heroButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.headline)
+                .foregroundStyle(Theme.heroFill)
+                .frame(maxWidth: .infinity, minHeight: 48)
+                .background(Theme.heroText, in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .padding(.top, 4)
+    }
+
+    private func smallHeroButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: systemImage)
+                .font(.subheadline.weight(.semibold))
+                .foregroundStyle(Theme.heroText)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// "4 due · 3 overdue · 1 follow-up · 1 of 8 done", with the overdue count in bold.
@@ -475,7 +516,7 @@ struct MoreToolsSheet: View {
                     .accessibilityIdentifier("moreTool-Shout-outs")
                 }
                 Section("Plan and review") {
-                    row("Task planner", "calendar", Theme.blue, .planner)
+                    row("My day and week", "calendar", Theme.blue, .planner)
                     row("Season planner", "leaf", Theme.success, .seasonPlanner)
                     row("Weekly review", "chart.bar.doc.horizontal", Theme.accent, .weeklyReview)
                     row("Store terms", "character.book.closed", Theme.warning, .storeTerms(nil))

@@ -60,6 +60,7 @@ struct HuddleView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { close() } } }
             .interactiveDismissDisabled(hasUnsavedShoutOuts)
+            .holdsOutsideRoutes("huddle", while: hasUnsavedShoutOuts)
             .confirmationDialog("Save today's shout-outs?", isPresented: $confirmClose, titleVisibility: .visible) {
                 Button("Review and save") {
                     closeAfterSaving = true

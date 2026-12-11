@@ -32,7 +32,7 @@ struct RootView: View {
         }
         .tint(Theme.accent)
         .preferredColorScheme(colorScheme)
-        .sheet(item: $router.sheet) { sheet in
+        .sheet(item: $router.sheet, onDismiss: { router.sheetDidDismiss() }) { sheet in
             sheetContent(sheet)
         }
         .fullScreenCover(isPresented: Binding(get: { !hasCompletedOnboarding }, set: { hasCompletedOnboarding = !$0 })) {
@@ -79,7 +79,7 @@ struct RootView: View {
     }
 
     private var colorScheme: ColorScheme? {
-        switch AppearanceMode(rawValue: appearance) ?? .dark {
+        switch AppearanceMode(rawValue: appearance) ?? .system {
         case .system: return nil
         case .dark: return .dark
         case .light: return .light
@@ -97,6 +97,7 @@ struct TaskSheet: View {
         NavigationStack {
             if let task = TaskActions.task(with: taskID, in: context) {
                 TaskDetailView(task: task)
+                    .pushesTasks()
                     .toolbar {
                         ToolbarItem(placement: .cancellationAction) { Button("Done") { dismiss() } }
                     }

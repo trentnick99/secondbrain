@@ -13,6 +13,7 @@ struct QuickCaptureView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(AppRouter.self) private var router
+    @Environment(\.openTaskInPlace) private var openTaskInPlace
     @Query(sort: \Associate.name) private var associates: [Associate]
 
     @State private var text = ""
@@ -34,8 +35,28 @@ struct QuickCaptureView: View {
     /// Return was pressed once while the "Already on your list" note showed for this task.
     @State private var similarSeen: UUID?
     @FocusState private var focused: Bool
+    @State private var confirmDiscard = false
+    /// The round mic and photo buttons and the bar's buttons grow with the text size (within reason).
+    @ScaledMetric(relativeTo: .title3) private var circleSize: CGFloat = 52
+    @ScaledMetric(relativeTo: .headline) private var barButtonHeight: CGFloat = 52
+    @Environment(\.dynamicTypeSize) private var typeSize
+    private var circle: CGFloat { min(circleSize, 76) }
 
     private let parser = NaturalLanguageParser()
+
+    private var photoButtonLabel: String {
+        switch pendingPhotos.count {
+        case 0: return "Add a photo"
+        case 1: return "Add a photo. 1 photo added"
+        case 6...: return "\(pendingPhotos.count) photos added, the most for one item"
+        default: return "Add a photo. \(pendingPhotos.count) photos added"
+        }
+    }
+
+    /// Typed text or photos that would be lost by closing.
+    private var hasUnsavedCapture: Bool {
+        !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !pendingPhotos.isEmpty
+    }
 
     var body: some View {
         NavigationStack {
@@ -73,17 +94,28 @@ struct QuickCaptureView: View {
             .scrollDismissesKeyboard(.interactively)
             .background(Theme.background)
             .navigationTitle("Quick Capture")
+            .pushesTasks()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { speech.reset(); dismiss() }
+                    Button("Cancel") {
+                        if hasUnsavedCapture { confirmDiscard = true } else { speech.reset(); dismiss() }
+                    }
                 }
+            }
+            .confirmationDialog("Discard this capture?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { speech.reset(); dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            } message: {
+                Text("What you typed isn't saved.")
             }
             .safeAreaInset(edge: .bottom) { bottomBar }
             .sheet(isPresented: $showAdjust) {
                 CaptureAdjustSheet(draft: $draft, associates: associates)
             }
         }
+        .interactiveDismissDisabled(hasUnsavedCapture)
+        .holdsOutsideRoutes("capture", while: hasUnsavedCapture)
         .onAppear {
             focused = true
             openTasks = ((try? context.fetch(TaskQueries.open())) ?? []).map(\.snapshot)
@@ -165,7 +197,7 @@ struct QuickCaptureView: View {
         } label: {
             Image(systemName: pendingPhotos.isEmpty ? "camera.fill" : "camera.badge.ellipsis")
                 .font(.title3)
-                .frame(width: 52, height: 52)
+                .frame(width: circle, height: circle)
                 .background(Theme.surfaceRaised, in: Circle())
                 .foregroundStyle(Color.primary)
                 .overlay(alignment: .topTrailing) {
@@ -178,7 +210,7 @@ struct QuickCaptureView: View {
                 }
         }
         .disabled(pendingPhotos.count >= 6)
-        .accessibilityLabel(pendingPhotos.isEmpty ? "Add a photo" : "Add a photo, \(pendingPhotos.count) added")
+        .accessibilityLabel(photoButtonLabel)
         .accessibilityIdentifier("capturePhotoMenu")
     }
 
@@ -252,46 +284,73 @@ struct QuickCaptureView: View {
         .card()
     }
 
+    /// One row normally; at the largest text sizes Save gets a row of its own so nothing is cut off.
     private var bottomBar: some View {
-        HStack(spacing: 10) {
-            Button {
-                if !speech.isListening { textBeforeDictation = text }
-                Task { await speech.toggle() }
-            } label: {
-                Image(systemName: speech.isListening ? "stop.fill" : "mic.fill")
-                    .font(.title3)
-                    .frame(width: 52, height: 52)
-                    .background(speech.isListening ? Theme.danger : Theme.surfaceRaised, in: Circle())
-                    .foregroundStyle(speech.isListening ? Color.white : Color.primary)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: 10) {
+                    HStack(spacing: 10) {
+                        micButton
+                        photoButton
+                        inboxButton
+                    }
+                    saveButton
+                }
+            } else {
+                HStack(spacing: 10) {
+                    micButton
+                    photoButton
+                    inboxButton
+                    saveButton
+                }
             }
-            .accessibilityLabel(speech.isListening ? "Stop voice capture" : "Start voice capture")
-
-            photoButton
-
-            Button {
-                saveToInbox()
-            } label: {
-                Label("Inbox", systemImage: "tray.and.arrow.down")
-                    .frame(maxWidth: .infinity, minHeight: 52)
-            }
-            .buttonStyle(.bordered)
-            .disabled(draft.isEmpty)
-            .accessibilityHint("Saves exactly what you typed to sort later")
-
-            Button {
-                save()
-            } label: {
-                Text(saveLabel)
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-            }
-            .buttonStyle(.borderedProminent)
-            .disabled(draft.isEmpty)
-            .accessibilityIdentifier("captureSaveButton")
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
         .background(.bar)
+    }
+
+    private var micButton: some View {
+        Button {
+            if !speech.isListening { textBeforeDictation = text }
+            Task { await speech.toggle() }
+        } label: {
+            Image(systemName: speech.isListening ? "stop.fill" : "mic.fill")
+                .font(.title3)
+                .frame(width: circle, height: circle)
+                .background(speech.isListening ? Theme.danger : Theme.surfaceRaised, in: Circle())
+                .foregroundStyle(speech.isListening ? Color.white : Color.primary)
+        }
+        .accessibilityLabel(speech.isListening ? "Stop voice capture" : "Start voice capture")
+    }
+
+    private var inboxButton: some View {
+        Button {
+            saveToInbox()
+        } label: {
+            Label("Inbox", systemImage: "tray.and.arrow.down")
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: barButtonHeight)
+        }
+        .buttonStyle(.bordered)
+        .disabled(draft.isEmpty)
+        .accessibilityHint("Saves exactly what you typed to sort later")
+    }
+
+    private var saveButton: some View {
+        Button {
+            save()
+        } label: {
+            Text(saveLabel)
+                .font(.headline)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .frame(maxWidth: .infinity, minHeight: barButtonHeight)
+        }
+        .buttonStyle(.borderedProminent)
+        .disabled(draft.isEmpty)
+        .accessibilityIdentifier("captureSaveButton")
     }
 
     // MARK: Actions
@@ -325,7 +384,7 @@ struct QuickCaptureView: View {
     /// Opens the task you already have instead of adding another. Nothing is saved.
     private func openExisting(_ match: TaskSnapshot) {
         speech.reset()
-        router.open(.task(match.id))
+        router.openTask(match.id, inPlace: openTaskInPlace)
     }
 
     private func save() {

@@ -50,6 +50,8 @@ struct TeamPlannerView: View {
     private var team: PlanTeam { teamInfo.team }
     private var calendar: Calendar { .current }
     private var dayKey: String { TeamDayPlan.dayKey(day, calendar: calendar) }
+    /// The day arrows keep a 44 pt tap area and grow with the text size.
+    @ScaledMetric(relativeTo: .headline) private var dayArrowSize: CGFloat = 44
     private var dayTitle: String { day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()) }
 
     var body: some View {
@@ -68,6 +70,7 @@ struct TeamPlannerView: View {
                 if !teamInfo.note.isEmpty { Text(teamInfo.note) }
             }
             headsUpSection
+            dayActionsSection
             peopleSection
             carrySection
             blocksSection
@@ -93,24 +96,9 @@ struct TeamPlannerView: View {
                     .accessibilityIdentifier("teamShare")
                 }
                 Menu {
-                    if plan.working.contains(where: { $0.assignmentText == nil }) {
-                        Button { planningDay = true } label: {
-                            Label("Plan the day…", systemImage: "sparkles")
-                        }
-                    }
                     if plan.working.count > 1 {
                         Button { givingToSeveral = true } label: {
                             Label("Give a task to several…", systemImage: "person.2")
-                        }
-                    }
-                    if !plan.assigned.isEmpty && !plan.isClosedOut {
-                        Button { checkingIn = true } label: {
-                            Label("Check in on the team", systemImage: "checklist")
-                        }
-                    }
-                    if !plan.working.isEmpty {
-                        Button { showingTimeline = true } label: {
-                            Label("Coverage timeline", systemImage: "chart.bar.xaxis")
                         }
                     }
                     Menu {
@@ -377,21 +365,32 @@ struct TeamPlannerView: View {
     // MARK: Sections
 
     private var dayBar: some View {
-        HStack {
-            Button { move(-1) } label: { Image(systemName: "chevron.left").padding(6) }
-                .accessibilityLabel("Previous day")
-            Spacer()
+        HStack(spacing: 4) {
+            Button { move(-1) } label: {
+                Image(systemName: "chevron.left")
+                    .frame(minWidth: dayArrowSize, minHeight: dayArrowSize)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Previous day")
+            Spacer(minLength: 0)
             VStack(spacing: 2) {
                 Text(day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
                     .font(.headline)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
                 if !calendar.isDateInToday(day) {
                     Button("Back to today") { day = calendar.startOfDay(for: Date()) }
                         .font(.caption.weight(.semibold))
+                        .frame(minHeight: 32)
                 }
             }
-            Spacer()
-            Button { move(1) } label: { Image(systemName: "chevron.right").padding(6) }
-                .accessibilityLabel("Next day")
+            Spacer(minLength: 0)
+            Button { move(1) } label: {
+                Image(systemName: "chevron.right")
+                    .frame(minWidth: dayArrowSize, minHeight: dayArrowSize)
+                    .contentShape(Rectangle())
+            }
+            .accessibilityLabel("Next day")
         }
         .buttonStyle(.borderless)
     }
@@ -523,17 +522,56 @@ struct TeamPlannerView: View {
         }
     }
 
+    /// The things you do every shift, on the screen instead of in the More menu.
+    private var showsPlanDay: Bool { plan.working.contains(where: { $0.assignmentText == nil }) }
+    private var showsCheckIn: Bool { !plan.assigned.isEmpty && !plan.isClosedOut }
+    private var showsTimeline: Bool { !plan.working.isEmpty }
+
+    @ViewBuilder
+    private var dayActionsSection: some View {
+        if showsPlanDay || showsCheckIn || showsTimeline {
+            Section {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 8) { dayActionButtons }
+                    VStack(alignment: .leading, spacing: 8) { dayActionButtons }
+                }
+                .padding(.vertical, 2)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private var dayActionButtons: some View {
+        if showsPlanDay {
+            Button { planningDay = true } label: {
+                Label("Plan the day", systemImage: "sparkles").frame(minHeight: 32)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityIdentifier("teamPlanDay")
+        }
+        if showsCheckIn {
+            Button { checkingIn = true } label: {
+                Label("Check in", systemImage: "checklist").frame(minHeight: 32)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("Check in on the team")
+            .accessibilityIdentifier("teamCheckIn")
+        }
+        if showsTimeline {
+            Button { showingTimeline = true } label: {
+                Label("Timeline", systemImage: "chart.bar.xaxis").frame(minHeight: 32)
+            }
+            .buttonStyle(.bordered)
+            .accessibilityLabel("Coverage timeline")
+            .accessibilityIdentifier("teamTimeline")
+        }
+    }
+
     /// End of the shift: what got done, and what carries over.
     @ViewBuilder
     private var closeOutSection: some View {
         if !plan.assigned.isEmpty {
             Section {
-                if !plan.isClosedOut {
-                    Button { checkingIn = true } label: {
-                        Label("Check in on the team", systemImage: "checklist")
-                    }
-                    .accessibilityIdentifier("teamCheckIn")
-                }
                 Button { closingOut = true } label: {
                     Label(plan.isClosedOut ? "Change the close-out" : "Close out the day", systemImage: "checklist.checked")
                 }

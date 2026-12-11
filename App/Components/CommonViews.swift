@@ -48,6 +48,7 @@ struct TaskCard: View {
     var emptyText: String? = nil
     var limit: Int = 6
     @Environment(AppRouter.self) private var router
+    @Environment(\.openTaskInPlace) private var openTaskInPlace
 
     var body: some View {
         if !tasks.isEmpty || emptyText != nil {
@@ -57,7 +58,7 @@ struct TaskCard: View {
                     Text(emptyText).font(.subheadline).foregroundStyle(.secondary).padding(.vertical, 4)
                 } else {
                     ForEach(tasks.prefix(limit)) { task in
-                        Button { router.open(.task(task.id)) } label: {
+                        Button { router.openTask(task.id, inPlace: openTaskInPlace) } label: {
                             TaskRowView(task: task)
                         }
                         .buttonStyle(.plain)
@@ -79,6 +80,7 @@ struct TaskQuickMenu: View {
     let task: TaskItem
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
+    @Environment(\.openTaskInPlace) private var openTaskInPlace
 
     var body: some View {
         if task.isOpen {
@@ -103,7 +105,7 @@ struct TaskQuickMenu: View {
         } else {
             Button { TaskActions.reopen(task, in: context) } label: { Label("Reopen", systemImage: "arrow.uturn.backward") }
         }
-        Button { router.open(.task(task.id)) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
+        Button { router.openTask(task.id, inPlace: openTaskInPlace) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
     }
 }
 

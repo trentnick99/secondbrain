@@ -20,6 +20,7 @@ struct ImportNotesView: View {
     @AppStorage(SettingsKey.importDueToday, store: AppGroup.defaults) private var dueToday = false
 
     @State private var text: String
+    @State private var confirmDiscard = false
     @State private var result: NoteImport?
     @State private var selected: Set<Int> = []
     @State private var titles: [Int: String] = [:]
@@ -89,11 +90,26 @@ struct ImportNotesView: View {
                     if result != nil {
                         Button("Back") { withAnimation { result = nil } }
                     } else {
-                        Button("Cancel") { dismiss() }
+                        Button("Cancel") {
+                            if hasUnsavedNotes { confirmDiscard = true } else { dismiss() }
+                        }
                     }
                 }
             }
+            .confirmationDialog("Discard these notes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
+                Button("Discard", role: .destructive) { speech.stop(); dismiss() }
+                Button("Keep editing", role: .cancel) {}
+            } message: {
+                Text("Nothing has been added yet, so what you pasted or said isn't kept.")
+            }
         }
+        .interactiveDismissDisabled(hasUnsavedNotes)
+        .holdsOutsideRoutes("importNotes", while: hasUnsavedNotes)
+    }
+
+    /// Pasted, spoken or scanned text (or items read from it) that would be lost by closing.
+    private var hasUnsavedNotes: Bool {
+        result != nil || !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     // MARK: Step 1 — paste

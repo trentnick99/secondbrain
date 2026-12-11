@@ -16,7 +16,7 @@ struct PlannerContainerView: View {
     var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
-                Picker("Planner", selection: $mode) {
+                Picker("Day or week", selection: $mode) {
                     ForEach(Mode.allCases) { Text($0.title).tag($0) }
                 }
                 .pickerStyle(.segmented)
@@ -24,7 +24,8 @@ struct PlannerContainerView: View {
                 if mode == .day { DailyPlannerView() } else { WeeklyPlannerView() }
             }
             .background(Theme.background)
-            .navigationTitle("Task planner")
+            .navigationTitle("My day and week")
+            .pushesTasks()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
@@ -37,6 +38,10 @@ struct PlannerContainerView: View {
 struct DailyPlannerView: View {
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
+    @Environment(\.openTaskInPlace) private var openTaskInPlace
+    /// Day tiles grow with the text size so the weekday and date never clip.
+    @ScaledMetric(relativeTo: .headline) private var dayTileWidth: CGFloat = 48
+    @ScaledMetric(relativeTo: .headline) private var dayTileHeight: CGFloat = 56
     @Query(sort: \TaskItem.createdAt) private var tasks: [TaskItem]
     @AppStorage(SettingsKey.calendarEnabled, store: AppGroup.defaults) private var calendarEnabled = false
     @State private var day = Calendar.current.startOfDay(for: Date())
@@ -71,7 +76,7 @@ struct DailyPlannerView: View {
                     ForEach(Array(chosen.enumerated()), id: \.element.id) { index, task in
                         HStack(alignment: .top) {
                             Text("\(index + 1)").font(.headline).foregroundStyle(Theme.warning).frame(width: 20)
-                            Button { router.open(.task(task.id)) } label: { TaskRowView(task: task) }.buttonStyle(.plain)
+                            Button { router.openTask(task.id, inPlace: openTaskInPlace) } label: { TaskRowView(task: task) }.buttonStyle(.plain)
                         }
                     }
                 }
@@ -114,7 +119,8 @@ struct DailyPlannerView: View {
                             Text(RelativeDateText.weekdayShort(d, calendar: cal)).font(.caption2)
                             Text("\(cal.component(.day, from: d))").font(.headline)
                         }
-                        .frame(width: 48, height: 56)
+                        .padding(.horizontal, 4)
+                        .frame(minWidth: dayTileWidth, minHeight: dayTileHeight)
                         .background(selected ? Theme.accent : Theme.surface, in: RoundedRectangle(cornerRadius: 12))
                         .foregroundStyle(selected ? Color.black : Color.primary)
                     }
@@ -305,6 +311,7 @@ struct DaySection: View {
     let isTargeted: Bool
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
+    @Environment(\.openTaskInPlace) private var openTaskInPlace
 
     var body: some View {
         let cal = Calendar.current
@@ -330,7 +337,7 @@ struct DaySection: View {
                 Text("Nothing scheduled").font(.caption).foregroundStyle(.secondary)
             }
             ForEach(tasks) { task in
-                Button { router.open(.task(task.id)) } label: { TaskRowView(task: task) }
+                Button { router.openTask(task.id, inPlace: openTaskInPlace) } label: { TaskRowView(task: task) }
                     .buttonStyle(.plain)
                     .draggable(task.id.uuidString)
                     .contextMenu {

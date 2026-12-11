@@ -81,8 +81,17 @@ final class AppRouter {
     var stopRepeatingTask: UUID?
     var toast: String?
     private var toastTask: Task<Void, Never>?
+    /// Sheets with unsaved typed work right now (Quick Capture, Import notes, Huddle). While any is open,
+    /// a route from outside waits instead of replacing the sheet.
+    var unsavedWork: Set<String> = []
+    /// A route that came in while a sheet had unsaved work. It opens when that sheet closes.
+    var heldRoute: Route?
 
     func open(_ route: Route) {
+        if sheet != nil && !unsavedWork.isEmpty {
+            heldRoute = route
+            return
+        }
         switch route {
         case .tab(let tab):
             sheet = nil
@@ -127,6 +136,16 @@ final class AppRouter {
             sheet = .huddle
         case .timeline:
             sheet = .timeline
+        }
+    }
+
+    /// Called when the open sheet goes away: opens anything that was waiting for it.
+    func sheetDidDismiss() {
+        guard sheet == nil else { return }
+        unsavedWork.removeAll()
+        if let route = heldRoute {
+            heldRoute = nil
+            open(route)
         }
     }
 

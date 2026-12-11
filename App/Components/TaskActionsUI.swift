@@ -9,6 +9,7 @@ struct TaskInteractions: ViewModifier {
     let task: TaskItem
     @Environment(\.modelContext) private var context
     @Environment(AppRouter.self) private var router
+    @Environment(\.openTaskInPlace) private var openTaskInPlace
     @State private var showReschedule = false
     @State private var showDelegate = false
     @State private var confirmDelete = false
@@ -129,7 +130,7 @@ struct TaskInteractions: ViewModifier {
         } else {
             Button { TaskActions.reopen(task, in: context) } label: { Label("Reopen", systemImage: "arrow.uturn.backward") }
         }
-        Button { router.open(.task(task.id)) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
+        Button { router.openTask(task.id, inPlace: openTaskInPlace) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
         Button { TaskActions.duplicate(task, in: context) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
         if task.status != .archived {
             Button { UndoableAction.archive(task, in: context) } label: { Label("Archive", systemImage: "archivebox") }

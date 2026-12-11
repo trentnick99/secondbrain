@@ -77,6 +77,7 @@ struct WeeklyReviewView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.background)
             .navigationTitle("Weekly Review")
+            .pushesTasks()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
             .confirmationDialog("Archive this task?", isPresented: Binding(get: { confirmArchive != nil }, set: { if !$0 { confirmArchive = nil } }),

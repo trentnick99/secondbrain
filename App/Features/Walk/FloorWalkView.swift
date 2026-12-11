@@ -113,7 +113,7 @@ private struct WalkCheckRow: View {
     var body: some View {
         let mark = state.mark(area, check)
         VStack(alignment: .leading, spacing: 8) {
-            HStack(spacing: 10) {
+            HStack(spacing: 12) {
                 if check.isSafety {
                     Image(systemName: "shield.lefthalf.filled")
                         .foregroundStyle(Theme.danger)
@@ -121,8 +121,10 @@ private struct WalkCheckRow: View {
                 }
                 Text(check.title)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                markButton(.ok, systemImage: "checkmark", tint: Theme.success, current: mark, label: "OK")
-                markButton(.needsWork, systemImage: "exclamationmark", tint: Theme.warning, current: mark, label: "Needs work")
+                HStack(spacing: 8) {
+                    markButton(.ok, systemImage: "checkmark", tint: Theme.success, current: mark, label: "OK")
+                    markButton(.needsWork, systemImage: "exclamationmark", tint: Theme.warning, current: mark, label: "Needs work")
+                }
             }
             if mark == .needsWork {
                 TextField("What needs doing? (optional)", text: Binding(
@@ -142,11 +144,14 @@ private struct WalkCheckRow: View {
         return Button {
             withAnimation(.snappy) { state.set(isOn ? nil : value, area, check) }
         } label: {
+            // 44 pt so it's easy to hit on the move. A black glyph on the filled circle reads in light and
+            // dark mode (white on the green and amber fills fails contrast in dark mode).
             Image(systemName: systemImage)
-                .font(.subheadline.weight(.bold))
-                .frame(width: 34, height: 34)
+                .font(.body.weight(.bold))
+                .frame(width: 44, height: 44)
                 .background(isOn ? tint : Theme.surfaceRaised, in: Circle())
-                .foregroundStyle(isOn ? Color.white : tint)
+                .foregroundStyle(isOn ? Color.black : tint)
+                .contentShape(Circle())
         }
         .buttonStyle(.borderless)
         .accessibilityLabel("\(label): \(check.title)")

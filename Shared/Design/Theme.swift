@@ -24,7 +24,7 @@ enum Theme {
     static let secondaryText = Color.secondary
 
     static let danger = dynamic(light: rgb(209, 52, 56), dark: rgb(255, 99, 99))
-    static let warning = dynamic(light: rgb(199, 125, 0), dark: rgb(255, 184, 77))
+    static let warning = dynamic(light: rgb(160, 95, 0), dark: rgb(255, 184, 77))
     static let success = dynamic(light: rgb(36, 145, 84), dark: rgb(84, 214, 138))
     static let purple = dynamic(light: rgb(83, 74, 183), dark: rgb(175, 169, 236))
     static let pink = dynamic(light: rgb(193, 64, 110), dark: rgb(237, 147, 177))

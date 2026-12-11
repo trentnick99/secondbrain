@@ -42,8 +42,13 @@ struct NoteEditorView: View {
                         } label: {
                             Image(systemName: item.isDone ? "checkmark.circle.fill" : "circle")
                                 .foregroundStyle(item.isDone ? Theme.success : .secondary)
+                                .frame(minWidth: 44, minHeight: 44)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.borderless)
+                        .accessibilityLabel(item.text.isEmpty ? "Checklist item" : item.text)
+                        .accessibilityValue(item.isDone ? "Done" : "Not done")
+                        .accessibilityHint(item.isDone ? "Marks it not done" : "Marks it done")
                         TextField("Item", text: Binding(get: { item.text }, set: { item.text = $0; note.updatedAt = Date() }))
                             .strikethrough(item.isDone)
                         if item.convertedTaskID == nil {

@@ -145,6 +145,7 @@ struct EndShiftView: View {
             .scrollContentBackground(.hidden)
             .background(Theme.background)
             .navigationTitle("End My Shift")
+            .pushesTasks()
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
