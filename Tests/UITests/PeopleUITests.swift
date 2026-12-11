@@ -33,8 +33,10 @@ extension SecondBrainUITests {
         let confirm = app.buttons["starterPackConfirm"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 5), "It asks first")
         confirm.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["starterPackResult"].firstMatch.waitForExistence(timeout: 5),
-                      "Says what was added")
+        let result = app.descendants(matching: .any)["starterPackResult"].firstMatch
+        // iOS 26 shows the question as a popover; if the first tap landed while it was still animating, tap again.
+        if !result.waitForExistence(timeout: 4), confirm.exists, confirm.isHittable { confirm.tap() }
+        XCTAssertTrue(scrollTo(result), "Says what was added")
         XCTAssertTrue(scrollTo(app.buttons["starterTask-Seasonal TA-Features"].firstMatch, up: true, tries: 10))
         XCTAssertEqual(app.buttons["starterTask-Seasonal TA-Features"].firstMatch.value as? String, "Already added",
                        "What you added shows as added, so it can't be added twice")

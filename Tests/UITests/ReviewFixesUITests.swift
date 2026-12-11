@@ -12,6 +12,8 @@ extension SecondBrainUITests {
         let discard = app.buttons["Discard"].firstMatch
         XCTAssertTrue(discard.waitForExistence(timeout: 3), "Cancel asks first when something's typed")
         discard.tap()
-        XCTAssertFalse(captureField.waitForExistence(timeout: 2), "Discard closes Capture")
+        // The sheet slides away, so wait for the field to be gone rather than checking right away.
+        let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: captureField)
+        XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "Discard closes Capture")
     }
 }
