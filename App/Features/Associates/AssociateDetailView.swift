@@ -400,7 +400,8 @@ struct QuickFollowUpSection: View {
     }
 
     private func add() {
-        guard FollowUpSaver.save(request: request, person: associate, followUpDate: date, in: context) != nil else { return }
+        guard FollowUpSaver.save(request: request, person: associate, followUpDate: date, logsTalk: false, in: context) != nil
+        else { return }
         request = ""
         date = nil
         focused = false

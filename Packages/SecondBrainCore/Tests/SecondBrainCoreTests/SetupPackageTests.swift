@@ -88,6 +88,18 @@ final class SetupPackageTests: XCTestCase {
         XCTAssertNil(flagged["routines-1"], "Zone the steel names no one (a one-letter name is ignored)")
     }
 
+    func testAPossessiveNameIsStillFlagged() {
+        let routines = [SetupPackage.Routine(title: "Check Marcus's zone", rule: .daily),
+                        SetupPackage.Routine(title: "Walk Priya\u{2019}s aisles", rule: .daily),
+                        SetupPackage.Routine(title: "Check the steel", rule: .daily)]
+        let package = SetupPackage.make(teams: [], jobs: [], templates: [], routines: routines, standards: [],
+                                        processSteps: [:], now: Fixtures.now)
+        let flagged = package.mentions(of: ["Marcus Lee", "Priya Shah"], calendar: calendar)
+        XCTAssertEqual(flagged["routines-0"], "Marcus Lee", "A straight apostrophe possessive")
+        XCTAssertEqual(flagged["routines-1"], "Priya Shah", "A curly apostrophe possessive")
+        XCTAssertNil(flagged["routines-2"])
+    }
+
     func testRulesThatDependOnTheirStartDayAreWrittenOut() {
         let monday = Fixtures.date(2026, 11, 23)
         let weekly = SetupPackage.Routine(title: " Truck plan ", rule: RecurrenceRule(frequency: .weekly), anchor: monday,

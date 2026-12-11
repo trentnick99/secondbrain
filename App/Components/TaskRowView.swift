@@ -42,8 +42,13 @@ struct TaskRowView: View {
         .accessibilityElement(children: .combine)
         // The row is read as one item, so the circle's action isn't reachable on its own with VoiceOver.
         // These put Complete and Next shift in the rotor's Actions wherever a task row shows.
-        .accessibilityAction(named: task.isCompleted ? "Mark not done" : "Mark complete") { toggleComplete() }
-        .accessibilityAction(named: "Next shift") { moveToNextShift() }
+        .accessibilityActions {
+            Button(task.isCompleted ? "Mark not done" : "Mark complete") { toggleComplete() }
+            // Safety items aren't pushed to another day without opening them.
+            if task.isOpen && task.category != .safety {
+                Button("Next shift") { moveToNextShift() }
+            }
+        }
     }
 
     private var urgency: Color? { TaskUrgency.color(for: task) }

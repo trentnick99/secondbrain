@@ -98,6 +98,16 @@ final class PeopleTests: XCTestCase {
         XCTAssertNil(FollowUpSaver.save(request: "   ", person: dana, in: context), "Nothing to save")
     }
 
+    func testAQuickFollowUpIsNotLoggedAsATalk() throws {
+        let keisha = person("Keisha Grant")
+        let task = try XCTUnwrap(FollowUpSaver.save(request: "Order her a new box cutter", person: keisha,
+                                                    logsTalk: false, in: context))
+        XCTAssertEqual(task.associate?.id, keisha.id)
+        XCTAssertFalse(keisha.history.contains { $0.kindRaw == InteractionKind.request.rawValue },
+                       "No talk is logged for a date she never gave")
+        XCTAssertFalse(keisha.glanceLine()?.contains("Talked today") ?? false)
+    }
+
     func testFollowUpWithADayIsDueThatDay() throws {
         let marcus = person("Marcus Lee")
         let calendar = Calendar.current

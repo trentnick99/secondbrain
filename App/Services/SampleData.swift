@@ -61,7 +61,7 @@ enum SampleData {
                  category: .freight, due: day(1), person: sam)
         _ = task("Market is coming — get the store tour ready", quadrant: .schedule, category: .meeting, priority: .high, due: day(3))
         _ = task("Build a cross-training plan for Marcus", quadrant: .schedule, category: .development, due: day(5), person: marcus)
-        _ = task("Review WTD sales, WOSH and VizPick % with the TLs", quadrant: .schedule, category: .admin, due: day(2))
+        _ = task("Review last week's sales and pick progress with the TLs", quadrant: .schedule, category: .admin, due: day(2))
         _ = task("Reprint missing shelf labels in aisle 12", quadrant: .delegate, category: .merchandising, due: today)
         let delegated = task("Routine price-change audit", quadrant: .delegate, category: .merchandising, due: day(1), person: avery)
         delegated.delegatedTo = "Avery Brooks"

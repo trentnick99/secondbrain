@@ -35,7 +35,7 @@ enum StarterPackApplier {
 
     /// Routines from Suggested routines or a starter pack you've already added.
     static func addedRoutineIDs(defaults: UserDefaults = AppGroup.defaults) -> Set<String> {
-        SeasonPlanStore.keys(defaults.string(forKey: SettingsKey.routinesAdded) ?? "")
+        RolePlaybook.currentIDs(SeasonPlanStore.keys(defaults.string(forKey: SettingsKey.routinesAdded) ?? ""))
     }
 
     @discardableResult

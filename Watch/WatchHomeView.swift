@@ -68,12 +68,14 @@ struct WatchHomeView: View {
                 Section {
                     TextField("Quick note", text: $note)
                         .onSubmit {
+                            guard !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
                             store.addNote(note)
                             note = ""
                             sent = "Sent to Notes on your iPhone."
                         }
                     TextField("Quick task", text: $quickTask)
                         .onSubmit {
+                            guard !quickTask.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
                             store.addToInbox(quickTask)
                             quickTask = ""
                             sent = "Sent to your Inbox on your iPhone."
@@ -97,7 +99,8 @@ struct WatchHomeView: View {
             .alert("Done or next shift?", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
                    presenting: confirming) { item in
                 Button("Mark done") { store.complete(item) }
-                Button("Next shift") { store.moveToNextShift(item) }
+                // Safety items aren't pushed to another day from the wrist.
+                if !item.safety { Button("Next shift") { store.moveToNextShift(item) } }
                 Button("Cancel", role: .cancel) {}
             } message: { item in
                 Text(item.title)

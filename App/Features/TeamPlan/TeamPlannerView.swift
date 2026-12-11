@@ -1062,7 +1062,9 @@ struct TeamPersonEditor: View {
     @State private var confirmRemove = false
     /// Who can run what for this person, saved with the person (Cancel leaves the board as it was).
     @State private var canRun: [String]
-    @State private var canRunTouched = false
+    /// Only the jobs you tapped, so saving never wipes marks they already have on the board.
+    @State private var canRunChanges: [String: CanRunChange] = [:]
+    struct CanRunChange { let job: String; let on: Bool }
     let isNew: Bool
     let day: Date
     let suggestions: [String]
@@ -1190,6 +1192,10 @@ struct TeamPersonEditor: View {
                     }
                 }
             }
+            .onChange(of: person.name) { _, newName in
+                // Show the marks already on the board for the name you typed, until you tap one yourself.
+                if canRunChanges.isEmpty { canRun = CrossTrainingStore.load().jobs(for: newName) }
+            }
             .confirmationDialog("Remove \(originalName) from this day?", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) {
                     onDelete()
@@ -1248,12 +1254,13 @@ struct TeamPersonEditor: View {
     }
 
     private func toggleCanRun(_ job: String) {
-        if isMarked(job) {
-            canRun.removeAll { JobKeyTasks.normalized($0) == JobKeyTasks.normalized(job) }
-        } else {
+        let on = !isMarked(job)
+        if on {
             canRun.append(job)
+        } else {
+            canRun.removeAll { JobKeyTasks.normalized($0) == JobKeyTasks.normalized(job) }
         }
-        canRunTouched = true
+        canRunChanges[JobKeyTasks.normalized(job)] = CanRunChange(job: job, on: on)
     }
 
     /// Gentle: only once something is marked for them, and their job for the day isn't.
@@ -1293,14 +1300,24 @@ struct TeamPersonEditor: View {
         }
     }
 
-    /// Saves Can run with the person: what you tapped, or their marks carried to a corrected name.
+    /// Saves Can run with the person: their marks carried to a corrected name (if that name has none yet),
+    /// then only the jobs you tapped, so marks already on the board are never wiped.
     private func saveCanRun(for name: String) {
         var board = CrossTrainingStore.load()
+        var changed = false
         let renamed = AssociateMatch.key(name) != AssociateMatch.key(originalName)
-        if canRunTouched || (renamed && !canRun.isEmpty && !board.hasEntry(for: name)) {
-            board.setJobs(canRun, for: name)
-            CrossTrainingStore.save(board)
+        if renamed, !originalName.isEmpty, !board.hasEntry(for: name) {
+            let carried = board.jobs(for: originalName)
+            if !carried.isEmpty {
+                board.setJobs(carried, for: name)
+                changed = true
+            }
         }
+        for change in canRunChanges.values {
+            board.set(name, job: change.job, canRun: change.on)
+            changed = true
+        }
+        if changed { CrossTrainingStore.save(board) }
     }
 
     /// Key tasks for this person's job, when you've added some.

@@ -87,7 +87,7 @@ struct ShareSetupView: View {
                     .foregroundStyle(.secondary)
             }
         } footer: {
-            Text("Saved as “\(SetupPackage.fileName)” to send by AirDrop, Messages, email or Files. Never included: associates or anyone's name on your plans, notes, follow-ups, call-offs, who's working, assignments for a day, task details or history. Anything that mentions someone on your team starts unticked; check it before you tick it.")
+            Text("Saved as “\(SetupPackage.fileName)” to send by AirDrop, Messages, email or Files. Never included: associates or anyone's name on your plans, notes, follow-ups, call-offs, who's working, who had which assignment, task details or history. Day templates keep each job's assignment (like “Unloader TA: Unload, Zone”) without names. Anything that mentions someone on your team starts unticked; check it before you tick it.")
         }
     }
 

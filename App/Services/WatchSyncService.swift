@@ -100,7 +100,9 @@ final class WatchSyncService: NSObject, WCSessionDelegate {
         case "nextShift":
             // Confirmed on the watch: the task moves to your next shift, like the widget's arrow.
             if let id, let uuid = UUID(uuidString: id), let task = TaskActions.task(with: uuid, in: context), task.isOpen {
-                TaskActions.carryForward([task], to: AppSettings.nextShiftDay(), in: context)
+                if task.category != .safety {
+                    TaskActions.carryForward([task], to: AppSettings.nextShiftDay(), in: context, from: "Apple Watch")
+                }
             }
         default:
             break

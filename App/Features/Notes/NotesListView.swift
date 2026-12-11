@@ -66,7 +66,21 @@ struct NotesListView: View {
                 ToolbarItem(placement: .topBarTrailing) { templateMenu }
             }
             .navigationDestination(item: $templateNote) { note in
-                NoteEditorView(note: note, templateDraft: templateDraft)
+                // No templateDraft here: the editor's onDisappear also runs on a tab switch, so an untouched
+                // template is removed below only once the editor has really closed.
+                NoteEditorView(note: note)
+            }
+            .onChange(of: templateNote) { old, new in
+                guard new == nil else { return }
+                defer { templateDraft = nil }
+                guard let old, old.modelContext != nil, let draft = templateDraft else { return }
+                let items = old.sortedChecklist
+                let untouched = draft.isUntouched(title: old.title, body: old.body, checklist: items.map(\.text),
+                                                  anyDone: items.contains { $0.isDone || $0.convertedTaskID != nil })
+                if untouched, (old.linkedTasks ?? []).isEmpty, !PhotoStore.hasPhotos(old.id) {
+                    context.delete(old)
+                    TaskActions.save(context)
+                }
             }
             .confirmationDialog("Delete this note?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                                 titleVisibility: .visible) {

@@ -382,7 +382,7 @@ Turn it on in Settings › Calendar. Events then appear in the daily planner and
 
 Hand your setup to another coach or team lead: **Settings › Share your setup…**
 - **What's in it:** your Planner teams, key tasks by job (with the every-day ones), day templates, repeating tasks (what, how often, time and category; never their history), your own Standards lists and your store's process steps. Tick or untick anything, then **Share** sends one file, "Coach Spark setup.json", by AirDrop, Messages, email or Files.
-- **What's never in it:** associates or anyone's name from your plans, notes, follow-ups, call-offs, who's working, assignments, task details and history. Anything that mentions someone on your team starts unticked, so you check it first.
+- **What's never in it:** associates or anyone's name from your plans, notes, follow-ups, call-offs, who's working, who had which assignment, task details and history. Day templates keep each job's assignment (like "Unloader TA: Unload, Zone") without names. Anything that mentions someone on your team starts unticked, so you check it first.
 - **Adding one:** **Add a setup from a file…** shows everything in it as new, already on your iPhone, or key tasks it would add to a job you have. Untick what you don't want, tap **Add**, then confirm. Nothing is replaced or deleted, and nothing is added twice. A setup file isn't a backup; Restore from backup tells you if you pick one by mistake.
 
 ## Privacy & security

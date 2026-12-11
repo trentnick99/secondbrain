@@ -24,6 +24,14 @@ public struct RoutineSuggestion: Identifiable, Hashable, Sendable {
 /// Common routines by role and area. These are typical retail practices to start from, not company
 /// standards — people add only what fits their store.
 public enum RolePlaybook {
+    /// Routine ids that were renamed, old to new, so a routine you added under its old id isn't offered again.
+    public static let renamedIDs: [String: String] = ["stock.vizpick": "stock.picklist"]
+
+    /// Added-routine ids with renamed ones mapped to their current id.
+    public static func currentIDs(_ ids: Set<String>) -> Set<String> {
+        Set(ids.map { renamedIDs[$0] ?? $0 })
+    }
+
     public static let disclaimer = "Common routines for this role. Add the ones that fit your store; you can change or remove them any time."
 
     public static func suggestions(for role: UserRole) -> [RoutineSuggestion] {
@@ -62,7 +70,7 @@ public enum RolePlaybook {
             switch area {
             case "Stocking":
                 add("stock.flow", "Freight flow check: truck worked, pallets cleared, backroom clean", daily, .freight, area: area)
-                add("stock.vizpick", "Pick list and topstock progress check", daily, .freight, area: area)
+                add("stock.picklist", "Pick list and topstock progress check", daily, .freight, area: area)
                 add("stock.bins", "Bin audit and overstock verification", wednesday, .freight, area: area)
                 add("stock.sets", "Check features and modulars for upcoming sets", thursday, .merchandising, area: area)
             case "Overnight":

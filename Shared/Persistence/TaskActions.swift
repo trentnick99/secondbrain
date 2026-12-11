@@ -192,7 +192,8 @@ enum TaskActions {
         save(context)
     }
 
-    static func carryForward(_ tasks: [TaskItem], to day: Date, in context: ModelContext) {
+    /// `source` names where the move came from, for the task's history.
+    static func carryForward(_ tasks: [TaskItem], to day: Date, in context: ModelContext, from source: String = "End My Shift") {
         let now = Date()
         for task in tasks where task.isOpen {
             let result = Rescheduler.move(dueDate: task.dueDate, hasDueTime: task.hasDueTime, reminderDate: task.reminderDate,
@@ -204,7 +205,7 @@ enum TaskActions {
             if result.isPostponement { task.rescheduleCount += 1 }
             if task.status == .inbox || task.status == .deferred { task.status = .notStarted }
             task.updatedAt = now
-            log(.carriedForward, "Carried forward from End My Shift", task: task, in: context, date: now)
+            log(.carriedForward, "Carried forward from \(source)", task: task, in: context, date: now)
             reclassifyIfAutomatic(task, now: now)
         }
         save(context)

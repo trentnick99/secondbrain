@@ -121,7 +121,8 @@ struct RecognitionView: View {
             ForEach(recent) { item in
                 ShoutOutRow(item: item, showName: true)
                     .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) { toDelete = item } label: { Label("Delete", systemImage: "trash") }
+                        Button { toDelete = item } label: { Label("Delete", systemImage: "trash") }
+                            .tint(Theme.danger)   // not role: .destructive, which removes the row before you confirm
                     }
             }
         }
@@ -191,7 +192,8 @@ struct PersonShoutOutsView: View {
                 ForEach(entries) { item in
                     ShoutOutRow(item: item, showName: false)
                         .swipeActions(edge: .trailing) {
-                            Button(role: .destructive) { toDelete = item } label: { Label("Delete", systemImage: "trash") }
+                            Button { toDelete = item } label: { Label("Delete", systemImage: "trash") }
+                            .tint(Theme.danger)   // not role: .destructive, which removes the row before you confirm
                         }
                 }
             } footer: {

@@ -61,7 +61,7 @@ struct MoveToNextShiftIntent: AppIntent {
         guard let id = UUID(uuidString: taskID) else { return .result() }
         let context = PersistenceController.shared.mainContext
         if let task = TaskActions.task(with: id, in: context) {
-            TaskActions.carryForward([task], to: AppSettings.nextShiftDay(), in: context)
+            TaskActions.carryForward([task], to: AppSettings.nextShiftDay(), in: context, from: "the widget")
         }
         AppSettings.markExternalChange()
         // Its reminders were for the old time; the app schedules new ones the next time it opens.

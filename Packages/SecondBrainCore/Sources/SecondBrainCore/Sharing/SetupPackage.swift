@@ -414,8 +414,17 @@ public struct SetupPackage: Codable, Hashable, Sendable {
         return found
     }
 
+    /// Lowercased words. A possessive "'s" is dropped, so "Marcus's zone" still finds Marcus.
     static func words(_ text: String) -> [String] {
-        text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "'" }).map(String.init)
+        text.lowercased()
+            .replacingOccurrences(of: "\u{2019}", with: "'")
+            .split(whereSeparator: { !$0.isLetter && !$0.isNumber && $0 != "'" })
+            .map { word -> String in
+                var word = String(word)
+                if word.hasSuffix("'s") { word.removeLast(2) }
+                return word.trimmingCharacters(in: CharacterSet(charactersIn: "'"))
+            }
+            .filter { !$0.isEmpty }
     }
 
     private static func contains(_ sequence: [String], in words: [String]) -> Bool {

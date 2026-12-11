@@ -62,6 +62,6 @@ extension SecondBrainUITests {
         add.tap()
 
         XCTAssertTrue(scrollTo(element(containing: "Bring her the new vest sizes")), "It's in her open follow-ups")
-        XCTAssertTrue(scrollTo(element(containing: "Talked today"), up: true), "The glance is up to date")
+        XCTAssertFalse(element(containing: "Talked today").exists, "Typing what you owe someone isn't logged as a talk")
     }
 }

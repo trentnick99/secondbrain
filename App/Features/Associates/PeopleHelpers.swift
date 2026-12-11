@@ -6,9 +6,12 @@ import SecondBrainCore
 /// picked one. Used by New Follow-up and the quick follow-up on a person's page.
 @MainActor
 enum FollowUpSaver {
+    /// `logsTalk` adds the request to their talk history (so "Talked today" shows). The quick follow-up on a
+    /// person's page passes false: typing what you owe someone isn't a conversation on that date.
     @discardableResult
     static func save(request: String, commitment: String = "", person: Associate?, conversationDate: Date = Date(),
                      followUpDate: Date? = nil, remind: Bool = true, priority: TaskPriority = .normal,
+                     logsTalk: Bool = true,
                      now: Date = Date(), calendar: Calendar = .current, in context: ModelContext) -> TaskItem? {
         let title = request.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !title.isEmpty else { return nil }
@@ -31,7 +34,7 @@ enum FollowUpSaver {
         if let person { task.department = person.department }
         TaskActions.apply(TaskActions.classification(for: task), to: task)
         TaskActions.log(.created, "Follow-up recorded", task: task, in: context)
-        if let person {
+        if let person, logsTalk {
             TaskActions.logInteraction(.request, title, associate: person, task: task, in: context, date: conversationDate)
         }
         TaskActions.save(context)
@@ -42,15 +45,13 @@ enum FollowUpSaver {
     /// tomorrow) and a week out. "No date" is always first, and it's the default.
     static func quickDates(now: Date = Date(), calendar: Calendar = .current,
                            schedule: ShiftSchedule = AppSettings.shiftSchedule) -> [QuickFollowUpDate] {
-        let math = DateMath(calendar: calendar)
-        let today = math.startOfDay(now)
-        let tomorrow = math.addingDays(1, to: today)
-        var result = [QuickFollowUpDate(title: "Today", date: today), QuickFollowUpDate(title: "Tomorrow", date: tomorrow)]
-        let next = schedule.nextWorkday(after: today, calendar: calendar)
-        if !math.isSameDay(next, tomorrow) {
-            result.append(QuickFollowUpDate(title: "Next shift · \(RelativeDateText.weekdayShort(next, calendar: calendar))", date: next))
-        }
-        result.append(QuickFollowUpDate(title: "Next week", date: math.addingDays(7, to: today)))
+        // The same days, with their dates, as Tasks, Capture and Select ("Next week" is the first
+        // workday of next week, not seven days from now).
+        var result = QuickDates.captureChoices(now: now, calendar: calendar, schedule: schedule)
+            .map { QuickFollowUpDate(title: $0.kind == .today ? $0.title : $0.label, date: $0.date) }
+        let week = QuickDates.nextWeek(now: now, calendar: calendar, schedule: schedule,
+                                       weekStartsOn: AppSettings.weekStartsOn)
+        result.append(QuickFollowUpDate(title: week.label, date: week.date))
         return result
     }
 }

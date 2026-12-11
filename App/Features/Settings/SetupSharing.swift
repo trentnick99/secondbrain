@@ -44,6 +44,9 @@ enum SetupSharing {
         for plan in TeamPlanStore.all(defaults: defaults) {
             for person in plan.people { names.insert(person.name) }
         }
+        // Names kept after their plans age out: Who can run what and the shout-out log.
+        for person in CrossTrainingStore.load(defaults: defaults).everyone { names.insert(person.name) }
+        for shoutOut in RecognitionStore.all(defaults: defaults) { names.insert(shoutOut.name) }
         return names.sorted()
     }
 

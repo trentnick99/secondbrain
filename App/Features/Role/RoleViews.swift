@@ -121,7 +121,7 @@ struct RoutinesView: View {
 
     var body: some View {
         let role = RoleStorage.decode(roleJSON) ?? UserRole(role: .coach)
-        let added = SeasonPlanStore.keys(addedRaw)
+        let added = RolePlaybook.currentIDs(SeasonPlanStore.keys(addedRaw))
         let suggestions = RolePlaybook.suggestions(for: role)
         let remaining = suggestions.filter { !added.contains($0.id) }
         List {

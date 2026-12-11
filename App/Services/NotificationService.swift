@@ -6,6 +6,9 @@ import SecondBrainCore
 /// Identifiers for notification categories and actions.
 enum NotificationIDs {
     static let taskCategory = "TASK_ACTIONS"
+    /// Safety items: the same actions without Move to Next Shift, so a safety item is never pushed to
+    /// another day from the lock screen without opening it.
+    static let safetyTaskCategory = "TASK_ACTIONS_SAFETY"
     static let briefingCategory = "BRIEFING"
     static let complete = "COMPLETE"
     static let snooze15 = "SNOOZE_15"
@@ -50,11 +53,16 @@ final class NotificationService {
                                                   intentIdentifiers: [],
                                                   hiddenPreviewsBodyPlaceholder: "Coach Spark reminder",
                                                   options: [])
+        let safetyTaskCategory = UNNotificationCategory(identifier: NotificationIDs.safetyTaskCategory,
+                                                        actions: [complete, snooze15, snooze60, open],
+                                                        intentIdentifiers: [],
+                                                        hiddenPreviewsBodyPlaceholder: "Coach Spark reminder",
+                                                        options: [])
         let briefingCategory = UNNotificationCategory(identifier: NotificationIDs.briefingCategory, actions: [],
                                                       intentIdentifiers: [],
                                                       hiddenPreviewsBodyPlaceholder: "Daily briefing",
                                                       options: [])
-        center.setNotificationCategories([taskCategory, briefingCategory])
+        center.setNotificationCategories([taskCategory, safetyTaskCategory, briefingCategory])
     }
 
     // MARK: Permission (asked once, from onboarding or Settings — never repeatedly)
@@ -100,6 +108,7 @@ final class NotificationService {
 
         let context = PersistenceController.shared.mainContext
         let snapshots = TaskActions.openTasks(in: context).map(\.snapshot)
+        let safetyIDs = Set(snapshots.filter { $0.category == .safety }.map(\.id))
         let pending = await center.pendingNotificationRequests()
         // Share iOS's 64-notification limit with the shift timeline's nudges.
         let reserved = pending.filter { request in !NotificationIDs.managedPrefixes.contains { request.identifier.hasPrefix($0) } }.count
@@ -120,7 +129,7 @@ final class NotificationService {
 
         for item in plan {
             // Adding a request with an existing identifier replaces it, so edits take effect.
-            let request = makeRequest(item)
+            let request = makeRequest(item, safetyIDs: safetyIDs)
             try? await center.add(request)
         }
         lastPlanCount = plan.count
@@ -147,13 +156,18 @@ final class NotificationService {
         try? await center.setBadgeCount(badge)
     }
 
-    private func makeRequest(_ item: PlannedNotification) -> UNNotificationRequest {
+    private func makeRequest(_ item: PlannedNotification, safetyIDs: Set<UUID> = []) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = item.title
         content.body = item.body
         content.sound = .default
         content.threadIdentifier = item.threadID
-        content.categoryIdentifier = item.hasTaskActions ? NotificationIDs.taskCategory : NotificationIDs.briefingCategory
+        if item.hasTaskActions {
+            let isSafety = item.taskID.map { safetyIDs.contains($0) } ?? false
+            content.categoryIdentifier = isSafety ? NotificationIDs.safetyTaskCategory : NotificationIDs.taskCategory
+        } else {
+            content.categoryIdentifier = NotificationIDs.briefingCategory
+        }
         var info: [String: String] = ["kind": item.kind.rawValue]
         if let id = item.taskID { info["taskID"] = id.uuidString }
         content.userInfo = info
@@ -225,8 +239,9 @@ enum NotificationActionHandler {
         case NotificationIDs.snoozeTomorrow:
             TaskActions.snooze(task, option: .tomorrowMorning, in: context)
         case NotificationIDs.nextShift:
-            // Same as the widget's arrow and End My Shift: due date and reminder move together.
-            TaskActions.carryForward([task], to: AppSettings.nextShiftDay(), in: context)
+            // Same as the widget's arrow: due date and reminder move together. Never for a safety item.
+            guard task.category != .safety else { break }
+            TaskActions.carryForward([task], to: AppSettings.nextShiftDay(), in: context, from: "a reminder")
         case NotificationIDs.open, UNNotificationDefaultActionIdentifier:
             AppRouter.shared.open(.task(taskID))
         default:

@@ -122,7 +122,10 @@ enum TaskShortcuts {
     static func moveToNextShift(_ id: UUID, in context: ModelContext, now: Date = Date()) -> String {
         guard let task = TaskActions.task(with: id, in: context) else { return "I couldn't find that task." }
         guard task.isOpen else { return "“\(task.displayTitle)” is already done." }
-        TaskActions.carryForward([task], to: AppSettings.nextShiftDay(after: now), in: context)
+        guard task.category != .safety else {
+            return "“\(task.displayTitle)” is a safety item, so it stays where it is. Open Coach Spark to move it."
+        }
+        TaskActions.carryForward([task], to: AppSettings.nextShiftDay(after: now), in: context, from: "Shortcuts")
         let label = AppSettings.nextShiftLabel(after: now)   // "Tomorrow" or "Thu"
         return "Moved “\(task.displayTitle)” to \(label == "Tomorrow" ? "tomorrow" : label)."
     }

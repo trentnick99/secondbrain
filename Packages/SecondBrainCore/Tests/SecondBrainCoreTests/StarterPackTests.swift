@@ -138,3 +138,14 @@ final class StarterPackTests: XCTestCase {
         XCTAssertEqual(missing.count, food.count - 2)
     }
 }
+
+final class RenamedRoutineTests: XCTestCase {
+    func testARoutineAddedUnderItsOldIDIsNotOfferedAgain() {
+        XCTAssertEqual(RolePlaybook.currentIDs(["stock.vizpick", "stock.other"]), ["stock.picklist", "stock.other"])
+        let routine = RoutineSuggestion(id: "stock.picklist", title: "Pick list and topstock progress check",
+                                        recurrence: .daily, category: .freight, area: nil)
+        let missing = StarterPacks.missingRoutines([routine], existingTitles: [],
+                                                   addedIDs: RolePlaybook.currentIDs(["stock.vizpick"]))
+        XCTAssertTrue(missing.isEmpty)
+    }
+}

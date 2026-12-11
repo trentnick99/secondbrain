@@ -44,7 +44,8 @@ extension SecondBrainUITests {
         XCTAssertTrue(element(containing: "Covered two lunches").waitForExistence(timeout: 5), "It's listed in the log")
 
         // Back to Home, then the huddle: today's team without a shout-out is suggested; call-offs aren't.
-        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let back = app.navigationBars["Shout-outs"].buttons["More tools"]
+        (back.exists ? back : app.navigationBars.buttons.element(boundBy: 0)).tap()
         let done = app.buttons["Done"].firstMatch
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()

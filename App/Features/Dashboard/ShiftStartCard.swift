@@ -42,6 +42,7 @@ struct ShiftStartCard: View {
     let now: Date
     let hasTopThree: Bool
     @Environment(AppRouter.self) private var router
+    @Environment(\.modelContext) private var context
     @Query(sort: \ShiftLog.endedAt, order: .reverse) private var logs: [ShiftLog]
     @AppStorage(SettingsKey.shiftStartDay, store: AppGroup.defaults) private var stateJSON = ""
     @AppStorage(SettingsKey.floorWalkState, store: AppGroup.defaults) private var walkJSON = ""
@@ -57,9 +58,9 @@ struct ShiftStartCard: View {
     @ViewBuilder
     private func content(shiftStart: Date) -> some View {
         let state = ShiftStartStore.state(from: stateJSON, now: now)
-        let status = currentStatus(marked: state.marked)
+        let status = currentStatus(marked: state.marked, shiftStart: shiftStart)
         let items = ShiftStart.items(status)
-        let auto = ShiftStart.items(currentStatus(marked: []))
+        let auto = ShiftStart.items(currentStatus(marked: [], shiftStart: shiftStart))
         let note = ShiftStart.lastShiftNote(logs.prefix(10).map { (endedAt: $0.endedAt, text: $0.reflection) },
                                             shiftStart: shiftStart)
         let done = items.filter(\.done).count
@@ -78,15 +79,19 @@ struct ShiftStartCard: View {
         }
     }
 
-    private func currentStatus(marked: Set<ShiftStart.Step>) -> ShiftStart.Status {
-        let plans = plansJSON.isEmpty ? [] : PlannerDay.plans(on: now)
+    /// Read for the day the shift started, so after midnight on an overnight shift the card still sees
+    /// that shift's plan, top 3 and floor walk.
+    private func currentStatus(marked: Set<ShiftStart.Step>, shiftStart: Date) -> ShiftStart.Status {
+        let plans = plansJSON.isEmpty ? [] : PlannerDay.plans(on: shiftStart)
         let working = plans.reduce(0) { $0 + $1.plan.working.count }
         let assigned = plans.reduce(0) { $0 + $1.plan.assigned.count }
         var walkChecked = 0
-        if let walk = JSONStorage.decode(FloorWalkState.self, from: walkJSON), Calendar.current.isDateInToday(walk.startedAt) {
+        let walkWindowStart = shiftStart.addingTimeInterval(TimeInterval(-ShiftStart.minutesBefore * 60))
+        if let walk = JSONStorage.decode(FloorWalkState.self, from: walkJSON), walk.startedAt >= walkWindowStart {
             walkChecked = walk.marks.count
         }
-        return ShiftStart.Status(working: working, assigned: assigned, hasTopThree: hasTopThree,
+        let topThree = hasTopThree || !TaskActions.focusedTasks(on: shiftStart, in: context).isEmpty
+        return ShiftStart.Status(working: working, assigned: assigned, hasTopThree: topThree,
                                  walkChecked: walkChecked, marked: marked)
     }
 
