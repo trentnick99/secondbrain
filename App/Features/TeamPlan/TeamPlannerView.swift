@@ -54,303 +54,325 @@ struct TeamPlannerView: View {
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    dayBar
-                    teamPicker
-                } footer: {
-                    if !teamInfo.note.isEmpty { Text(teamInfo.note) }
-                }
-                headsUpSection
-                peopleSection
-                carrySection
-                blocksSection
-                closeOutSection
+            plannerStage5
+        }
+    }
+
+    // The body is split into stages so the compiler can type-check each part in time.
+    private var plannerStage1: some View {
+        List {
+            Section {
+                dayBar
+                teamPicker
+            } footer: {
+                if !teamInfo.note.isEmpty { Text(teamInfo.note) }
             }
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .navigationTitle("Planner")
-            .toolbar {
-                ToolbarItemGroup(placement: .primaryAction) {
-                    if !plan.isEmpty {
-                        Menu {
-                            ShareLink(item: plan.shareText(dateTitle: dayTitle, teamName: teamInfo.name)) {
-                                Label("Share as text", systemImage: "text.alignleft")
-                            }
-                            ShareLink(item: PlanPrintout(plan: plan, teamName: teamInfo.name, dateTitle: longDayTitle),
-                                      preview: SharePreview("\(teamInfo.name) · \(dayTitle)", image: Image(systemName: "doc.richtext"))) {
-                                Label("Share or print as PDF", systemImage: "printer")
-                            }
-                        } label: {
-                            Label("Share plan", systemImage: "square.and.arrow.up")
-                        }
-                        .accessibilityIdentifier("teamShare")
-                    }
+            headsUpSection
+            peopleSection
+            carrySection
+            blocksSection
+            closeOutSection
+        }
+        .scrollContentBackground(.hidden)
+        .background(Theme.background)
+        .navigationTitle("Planner")
+        .toolbar {
+            ToolbarItemGroup(placement: .primaryAction) {
+                if !plan.isEmpty {
                     Menu {
-                        if plan.working.contains(where: { $0.assignmentText == nil }) {
-                            Button { planningDay = true } label: {
-                                Label("Plan the day…", systemImage: "sparkles")
-                            }
+                        ShareLink(item: plan.shareText(dateTitle: dayTitle, teamName: teamInfo.name)) {
+                            Label("Share as text", systemImage: "text.alignleft")
                         }
-                        if plan.working.count > 1 {
-                            Button { givingToSeveral = true } label: {
-                                Label("Give a task to several…", systemImage: "person.2")
-                            }
-                        }
-                        if !plan.assigned.isEmpty && !plan.isClosedOut {
-                            Button { checkingIn = true } label: {
-                                Label("Check in on the team", systemImage: "checklist")
-                            }
-                        }
-                        if !plan.working.isEmpty {
-                            Button { showingTimeline = true } label: {
-                                Label("Coverage timeline", systemImage: "chart.bar.xaxis")
-                            }
-                        }
-                        Menu {
-                            Button { showingTemplates = true } label: {
-                                Label("Apply a template…", systemImage: "square.on.square")
-                            }
-                            if !plan.blocks.isEmpty || !plan.assigned.isEmpty {
-                                Button {
-                                    templateName = ""
-                                    namingTemplate = true
-                                } label: {
-                                    Label("Save as a template…", systemImage: "square.and.arrow.down")
-                                }
-                            }
-                        } label: {
-                            Label("Templates", systemImage: "square.stack")
-                        }
-                        if !usualAssignments.isEmpty {
-                            Button { confirmUsual = true } label: {
-                                Label("Fill in usual assignments", systemImage: "wand.and.stars")
-                            }
-                        }
-                        Button { copyingDay = true } label: {
-                            Label("Copy from another day…", systemImage: "doc.on.doc")
-                        }
-                        Button { showingWeek = true } label: {
-                            Label("Week view", systemImage: "calendar")
-                        }
-                        if teams.count > 1 {
-                            Button { showingAllTeams = true } label: {
-                                Label("All teams today", systemImage: "square.grid.2x2")
-                            }
-                        }
-                        Divider()
-                        Button { editingTeams = true } label: {
-                            Label("Edit teams", systemImage: "person.3.sequence")
-                        }
-                        Button { showingJobs = true } label: {
-                            Label("Key tasks by job", systemImage: "list.bullet.rectangle")
-                        }
-                        Button { showingSkills = true } label: {
-                            Label("Who can run what", systemImage: "person.crop.rectangle.stack")
-                        }
-                        if !plan.people.isEmpty {
-                            Button { confirmAssociates = true } label: {
-                                Label("Add to Associates", systemImage: "person.crop.circle.badge.plus")
-                            }
-                        }
-                        if !plan.isEmpty {
-                            Button("Clear \(teamInfo.name) for this day", role: .destructive) { confirmClear = true }
+                        ShareLink(item: PlanPrintout(plan: plan, teamName: teamInfo.name, dateTitle: longDayTitle),
+                                  preview: SharePreview("\(teamInfo.name) · \(dayTitle)", image: Image(systemName: "doc.richtext"))) {
+                            Label("Share or print as PDF", systemImage: "printer")
                         }
                     } label: {
-                        Label("More", systemImage: "ellipsis.circle")
+                        Label("Share plan", systemImage: "square.and.arrow.up")
                     }
-                    .accessibilityIdentifier("teamMore")
+                    .accessibilityIdentifier("teamShare")
                 }
-            }
-            .onAppear {
-                teams = PlannerTeamsStore.teams()
-                keyTasks = JobKeyTasksStore.all()
-                skills = CrossTrainingStore.load()
-                load()
-                handle(router.plannerAction)
-            }
-            .sheet(isPresented: $showingSkills, onDismiss: { skills = CrossTrainingStore.load() }) {
-                CrossTrainingView(teamName: teamInfo.name, plan: plan,
-                                  history: TeamPlanStore.all().filter { $0.team == team }, keyTasks: keyTasks)
-            }
-            .sheet(isPresented: $givingToSeveral) {
-                GiveToSeveralSheet(people: plan.working, suggestions: severalSuggestions) { task, ids in
-                    let count = plan.give(piece: task, to: ids)
-                    save()
-                    router.showToast("Gave \(task) to \(count) \(count == 1 ? "person" : "people")")
-                }
-            }
-            .sheet(item: $coverDraft) { draft in
-                CoverCallOffSheet(name: draft.name, suggestions: draft.suggestions,
-                                  people: plan.working.filter { $0.id != draft.personID }) { picks in
-                    for pick in picks { plan.give(piece: pick.piece, to: [pick.personID]) }
-                    save()
-                    router.showToast("Covered \(picks.count) \(picks.count == 1 ? "piece" : "pieces") of \(draft.name)'s work")
-                }
-            }
-            .confirmationDialog("Remove \(removing?.name ?? "them") from \(dayTitle)?", isPresented: removingBinding,
-                                titleVisibility: .visible) {
-                Button("Remove", role: .destructive) {
-                    if let removing { plan.remove(personID: removing.id) }
-                    save()
-                }
-                .accessibilityIdentifier("teamRemoveConfirm")
-            } message: {
-                Text("Their assignment and areas for this day go too. To keep them on the day as out, mark a call-off instead.")
-            }
-            .sheet(isPresented: $copyingDay) {
-                CopyDaySheet(plan: plan, teamName: teamInfo.name, history: TeamPlanStore.all().filter { $0.team == team }) { source, people, assignments, blocks in
-                    let result = plan.copy(from: source, people: people, assignments: assignments, blocks: blocks)
-                    save()
-                    var parts: [String] = []
-                    if result.people > 0 { parts.append("\(result.people) people") }
-                    if result.assignments > 0 { parts.append("\(result.assignments) assignments") }
-                    if result.blocks > 0 { parts.append("\(result.blocks) time blocks") }
-                    router.showToast(parts.isEmpty ? "Nothing new to copy" : "Copied " + parts.joined(separator: ", "))
-                }
-            }
-            .sheet(isPresented: $checkingIn) {
-                CheckInSheet(plan: plan) { marks in
-                    plan.checkIn(marks, at: Date())
-                    save()
-                    let behind = plan.behindNow.count
-                    router.showToast(behind == 0 ? "Checked in · nothing behind" : "Checked in · \(behind) behind")
-                }
-            }
-            .sheet(isPresented: $planningDay) {
-                PlanDaySheet(proposals: plan.proposals(keyTasks: keyTasks, history: TeamPlanStore.all(), skills: skills),
-                             alreadySet: plan.assigned.count) { chosen in
-                    for index in plan.people.indices {
-                        if let text = chosen[plan.people[index].id], plan.people[index].assignmentText == nil {
-                            plan.people[index].assignment = text
+                Menu {
+                    if plan.working.contains(where: { $0.assignmentText == nil }) {
+                        Button { planningDay = true } label: {
+                            Label("Plan the day…", systemImage: "sparkles")
                         }
                     }
-                    save()
-                    router.showToast("Gave \(chosen.count) assignment\(chosen.count == 1 ? "" : "s")")
-                }
-            }
-            .sheet(isPresented: $showingTimeline) {
-                CoverageTimelineView(plan: plan, title: "\(teamInfo.name) · \(dayTitle)")
-            }
-            .sheet(isPresented: $showingTemplates) {
-                TemplatesSheet(plan: plan, teamName: teamInfo.name) { template, replaceBlocks in
-                    let result = template.apply(to: &plan, history: TeamPlanStore.all(), replaceBlocks: replaceBlocks)
-                    save()
-                    var parts: [String] = []
-                    if result.blocks > 0 { parts.append("\(result.blocks) time blocks") }
-                    if result.assignments > 0 { parts.append("\(result.assignments) assignments") }
-                    router.showToast(parts.isEmpty ? "\(template.name): nothing new to add" : "\(template.name): " + parts.joined(separator: ", "))
-                }
-            }
-            .alert("Save as a template", isPresented: $namingTemplate) {
-                TextField("Name, like Truck day", text: $templateName)
-                Button("Save") { saveTemplate() }
-                Button("Cancel", role: .cancel) {}
-            } message: {
-                Text("Keeps this day's time blocks and the assignments by job, to use on another day.")
-            }
-            .onChange(of: router.plannerAction) { _, action in handle(action) }
-            .sheet(isPresented: $showingWeek) {
-                WeekView(teams: teams, start: calendar.startOfDay(for: Date())) { date, teamID in
-                    if let teamID { teamRaw = teamID }
-                    day = date
-                }
-            }
-            .sheet(isPresented: $showingAllTeams) {
-                AllTeamsView(teams: teams, day: day, keyTasks: keyTasks, skills: skills) { teamID in teamRaw = teamID }
-            }
-            .confirmationDialog("Give \(usualAssignments.count) \(usualAssignments.count == 1 ? "person" : "people") the assignment they had last time?",
-                                isPresented: $confirmUsual, titleVisibility: .visible) {
-                Button("Fill in \(usualAssignments.count)") {
-                    let usual = usualAssignments
-                    for index in plan.people.indices {
-                        if let text = usual[plan.people[index].id] { plan.people[index].assignment = text }
+                    if plan.working.count > 1 {
+                        Button { givingToSeveral = true } label: {
+                            Label("Give a task to several…", systemImage: "person.2")
+                        }
                     }
-                    save()
-                    router.showToast("Filled in \(usual.count) assignment\(usual.count == 1 ? "" : "s")")
-                }
-            } message: {
-                Text("Only people working without an assignment get one. You can change any of them after.")
-            }
-            .sheet(isPresented: $closingOut) {
-                CloseOutSheet(plan: plan, nextDayTitle: nextDayTitle) { finished, carryToPlan, addTasks in
-                    closeOut(finished: finished, carryToPlan: carryToPlan, addTasks: addTasks)
-                }
-            }
-            .sheet(isPresented: $editingTeams, onDismiss: {
-                teams = PlannerTeamsStore.teams()
-                load()
-            }) {
-                PlannerTeamsView()
-            }
-            .onChange(of: teamRaw) { load() }
-            .onChange(of: day) { load() }
-            .onChange(of: importItems) { _, items in readScreenshots(items) }
-            .sheet(item: $personDraft, onDismiss: {
-                skills = CrossTrainingStore.load()
-                if let pending = pendingCover {
-                    pendingCover = nil
-                    coverDraft = pending
-                }
-            }) { draft in
-                let history = TeamPlanStore.all().filter { $0.team == team }
-                TeamPersonEditor(person: draft.entry, isNew: draft.isNew, day: day,
-                                 suggestions: TeamDayPlan.assignmentSuggestions(from: history),
-                                 usual: TeamDayPlan.usualPieces(for: draft.entry.name, in: history, before: dayKey),
-                                 lastTime: TeamDayPlan.lastAssignment(for: draft.entry.name, in: history, before: dayKey)
-                                    .map { (text: $0.text, day: shortTitle($0.day)) },
-                                 allJobs: CrossTraining.jobChoices(keyTasks: keyTasks, plans: history, skills: skills)) { saved in
-                    let wasOff = plan.person(saved.id)?.calledOff ?? false
-                    if let index = plan.people.firstIndex(where: { $0.id == saved.id }) {
-                        plan.people[index] = saved
-                    } else {
-                        plan.people.append(saved)
+                    if !plan.assigned.isEmpty && !plan.isClosedOut {
+                        Button { checkingIn = true } label: {
+                            Label("Check in on the team", systemImage: "checklist")
+                        }
                     }
-                    save()
-                    if saved.calledOff && !wasOff { pendingCover = makeCoverDraft(for: saved.id) }
-                } onDelete: {
-                    plan.remove(personID: draft.entry.id)
-                    save()
-                }
-            }
-            .sheet(item: $blockDraft) { draft in
-                TeamBlockEditor(block: draft.block, plan: plan, isNew: draft.isNew, day: day) { saved in
-                    if let index = plan.blocks.firstIndex(where: { $0.id == saved.id }) {
-                        plan.blocks[index] = saved
-                    } else {
-                        plan.blocks.append(saved)
+                    if !plan.working.isEmpty {
+                        Button { showingTimeline = true } label: {
+                            Label("Coverage timeline", systemImage: "chart.bar.xaxis")
+                        }
                     }
-                    save()
-                } onDelete: {
-                    plan.blocks.removeAll { $0.id == draft.block.id }
-                    save()
+                    Menu {
+                        Button { showingTemplates = true } label: {
+                            Label("Apply a template…", systemImage: "square.on.square")
+                        }
+                        if !plan.blocks.isEmpty || !plan.assigned.isEmpty {
+                            Button {
+                                templateName = ""
+                                namingTemplate = true
+                            } label: {
+                                Label("Save as a template…", systemImage: "square.and.arrow.down")
+                            }
+                        }
+                    } label: {
+                        Label("Templates", systemImage: "square.stack")
+                    }
+                    if !usualAssignments.isEmpty {
+                        Button { confirmUsual = true } label: {
+                            Label("Fill in usual assignments", systemImage: "wand.and.stars")
+                        }
+                    }
+                    Button { copyingDay = true } label: {
+                        Label("Copy from another day…", systemImage: "doc.on.doc")
+                    }
+                    Button { showingWeek = true } label: {
+                        Label("Week view", systemImage: "calendar")
+                    }
+                    if teams.count > 1 {
+                        Button { showingAllTeams = true } label: {
+                            Label("All teams today", systemImage: "square.grid.2x2")
+                        }
+                    }
+                    Divider()
+                    Button { editingTeams = true } label: {
+                        Label("Edit teams", systemImage: "person.3.sequence")
+                    }
+                    Button { showingJobs = true } label: {
+                        Label("Key tasks by job", systemImage: "list.bullet.rectangle")
+                    }
+                    Button { showingSkills = true } label: {
+                        Label("Who can run what", systemImage: "person.crop.rectangle.stack")
+                    }
+                    if !plan.people.isEmpty {
+                        Button { confirmAssociates = true } label: {
+                            Label("Add to Associates", systemImage: "person.crop.circle.badge.plus")
+                        }
+                    }
+                    if !plan.isEmpty {
+                        Button("Clear \(teamInfo.name) for this day", role: .destructive) { confirmClear = true }
+                    }
+                } label: {
+                    Label("More", systemImage: "ellipsis.circle")
                 }
+                .accessibilityIdentifier("teamMore")
             }
-            .sheet(isPresented: $showingJobs, onDismiss: { keyTasks = JobKeyTasksStore.all() }) { JobKeyTasksView() }
-            .sheet(item: $review) { review in
-                ScheduleImportSheet(days: review.days, teamName: teamInfo.name) { batches, alsoAssociates in
-                    addImported(batches, alsoAssociates: alsoAssociates)
-                }
+        }
+        .onAppear {
+            teams = PlannerTeamsStore.teams()
+            keyTasks = JobKeyTasksStore.all()
+            skills = CrossTrainingStore.load()
+            load()
+            handle(router.plannerAction)
+        }
+    }
+
+    private var plannerStage2: some View {
+        plannerStage1
+        .sheet(isPresented: $showingSkills, onDismiss: { skills = CrossTrainingStore.load() }) {
+            CrossTrainingView(teamName: teamInfo.name, plan: plan,
+                              history: TeamPlanStore.all().filter { $0.team == team }, keyTasks: keyTasks)
+        }
+        .sheet(isPresented: $givingToSeveral) {
+            GiveToSeveralSheet(people: plan.working, suggestions: severalSuggestions) { task, ids in
+                let count = plan.give(piece: task, to: ids)
+                save()
+                router.showToast("Gave \(task) to \(count) \(count == 1 ? "person" : "people")")
             }
-            .confirmationDialog("Add \(teamInfo.name)'s people to Associates?", isPresented: $confirmAssociates, titleVisibility: .visible) {
-                Button("Add \(plan.people.count) \(plan.people.count == 1 ? "person" : "people")") {
-                    router.showToast(PlannerAssociates.summary(PlannerAssociates.add(plan.people, area: teamInfo.area, in: context)))
-                }
-                .accessibilityIdentifier("teamAddToAssociatesConfirm")
-            } message: {
-                Text("New names go on your Associates list with their job as the role and their area. Someone already there isn't added twice, and a role or area you've set isn't changed. Only names, jobs and areas are added.")
+        }
+        .sheet(item: $coverDraft) { draft in
+            CoverCallOffSheet(name: draft.name, suggestions: draft.suggestions,
+                              people: plan.working.filter { $0.id != draft.personID }) { picks in
+                for pick in picks { plan.give(piece: pick.piece, to: [pick.personID]) }
+                save()
+                router.showToast("Covered \(picks.count) \(picks.count == 1 ? "piece" : "pieces") of \(draft.name)'s work")
             }
-            .confirmationDialog("Clear \(teamInfo.name) for \(dayTitle)?", isPresented: $confirmClear, titleVisibility: .visible) {
-                Button("Clear people and blocks", role: .destructive) {
-                    plan.people = []
-                    plan.blocks = []
-                    save()
-                }
-            } message: {
-                Text("Only this day and team. It can't be undone.")
+        }
+        .confirmationDialog("Remove \(removing?.name ?? "them") from \(dayTitle)?", isPresented: removingBinding,
+                            titleVisibility: .visible) {
+            Button("Remove", role: .destructive) {
+                if let removing { plan.remove(personID: removing.id) }
+                save()
+            }
+            .accessibilityIdentifier("teamRemoveConfirm")
+        } message: {
+            Text("Their assignment and areas for this day go too. To keep them on the day as out, mark a call-off instead.")
+        }
+        .sheet(isPresented: $copyingDay) {
+            CopyDaySheet(plan: plan, teamName: teamInfo.name, history: TeamPlanStore.all().filter { $0.team == team }) { source, people, assignments, blocks in
+                let result = plan.copy(from: source, people: people, assignments: assignments, blocks: blocks)
+                save()
+                var parts: [String] = []
+                if result.people > 0 { parts.append("\(result.people) people") }
+                if result.assignments > 0 { parts.append("\(result.assignments) assignments") }
+                if result.blocks > 0 { parts.append("\(result.blocks) time blocks") }
+                router.showToast(parts.isEmpty ? "Nothing new to copy" : "Copied " + parts.joined(separator: ", "))
+            }
+        }
+        .sheet(isPresented: $checkingIn) {
+            CheckInSheet(plan: plan) { marks in
+                plan.checkIn(marks, at: Date())
+                save()
+                let behind = plan.behindNow.count
+                router.showToast(behind == 0 ? "Checked in · nothing behind" : "Checked in · \(behind) behind")
             }
         }
     }
+
+    private var plannerStage3: some View {
+        plannerStage2
+        .sheet(isPresented: $planningDay) {
+            PlanDaySheet(proposals: plan.proposals(keyTasks: keyTasks, history: TeamPlanStore.all(), skills: skills),
+                         alreadySet: plan.assigned.count) { chosen in
+                for index in plan.people.indices {
+                    if let text = chosen[plan.people[index].id], plan.people[index].assignmentText == nil {
+                        plan.people[index].assignment = text
+                    }
+                }
+                save()
+                router.showToast("Gave \(chosen.count) assignment\(chosen.count == 1 ? "" : "s")")
+            }
+        }
+        .sheet(isPresented: $showingTimeline) {
+            CoverageTimelineView(plan: plan, title: "\(teamInfo.name) · \(dayTitle)")
+        }
+        .sheet(isPresented: $showingTemplates) {
+            TemplatesSheet(plan: plan, teamName: teamInfo.name) { template, replaceBlocks in
+                let result = template.apply(to: &plan, history: TeamPlanStore.all(), replaceBlocks: replaceBlocks)
+                save()
+                var parts: [String] = []
+                if result.blocks > 0 { parts.append("\(result.blocks) time blocks") }
+                if result.assignments > 0 { parts.append("\(result.assignments) assignments") }
+                router.showToast(parts.isEmpty ? "\(template.name): nothing new to add" : "\(template.name): " + parts.joined(separator: ", "))
+            }
+        }
+        .alert("Save as a template", isPresented: $namingTemplate) {
+            TextField("Name, like Truck day", text: $templateName)
+            Button("Save") { saveTemplate() }
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("Keeps this day's time blocks and the assignments by job, to use on another day.")
+        }
+        .onChange(of: router.plannerAction) { _, action in handle(action) }
+        .sheet(isPresented: $showingWeek) {
+            WeekView(teams: teams, start: calendar.startOfDay(for: Date())) { date, teamID in
+                if let teamID { teamRaw = teamID }
+                day = date
+            }
+        }
+        .sheet(isPresented: $showingAllTeams) {
+            AllTeamsView(teams: teams, day: day, keyTasks: keyTasks, skills: skills) { teamID in teamRaw = teamID }
+        }
+    }
+
+    private var plannerStage4: some View {
+        plannerStage3
+        .confirmationDialog("Give \(usualAssignments.count) \(usualAssignments.count == 1 ? "person" : "people") the assignment they had last time?",
+                            isPresented: $confirmUsual, titleVisibility: .visible) {
+            Button("Fill in \(usualAssignments.count)") {
+                let usual = usualAssignments
+                for index in plan.people.indices {
+                    if let text = usual[plan.people[index].id] { plan.people[index].assignment = text }
+                }
+                save()
+                router.showToast("Filled in \(usual.count) assignment\(usual.count == 1 ? "" : "s")")
+            }
+        } message: {
+            Text("Only people working without an assignment get one. You can change any of them after.")
+        }
+        .sheet(isPresented: $closingOut) {
+            CloseOutSheet(plan: plan, nextDayTitle: nextDayTitle) { finished, carryToPlan, addTasks in
+                closeOut(finished: finished, carryToPlan: carryToPlan, addTasks: addTasks)
+            }
+        }
+        .sheet(isPresented: $editingTeams, onDismiss: {
+            teams = PlannerTeamsStore.teams()
+            load()
+        }) {
+            PlannerTeamsView()
+        }
+        .onChange(of: teamRaw) { load() }
+        .onChange(of: day) { load() }
+        .onChange(of: importItems) { _, items in readScreenshots(items) }
+        .sheet(item: $personDraft, onDismiss: {
+            skills = CrossTrainingStore.load()
+            if let pending = pendingCover {
+                pendingCover = nil
+                coverDraft = pending
+            }
+        }) { draft in
+            let history = TeamPlanStore.all().filter { $0.team == team }
+            TeamPersonEditor(person: draft.entry, isNew: draft.isNew, day: day,
+                             suggestions: TeamDayPlan.assignmentSuggestions(from: history),
+                             usual: TeamDayPlan.usualPieces(for: draft.entry.name, in: history, before: dayKey),
+                             lastTime: TeamDayPlan.lastAssignment(for: draft.entry.name, in: history, before: dayKey)
+                                .map { (text: $0.text, day: shortTitle($0.day)) },
+                             allJobs: CrossTraining.jobChoices(keyTasks: keyTasks, plans: history, skills: skills)) { saved in
+                let wasOff = plan.person(saved.id)?.calledOff ?? false
+                if let index = plan.people.firstIndex(where: { $0.id == saved.id }) {
+                    plan.people[index] = saved
+                } else {
+                    plan.people.append(saved)
+                }
+                save()
+                if saved.calledOff && !wasOff { pendingCover = makeCoverDraft(for: saved.id) }
+            } onDelete: {
+                plan.remove(personID: draft.entry.id)
+                save()
+            }
+        }
+    }
+
+    private var plannerStage5: some View {
+        plannerStage4
+        .sheet(item: $blockDraft) { draft in
+            TeamBlockEditor(block: draft.block, plan: plan, isNew: draft.isNew, day: day) { saved in
+                if let index = plan.blocks.firstIndex(where: { $0.id == saved.id }) {
+                    plan.blocks[index] = saved
+                } else {
+                    plan.blocks.append(saved)
+                }
+                save()
+            } onDelete: {
+                plan.blocks.removeAll { $0.id == draft.block.id }
+                save()
+            }
+        }
+        .sheet(isPresented: $showingJobs, onDismiss: { keyTasks = JobKeyTasksStore.all() }) { JobKeyTasksView() }
+        .sheet(item: $review) { review in
+            ScheduleImportSheet(days: review.days, teamName: teamInfo.name) { batches, alsoAssociates in
+                addImported(batches, alsoAssociates: alsoAssociates)
+            }
+        }
+        .confirmationDialog("Add \(teamInfo.name)'s people to Associates?", isPresented: $confirmAssociates, titleVisibility: .visible) {
+            Button("Add \(plan.people.count) \(plan.people.count == 1 ? "person" : "people")") {
+                router.showToast(PlannerAssociates.summary(PlannerAssociates.add(plan.people, area: teamInfo.area, in: context)))
+            }
+            .accessibilityIdentifier("teamAddToAssociatesConfirm")
+        } message: {
+            Text("New names go on your Associates list with their job as the role and their area. Someone already there isn't added twice, and a role or area you've set isn't changed. Only names, jobs and areas are added.")
+        }
+        .confirmationDialog("Clear \(teamInfo.name) for \(dayTitle)?", isPresented: $confirmClear, titleVisibility: .visible) {
+            Button("Clear people and blocks", role: .destructive) {
+                plan.people = []
+                plan.blocks = []
+                save()
+            }
+        } message: {
+            Text("Only this day and team. It can't be undone.")
+        }
+    }
+
 
     // MARK: Sections
 

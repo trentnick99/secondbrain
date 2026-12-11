@@ -104,6 +104,10 @@ Quick Capture sends Vizio and onn. to Electronics, and treats digital shelf labe
 
 Copy and paste only content you're allowed to keep on a personal device. If your company's Outlook blocks copying, that's company policy and the app doesn't try to work around it. The privacy note still appears if pasted text looks like personnel, medical or case details.
 
+**Starter packs.** After you pick your role and area in the welcome steps, tap **Preview the … starter pack**, or open it any time from **Settings › Your role › Starter pack**. Packs cover Stocking, Overnight, Food & Consumables, Fresh, General Merchandise, Fashion, Front End and Digital & Pickup, with common key tasks for each area's jobs and the area's routines. You see everything first: key tasks start ticked, routines start unticked because they repeat. Anything you already have shows as **Already added** and is never added twice. **Add** asks first; key tasks go to **Planner › More › Key tasks by job**, routines become repeating tasks, and **Undo key tasks** puts your key tasks back. These are generic starting points, not your store's standards.
+
+The welcome steps are now five pages (welcome, role and starter pack, shifts, notifications, privacy), with **Skip setup** to jump to the end, and wording of their own for team leads. In Import notes, **Paste** adds the copied text below anything already there, such as a scan.
+
 ## Home
 
 Home shows only what needs you right now, so it fits on about one screen:
@@ -118,6 +122,8 @@ Home shows only what needs you right now, so it fits on about one screen:
 - At large text sizes, the tools stack in one column.
 
 Everything else has a home of its own: reminders and later tasks are in **Tasks › Upcoming**, your area's work in **Tasks › My area**, the week in the **task planner**, finished work in **Tasks › Completed**, and season events in the **Season planner**.
+
+- **Start your shift:** from an hour before your shift until three hours in, a card shows last shift's **Notes for tomorrow** and four steps: **Plan who's on what**, **Pick today's top 3**, **Hold the huddle** and **Walk the floor**. Steps tick themselves when the app can tell, or tick one yourself; tapping a step opens it. Hide it for today from ⋯, or turn it off in **Settings › Display**.
 
 ## Standards
 
@@ -144,6 +150,10 @@ Tap **Huddle** on Home for a 5-minute script built from today:
 
 Read it from your phone, **Share** it with your team leads, or **Save to Notes**. Shout-outs are kept only if you save.
 
+**Shout-outs.** Once you've saved some, **Due a shout-out** suggests people working today who haven't had one in two weeks; tap a name to start a line for them. **Save to shout-out log** lets you check each name and why first; lines that don't say who aren't saved until you add a name. Closing the huddle with unsaved shout-outs asks first.
+
+**Shout-out log:** **More tools › Shout-outs** on Home, or **Shout-out log** in the Huddle, shows this week's count (with **Share this week's shout-outs**), people due one, recent shout-outs and a list by person. Tap **+** to add one by hand; swipe to delete (it asks first). A person's page in Associates shows their latest shout-outs. Shout-outs are positive recognition only. They stay on your iPhone, are in backups and are removed by Delete all data.
+
 ## Shift timeline
 
 Tap **Timeline** on Home to see your shift hour by hour: your plan blocks plus any tasks with a due time. The suggested plan has a check-in, huddle, floor walk, a main block for your area, lunch, follow-ups, a second walk, projects, and End My Shift.
@@ -162,9 +172,13 @@ In **Associates**, tap the clipboard icon (top left), or open **More tools › T
 
 In **Weekly Review**, **Share recap with your store manager** sends a short summary: tasks done (and how many were safety items), highlights, what's still overdue, and follow-up counts. It doesn't name associates.
 
+Weekly Review also shows this week's shout-outs and who worked without one in two weeks. The recap you share says only how many you gave, not who.
+
 ## Apple Watch
 
 The Coach Spark watch app shows your shift's time left, how many tasks are done, and your top three. Tap one and confirm to mark it done on your iPhone. **Quick note** takes dictation, Scribble or the keyboard and saves exactly what you said to Notes on your iPhone. If the phone is out of range, the watch queues changes and sends them when it reconnects. The iPhone app does all the saving.
+
+Tap a top-three task to **Mark done** or move it to your **Next shift**. **Quick task** saves what you said to your Inbox with no date, to sort later.
 
 ## Off duty (Focus filter)
 
@@ -182,6 +196,8 @@ Tap ✓ if a check is fine or ! if it needs work, and add a note if you like. Yo
 ## Shift handoff
 
 At the bottom of **End My Shift**, **Share handoff** sends a short summary by text, email or any app. It lists what's still open (safety and high priority first), what's coming up, and what got done, plus your "Notes for tomorrow". Associate follow-ups stay out unless you turn on **Include associate follow-ups**.
+
+Your **Notes for tomorrow** show at the top of Home's **Start your shift** card next shift. Finishing End My Shift again the same day updates that day's shift instead of counting a second one.
 
 ## Severe weather alerts
 
@@ -212,6 +228,9 @@ Set it up in your iPhone's **Settings › Action Button › Shortcut › Coach S
 
 Examples it understands: *ASAP, this shift, before close, before lunch, before 10, this AM, tdy, tomorrow, tonight, Friday, next Monday, before Friday, by end of shift, first thing, in 30 minutes, at 3, 2:30pm, Dec 4, 12/4, the 15th, in 3 days, this week, next week, every day, every weekday, every Mon and Thu, every 2 weeks on Tuesday, on the 1st of every month, remind me…, idea:, note:, meeting notes:*.
 
+- **Already on your list:** if an open task looks the same ("Zone the front" while you have "Zone the front end"), Capture says so, with **Open it**. **Save anyway** still adds it.
+- **Date chips:** **Today · Tomorrow · Next shift · No date** under the preview set the due date in one tap. A time you said is kept, and **No date** keeps it undated even with "No date? Due today" on.
+
 ## What's due today
 
 There's no matrix to sort into. What matters on a shift is what's due, so every list puts things in the same order: **critical items first, then by due date and time, then priority**.
@@ -222,6 +241,8 @@ There's no matrix to sort into. What matters on a shift is what's due, so every 
 - **Colors:** a red stripe means overdue or critical, amber means high priority. Everything else stays plain.
 - **Floor walk:** safety misses become high-priority tasks due today.
 
+- The **Overdue** header is red and shows how many ("Overdue · 3"). Search results list open tasks first, most urgent at the top.
+
 ## Associate follow-ups
 
 - Capture naturally, or use **Associates › + › New Follow-up**: person, what they asked, what you committed to, conversation date, optional follow-up date and reminder, and priority.
@@ -229,6 +250,11 @@ There's no matrix to sort into. What matters on a shift is what's due, so every 
 - **People:** a list with open-follow-up badges (red when overdue). A person's page shows open follow-ups, other tasks, notes, **interaction history** (requests, conversations, resolved items and logged talks) and resolved follow-ups.
 - **Related tasks:** from a follow-up, **Add related task** links next steps to it.
 - A privacy reminder appears wherever people information is entered: it's a personal organizer, so don't store medical, disciplinary, password or confidential personnel information.
+
+- **At a glance:** each person in People, and the top of their page, shows when you last talked and your next follow-up, like "Talked 3 days ago · Follow up Friday" (red when overdue). It comes from talks you've logged; nothing extra is stored.
+- **Swipe:** in People, swipe right on someone to **Log talk** (with one-tap summaries) or left for a new **Follow-up**.
+- **Quick follow-up:** on a person's page, type what you owe them and tap **Add follow-up**. Pick a day if you like; otherwise there's no date.
+- People search matches job titles ("TL", "Cashier"), and Team lead lists include people whose job title says TL.
 
 ## Tasks
 
@@ -241,6 +267,14 @@ Filters: Today, Upcoming, Inbox, Overdue, Waiting, No Date, Completed, Archived.
 Row actions: swipe right to complete. Swipe left for **Tomorrow** or **Reschedule**. Long-press for Complete, Snooze, Reschedule, Due today, Priority, Top 3, Delegate, Open, Duplicate, Archive and Delete (with an "Archive instead" option).
 
 **Unfinished tasks never disappear when a new day begins.** They become overdue and stay at the top.
+
+**Undo.** After you complete, archive or move a task, "Done: … · Undo" shows for a few seconds. Undo puts it back exactly as it was, history included.
+
+**Reschedule.** Long-press › **Reschedule**: Later today, Tomorrow (marked "day off" when it is one), Next shift (skips days off) and Next week, each with its date, or Pick a date….
+
+**Select several.** Tap **Select** at the top of Tasks, tap tasks (or **Select all**), then **Complete**, **Move** (Due today, Tomorrow, Next shift, Next week or a date) or **⋯** (Priority, Archive). It asks first and shows the date. If safety items are selected when you push work later, it names them and offers to leave them where they are. You can undo it afterwards.
+
+**Sort the Inbox** now saves exactly what the preview shows: a hand-off is saved as waiting, a team ("Stock 2") never becomes a contact, and an item that repeats or is a note becomes a repeating task or a note.
 
 ## Planner tab
 
@@ -275,6 +309,14 @@ Plan who's working and who's on what, a day at a time, for each of your teams. P
 - The Planner is your own plan. It doesn't connect to or update any company system; official assignments still go where your store keeps them.
 - Plans are kept on this iPhone for 14 days, then removed on their own. Key tasks by job stay until you change them. Both are included in backups and removed by Delete all data.
 
+**Who can run what.** **More › Who can run what** lists your team with a chip for each job; tap the jobs each person can run. It's job skills only, with no dates or notes. **By job** shows who can run each job and flags any that only one person can run, so you know where to cross-train. You can also mark jobs under **Can run** when you tap someone. People are matched by name (capitals, dots and a middle initial don't matter). It's in backups and Delete all data removes it.
+- Once anyone is marked, **Heads up** also says when no one working can run a job someone has that day, who can step in for a called-off job, and when someone is on a job they aren't marked for. People with nothing marked are left alone.
+- **Plan the day** gives a starred key task with no one free in that job to someone marked as able to run it.
+
+**Cover a call-off.** After you mark a call-off, **Cover the call-off** suggests who picks up each piece of their assignment, with the reason for each. Change or clear any before **Give**, or tap **Not now**. Nothing changes until you tap Give, and they keep their own assignment in case they come in after all.
+
+**Faster during the shift.** **More › Give a task to several…** gives one task to the people you tick (or Everyone). The Working header shows "4 of 11 done · 2 behind" once anything is checked in, and All teams today shows each team's count. **Close out** has **Everyone's all done** at the top; then tap off what didn't get finished. Removing someone from a day asks first. A screenshot name with a middle initial now matches the person already on the day instead of adding them twice. In the Shortcuts app, **Who Can Run a Job** answers by voice.
+
 ## Planning
 
 The task planner (Home's calendar icon, or **More tools › Task planner**) plans your own tasks; the **Planner tab** plans your teams.
@@ -290,6 +332,8 @@ Types: general, associate, meeting, department, operational, safety, idea. Each 
 
 **Find follow-ups** scans the note for commitments and action items ("I'll get back to Maria Friday", "- [ ] order pallets", "Action item: …"). Each suggestion is shown first and is only created when you choose.
 
+**Templates:** tap the pencil in Notes for **Shift notes**, **Floor walk notes**, **1:1 talking points**, **Meeting notes** or **Visit prep**. On a person's page, **Note › 1:1 talking points** starts one linked to them. Templates are headings only and ask for nothing personal or sensitive. One you leave without writing anything isn't kept.
+
 ## Recurring tasks
 
 Daily, weekdays, specific weekdays, every N days/weeks/months, and monthly on a given day (clamped to short months). Each occurrence is a real task (seriesID + date key). The app generates a week ahead, never creates duplicates, and remembers deleted occurrences. **Pause / Resume / Discontinue** remove only future occurrences you haven't touched. History is kept. Manage them in Tasks › ⋯ › Recurring Tasks or Settings.
@@ -303,6 +347,8 @@ Daily, weekdays, specific weekdays, every N days/weeks/months, and monthly on a 
 - **Offline and reliable:** everything is scheduled with iOS ahead of time. The full schedule is recomputed whenever data changes, the app opens, an action runs, or iOS grants a background refresh. iOS keeps at most 64 pending alerts, so task reminders take the soonest 60, or fewer when shift timeline nudges are scheduled, and the total stays within 64.
 - **Privacy:** "Hide task details in notifications" replaces titles with a generic message.
 - **Permission:** explained in onboarding and requested only once. If you decline, Settings shows a link to iOS Settings.
+
+Task reminders also offer **Move to Next Shift**, which moves the task itself (due date and reminder) to your next scheduled shift and skips days off.
 
 ## Widgets
 
@@ -321,6 +367,8 @@ Widgets read the same database through the App Group. They refresh after every c
 
 **Control Center:** add **Quick Capture**, **Floor Walk** and **Walk Notes** buttons from the Control Center editor. You can also put them on the Lock Screen or the Action button. Spoken captures are interpreted on-device. If anything is ambiguous, Siri saves it to your Inbox and tells you why.
 
+In the Shortcuts app, **Mark a Task Done** and **Move a Task to Next Shift** let you pick one of your open tasks, and **Add to Inbox** saves exactly what it's given with no date or person.
+
 ## Suggestions (built-in rules, no AI)
 
 Smart capture, due-today detection, follow-up detection, the daily briefing, the weekly review (repeatedly postponed tasks, stale inbox items, long waits, items that may no longer be needed) and Top 3 suggestions all run with built-in rules. You don't need an account, a subscription or an internet connection, and nothing is generated by AI. Nothing changes without your confirmation.
@@ -328,6 +376,13 @@ Smart capture, due-today detection, follow-up detection, the daily briefing, the
 ## Calendar (optional)
 
 Turn it on in Settings › Calendar. Events then appear in the daily planner and the weekly counts, and tasks that overlap an event show a warning. **Add to Apple Calendar** on a task creates an event only when you tap it. Tasks are otherwise kept separate. If you revoke access, the app shows the status instead of failing.
+
+## Share your setup
+
+Hand your setup to another coach or team lead: **Settings › Share your setup…**
+- **What's in it:** your Planner teams, key tasks by job (with the every-day ones), day templates, repeating tasks (what, how often, time and category; never their history), your own Standards lists and your store's process steps. Tick or untick anything, then **Share** sends one file, "Coach Spark setup.json", by AirDrop, Messages, email or Files.
+- **What's never in it:** associates or anyone's name from your plans, notes, follow-ups, call-offs, who's working, assignments, task details and history. Anything that mentions someone on your team starts unticked, so you check it first.
+- **Adding one:** **Add a setup from a file…** shows everything in it as new, already on your iPhone, or key tasks it would add to a job you have. Untick what you don't want, tap **Add**, then confirm. Nothing is replaced or deleted, and nothing is added twice. A setup file isn't a backup; Restore from backup tells you if you pick one by mistake.
 
 ## Privacy & security
 
