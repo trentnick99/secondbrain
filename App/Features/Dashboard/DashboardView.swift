@@ -35,6 +35,7 @@ struct DashboardView: View {
                     WeatherAlertBanner(alerts: weather.current)
                     statusLine
                     toolsGrid
+                    if !offDuty { ShiftStartCard(now: now, hasTopThree: !agenda.topPriorities.isEmpty) }
                     focusCard(agenda, items: items)
                     nextUpCard(agenda, items: items)
                     if !pinnedNotes.isEmpty { notesCard }
@@ -468,6 +469,10 @@ struct MoreToolsSheet: View {
                         MoreToolLabel(title: "Team lead lists", systemImage: "list.bullet.clipboard", tint: Theme.success)
                     }
                     .accessibilityIdentifier("moreTool-Team lead lists")
+                    NavigationLink { RecognitionView() } label: {
+                        MoreToolLabel(title: "Shout-outs", systemImage: "hands.clap.fill", tint: Theme.warning)
+                    }
+                    .accessibilityIdentifier("moreTool-Shout-outs")
                 }
                 Section("Plan and review") {
                     row("Task planner", "calendar", Theme.blue, .planner)

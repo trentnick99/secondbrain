@@ -133,6 +133,28 @@ final class PlannerToolsTests: XCTestCase {
         XCTAssertTrue(PlannerVoice.now(blocks, at: noon, timeZone: chicago).hasPrefix("Nothing is going on right now. Next: CAP 2 Freight at 2:00"))
     }
 
+    func testProgressAtAGlanceAndGivingATaskToSeveral() {
+        var plan = TeamDayPlan(day: "2026-12-04", team: .cap2, people: [
+            person("Tara Quinn", "Throw truck / Pull / Zone"), person("Ravi Shah", "Process"), person("Lee Park"),
+            person("Sam Reed", "Bins", calledOff: true)
+        ])
+        XCTAssertEqual(plan.progress, DayProgress(done: 0, behind: 0, total: 4), "Called-off pieces don't count")
+        XCTAssertNil(plan.progress.text, "Nothing marked yet")
+        plan.checkIn([plan.people[0].id: ["Throw truck": .done, "Pull": .behind]], at: Date())
+        XCTAssertEqual(plan.progress.text, "1 of 4 done · 1 behind")
+        plan.closeOut(finished: [plan.people[0].id: ["Throw truck", "Pull", "Zone"], plan.people[1].id: ["Process"]], at: Date())
+        XCTAssertEqual(plan.progress.text, "All 4 done")
+
+        let ids = plan.people.map(\.id)
+        XCTAssertEqual(plan.give(piece: "zone / Cleanup", to: ids), 3, "Tara gets Cleanup, Ravi and Lee get both; Sam called off")
+        XCTAssertEqual(plan.people[0].assignment, "Throw truck / Pull / Zone / Cleanup", "Tara had Zone already")
+        XCTAssertEqual(plan.people[1].assignment, "Process / zone / Cleanup")
+        XCTAssertEqual(plan.people[2].assignment, "zone / Cleanup")
+        XCTAssertEqual(plan.people[3].assignment, "Bins")
+        XCTAssertEqual(plan.give(piece: "Zone", to: ids), 0, "Everyone has it now")
+        XCTAssertEqual(plan.give(piece: " / ", to: ids), 0)
+    }
+
     func testPlansSavedBeforeCheckInsStillOpen() throws {
         let old = #"{"day":"2026-12-01","team":"cap2","people":[{"id":"6F9619FF-8B86-D011-B42D-00C04FC964FF","name":"Sam Reed","start":840,"end":1380,"finished":["Zone"]}],"blocks":[]}"#
         let decoded = try JSONDecoder().decode(TeamDayPlan.self, from: Data(old.utf8))

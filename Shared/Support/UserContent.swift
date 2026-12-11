@@ -71,6 +71,10 @@ enum UserContent {
         case jobKeyTasks
         /// Day templates: ones the phone doesn't have (by id) are added.
         case dayTemplates
+        /// Who can run what: people the phone doesn't have (by name) are added; ones it has are kept.
+        case crossTraining
+        /// Shout-outs: ones the phone doesn't have (by id) are added.
+        case recognitionLog
     }
 
     /// Keys a backup carries, with how each is restored.
@@ -83,6 +87,8 @@ enum UserContent {
         SettingsKey.teamPlans: .teamPlans,
         SettingsKey.jobKeyTasks: .jobKeyTasks,
         SettingsKey.dayTemplates: .dayTemplates,
+        SettingsKey.crossTraining: .crossTraining,
+        SettingsKey.recognitionLog: .recognitionLog,
         SettingsKey.plannerTeams: .fillIfMissing,
         SettingsKey.checkInReminder: .fillIfMissing,
         SettingsKey.checkInReminderMinute: .fillIfMissing,
@@ -117,7 +123,8 @@ enum UserContent {
         SettingsKey.seasonMyAreasOnly: .fillIfMissing,
         SettingsKey.weatherAlertsEnabled: .fillIfMissing,
         SettingsKey.shiftLiveActivity: .fillIfMissing,
-        SettingsKey.shiftPlanNudges: .fillIfMissing
+        SettingsKey.shiftPlanNudges: .fillIfMissing,
+        SettingsKey.shiftStartCard: .fillIfMissing
     ]
 
     /// Keys "Delete all data" removes: everything personal. App preferences such as notifications,
@@ -126,10 +133,12 @@ enum UserContent {
         SettingsKey.standardLists, SettingsKey.askStoreSteps, SettingsKey.customGuides, SettingsKey.customSeasonEvents,
         SettingsKey.userRole, SettingsKey.shiftSchedule, SettingsKey.shiftPlanBlocks, SettingsKey.floorWalkState,
         SettingsKey.teamPlans, SettingsKey.jobKeyTasks, SettingsKey.plannerTeams, SettingsKey.dayTemplates,
+        SettingsKey.crossTraining,
         SettingsKey.seasonAdded, SettingsKey.seasonHidden, SettingsKey.routinesAdded,
         SettingsKey.storeLatitude, SettingsKey.storeLongitude, SettingsKey.storeLocationName,
         SettingsKey.weatherCache, SettingsKey.weatherNotified, SettingsKey.lastShiftEndedDay,
-        SettingsKey.dismissedRolePrompt, SettingsKey.offDuty, SettingsKey.externalChangeStamp
+        SettingsKey.dismissedRolePrompt, SettingsKey.offDuty, SettingsKey.externalChangeStamp,
+        SettingsKey.recognitionLog, SettingsKey.shiftStartDay
     ]
 
     /// The backed-up values currently on the phone.
@@ -214,6 +223,20 @@ enum UserContent {
                 let added = DayTemplatesStorage.decode(json).filter { theirs in !mine.contains { $0.id == theirs.id } }
                 guard !added.isEmpty else { continue }
                 defaults.set(DayTemplatesStorage.encode(mine + added), forKey: key)
+                changed += 1
+            case .crossTraining:
+                guard case .string(let json) = value else { continue }
+                let mine = CrossTrainingStorage.decode(defaults.string(forKey: key) ?? "")
+                let merged = CrossTraining.merged(mine, with: CrossTrainingStorage.decode(json))
+                guard merged != mine else { continue }
+                defaults.set(CrossTrainingStorage.encode(merged), forKey: key)
+                changed += 1
+            case .recognitionLog:
+                guard case .string(let json) = value else { continue }
+                let mine = RecognitionStorage.decode(defaults.string(forKey: key) ?? "")
+                let merged = Recognition.merged(mine, with: RecognitionStorage.decode(json))
+                guard merged.count != mine.count else { continue }
+                defaults.set(RecognitionStorage.encode(merged), forKey: key)
                 changed += 1
             }
         }

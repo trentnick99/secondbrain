@@ -26,6 +26,8 @@ struct AssociatesView: View {
     @State private var showNewPerson = false
     @State private var showTeamSetup = false
     @State private var showArchived = false
+    @State private var logTalkWith: Associate?
+    @State private var followUpFor: Associate?
 
     var body: some View {
         NavigationStack {
@@ -69,6 +71,8 @@ struct AssociatesView: View {
             .sheet(isPresented: $showNewFollowUp) { FollowUpEditorView(associate: nil) }
             .sheet(isPresented: $showNewPerson) { AssociateEditorView(associate: nil) }
             .sheet(isPresented: $showTeamSetup) { TeamSetupSheet() }
+            .sheet(item: $logTalkWith) { person in LogInteractionSheet(associate: person) }
+            .sheet(item: $followUpFor) { person in FollowUpEditorView(associate: person) }
             .sheet(item: $importReview) { review in
                 AssociateImportSheet(people: review.people, existingNames: associates.map(\.name),
                                      defaultArea: AppSettings.userRole?.primaryArea ?? "") { chosen, area in
@@ -160,7 +164,8 @@ struct AssociatesView: View {
     private var peopleSection: some View {
         let q = search.trimmingCharacters(in: .whitespaces).lowercased()
         let people = associates.filter { a in
-            (showArchived || !a.isArchived) && (q.isEmpty || a.name.lowercased().contains(q) || a.department.lowercased().contains(q))
+            (showArchived || !a.isArchived)
+                && (q.isEmpty || [a.name, a.department, a.role].joined(separator: " ").lowercased().contains(q))
         }
         if people.isEmpty {
             ContentUnavailableView {
@@ -208,7 +213,7 @@ struct AssociatesView: View {
             }
             Section("\(area.isEmpty ? "No area" : StoreAreas.shortName(area)) · \(group.count)") {
                 ForEach(group) { person in
-                    NavigationLink { AssociateDetailView(associate: person) } label: { PersonRow(person: person) }
+                    personLink(person)
                 }
             }
         }
@@ -230,7 +235,7 @@ struct AssociatesView: View {
                 if !group.isEmpty {
                     Section("\(role.pluralTitle) · \(group.count)") {
                         ForEach(group) { person in
-                            NavigationLink { AssociateDetailView(associate: person) } label: { PersonRow(person: person) }
+                            personLink(person)
                         }
                     }
                 }
@@ -239,9 +244,22 @@ struct AssociatesView: View {
             if !unassigned.isEmpty {
                 Section("No role set · \(unassigned.count)") {
                     ForEach(unassigned) { person in
-                        NavigationLink { AssociateDetailView(associate: person) } label: { PersonRow(person: person) }
+                        personLink(person)
                     }
                 }
+            }
+    }
+
+    /// A person's row: tap to open, swipe right to log a talk, swipe left for a new follow-up.
+    private func personLink(_ person: Associate) -> some View {
+        NavigationLink { AssociateDetailView(associate: person) } label: { PersonRow(person: person) }
+            .swipeActions(edge: .leading) {
+                Button { logTalkWith = person } label: { Label("Log talk", systemImage: "bubble.left.and.bubble.right") }
+                    .tint(Theme.accent)
+            }
+            .swipeActions(edge: .trailing) {
+                Button { followUpFor = person } label: { Label("Follow-up", systemImage: "person.crop.circle.badge.clock") }
+                    .tint(Theme.purple)
             }
     }
 
@@ -321,6 +339,13 @@ struct PersonRow: View {
                 Text(person.name).font(.body.weight(.medium))
                 Text([person.role, person.department].filter { !$0.isEmpty }.joined(separator: " · "))
                     .font(.caption).foregroundStyle(.secondary)
+                if let glance = person.glanceLine() {
+                    Text(glance)
+                        .font(.caption)
+                        .foregroundStyle(person.hasOverdueFollowUp ? Theme.danger : Color.secondary)
+                        .lineLimit(1)
+                        .accessibilityIdentifier("personGlance")
+                }
             }
             Spacer()
             let open = person.openFollowUps.count

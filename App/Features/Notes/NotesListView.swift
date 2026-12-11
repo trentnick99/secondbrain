@@ -9,6 +9,9 @@ struct NotesListView: View {
     @State private var search = ""
     @State private var typeFilter: NoteType?
     @State private var pendingDelete: Note?
+    /// A note just made from a template, opened in the editor.
+    @State private var templateNote: Note?
+    @State private var templateDraft: NoteDraft?
 
     private var filtered: [Note] {
         notes.filter { n in
@@ -45,7 +48,7 @@ struct NotesListView: View {
                 }
                 if filtered.isEmpty {
                     ContentUnavailableView(search.isEmpty ? "No notes yet" : "No matches", systemImage: "note.text",
-                                           description: Text(search.isEmpty ? "Meeting notes, ideas, department and safety notes live here. Checklist items can become tasks." : "Try a different search."))
+                                           description: Text(search.isEmpty ? "Meeting notes, ideas, department and safety notes live here. Checklist items can become tasks. Tap the pencil for a ready-made note, like shift notes or 1:1 talking points." : "Try a different search."))
                         .listRowBackground(Color.clear)
                 }
                 Color.clear.frame(height: 72).listRowBackground(Color.clear)
@@ -60,6 +63,10 @@ struct NotesListView: View {
                     Button { router.open(.importNotes(nil)) } label: { Image(systemName: "square.and.arrow.down") }
                         .accessibilityLabel("Import notes")
                 }
+                ToolbarItem(placement: .topBarTrailing) { templateMenu }
+            }
+            .navigationDestination(item: $templateNote) { note in
+                NoteEditorView(note: note, templateDraft: templateDraft)
             }
             .confirmationDialog("Delete this note?", isPresented: Binding(get: { pendingDelete != nil }, set: { if !$0 { pendingDelete = nil } }),
                                 titleVisibility: .visible) {
@@ -75,6 +82,28 @@ struct NotesListView: View {
                 Text("Linked tasks are kept.")
             }
         }
+    }
+
+    /// New note from a template: shift notes, floor walk notes, 1:1 talking points, meeting notes, visit prep.
+    private var templateMenu: some View {
+        Menu {
+            Section("New note from a template") {
+                ForEach(NoteTemplates.all) { template in
+                    Button {
+                        let made = NoteTemplateMaker.make(template, in: context)
+                        templateDraft = made.draft
+                        templateNote = made.note
+                    } label: {
+                        Label(template.name, systemImage: template.systemImage)
+                    }
+                    .accessibilityIdentifier("noteTemplate-\(template.id)")
+                }
+            }
+        } label: {
+            Image(systemName: "square.and.pencil")
+        }
+        .accessibilityLabel("New note from a template")
+        .accessibilityIdentifier("noteTemplatesMenu")
     }
 
     private func row(_ note: Note) -> some View {

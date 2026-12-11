@@ -28,6 +28,11 @@ struct QuickCaptureView: View {
     @State private var pendingPhotos: [UIImage] = []
     @State private var photoItems: [PhotosPickerItem] = []
     @State private var showCamera = false
+    /// Open tasks, loaded once, to spot one like what you're typing.
+    @State private var openTasks: [TaskSnapshot] = []
+    @State private var similar: TaskSnapshot?
+    /// Return was pressed once while the "Already on your list" note showed for this task.
+    @State private var similarSeen: UUID?
     @FocusState private var focused: Bool
 
     private let parser = NaturalLanguageParser()
@@ -38,6 +43,9 @@ struct QuickCaptureView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     inputField
                     SensitiveContentNotice(text: text)
+                    if showsSimilar, let match = similar {
+                        SimilarTaskNotice(match: match) { openExisting(match) }
+                    }
                     kindChips
                     if !pendingPhotos.isEmpty { photoStatus }
                     if !draft.isEmpty {
@@ -51,6 +59,9 @@ struct QuickCaptureView: View {
                             .padding(.horizontal, 4)
                             .accessibilityIdentifier("captureDueTodayToggle")
                             .accessibilityHint("Saves anything without a date as due today. Stays on until you turn it off.")
+                        }
+                        if !draft.createsNote && draft.recurrence == nil {
+                            CaptureDateChips(draft: $draft, shown: finalDraft)
                         }
                         if draft.needsReview { ambiguityList }
                     } else {
@@ -75,6 +86,7 @@ struct QuickCaptureView: View {
         }
         .onAppear {
             focused = true
+            openTasks = ((try? context.fetch(TaskQueries.open())) ?? []).map(\.snapshot)
             if let initialText, text.isEmpty {
                 text = initialText.replacingOccurrences(of: "\n", with: " ")
             }
@@ -269,7 +281,7 @@ struct QuickCaptureView: View {
             Button {
                 save()
             } label: {
-                Text(draft.needsReview ? "Confirm & Save" : "Save")
+                Text(saveLabel)
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 52)
             }
@@ -288,14 +300,32 @@ struct QuickCaptureView: View {
         let captureContext = AppSettings.captureContext(knownAssociates: associates.filter { !$0.isArchived }.map(\.name))
         let parsed = parser.parse(text, context: captureContext)
         draft = draft.merging(parsed)
+        similar = draft.isEmpty ? nil : SimilarTasks.bestMatch(for: draft.title.isEmpty ? draft.rawText : draft.title, among: openTasks)
+    }
+
+    /// Only tasks are compared (not notes or repeating tasks).
+    private var showsSimilar: Bool { similar != nil && !draft.createsNote && draft.recurrence == nil }
+
+    private var saveLabel: String {
+        if draft.needsReview { return "Confirm & Save" }
+        return showsSimilar ? "Save anyway" : "Save"
     }
 
     private func handleReturn() {
         if draft.needsReview {
             focused = false   // reveal the interpretation; the person confirms with the button
+        } else if showsSimilar, let match = similar, similarSeen != match.id {
+            similarSeen = match.id
+            focused = false   // show "Already on your list" first; Return again or Save anyway adds it
         } else {
             save()
         }
+    }
+
+    /// Opens the task you already have instead of adding another. Nothing is saved.
+    private func openExisting(_ match: TaskSnapshot) {
+        speech.reset()
+        router.open(.task(match.id))
     }
 
     private func save() {

@@ -65,6 +65,7 @@ struct FloorWalkView: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: WalkReviewRef.self) { _ in
                 WalkReviewView(state: state, sections: sections) {
+                    ShiftStartStore.mark(.walk)   // ticks "Walk the floor" on Home's start-of-shift card
                     stateJSON = ""
                     state = FloorWalkState()
                     dismiss()

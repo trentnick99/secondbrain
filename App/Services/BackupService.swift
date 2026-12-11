@@ -2,6 +2,7 @@ import Foundation
 import SwiftData
 import SwiftUI
 import UniformTypeIdentifiers
+import SecondBrainCore
 
 // MARK: - Backup file format (JSON, versioned, human-readable)
 
@@ -73,6 +74,18 @@ struct BackupFile: Codable {
     struct ShiftLogDTO: Codable {
         var id: UUID; var day: Date; var endedAt: Date; var completedCount: Int; var carriedForwardCount: Int
         var openCommitments: Int; var reflection: String
+    }
+}
+
+enum BackupError: LocalizedError, Equatable {
+    /// A file from Share your setup, which is added from there instead.
+    case setupFile
+
+    var errorDescription: String? {
+        switch self {
+        case .setupFile:
+            return "That's a setup file from Share your setup, not a backup. To add it, use Settings › Share your setup › Add a setup from a file."
+        }
     }
 }
 
@@ -171,6 +184,7 @@ enum BackupService {
     /// way: anything already on the phone stays as it is.
     @discardableResult
     static func restore(_ data: Data, into context: ModelContext, defaults: UserDefaults = AppGroup.defaults) throws -> RestoreSummary {
+        if SetupPackage.looksLikeSetup(data) { throw BackupError.setupFile }
         let file = try decode(data)
         var summary = RestoreSummary()
         if let settings = file.settings { summary.settings = UserContent.merge(settings, into: defaults) }
@@ -298,6 +312,12 @@ enum BackupService {
 
         TaskActions.save(context)
         return summary
+    }
+
+    /// What to say when a file can't be restored.
+    static func restoreFailureMessage(_ error: Error) -> String {
+        if let error = error as? BackupError, let text = error.errorDescription { return text }
+        return "That file couldn't be restored: \(error.localizedDescription)"
     }
 
     private static func fill(_ a: Associate, _ dto: BackupFile.AssociateDTO) {

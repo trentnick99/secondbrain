@@ -45,72 +45,138 @@ struct TaskListView: View {
     @State private var search = ""
     @State private var showRecurring = false
     @State private var showTriage = false
+    /// Select: pick several tasks and act on them together.
+    @State private var selecting = false
+    @State private var selection: Set<UUID> = []
 
     var body: some View {
         NavigationStack {
-            List {
-                Section {
-                    filterBar
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                        .listRowBackground(Color.clear)
+            taskList
+                .listStyle(.insetGrouped)
+                .scrollContentBackground(.hidden)
+                .background(Theme.background)
+                .navigationTitle("Tasks")
+                .searchable(text: $search, prompt: "Search tasks, people, notes")
+                .environment(\.editMode, .constant(selecting ? EditMode.active : EditMode.inactive))
+                .safeAreaInset(edge: .bottom) { selectionBar }
+                .toolbar { toolbarContent }
+                .sheet(isPresented: $showRecurring) { RecurringListView() }
+                .sheet(isPresented: $showTriage) {
+                    InboxTriageSheet(tasks: tasks.filter { $0.status == .inbox }.sorted { $0.createdAt < $1.createdAt },
+                                     knownAssociates: associates.map(\.name))
                 }
-                if filter == .inbox && !visible.isEmpty {
-                    Section {
-                        Button {
-                            showTriage = true
-                        } label: {
-                            Label("Sort all \(visible.count) in one pass", systemImage: "tray.and.arrow.down.fill")
-                                .font(.headline)
-                        }
-                        .accessibilityIdentifier("sortInboxButton")
-                    } footer: {
-                        Text("Captured quickly, not yet sorted. Sorting shows the suggested date, person and priority first; nothing changes until you tap Apply.")
-                    }
-                }
-                ForEach(groups, id: \.title) { group in
-                    Section(group.title) {
-                        ForEach(group.tasks) { task in
-                            NavigationLink {
-                                TaskDetailView(task: task)
-                            } label: {
-                                if filter == .inbox {
-                                    InboxRow(task: task, knownAssociates: associates.map(\.name))
-                                } else {
-                                    TaskRowView(task: task)
-                                }
-                            }
-                            .taskInteractions(task)
-                        }
-                    }
-                }
-                if visible.isEmpty {
-                    ContentUnavailableView(emptyTitle, systemImage: filter.systemImage, description: Text(emptyMessage))
-                        .listRowBackground(Color.clear)
-                }
-                Color.clear.frame(height: 72).listRowBackground(Color.clear)
-            }
-            .listStyle(.insetGrouped)
-            .scrollContentBackground(.hidden)
-            .background(Theme.background)
-            .navigationTitle("Tasks")
-            .searchable(text: $search, prompt: "Search tasks, people, notes")
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Menu {
-                        Button { showRecurring = true } label: { Label("Recurring Tasks", systemImage: "repeat") }
-                        Button { router.open(.planner) } label: { Label("Task planner", systemImage: "calendar") }
-                        Button { router.open(.shift) } label: { Label("End My Shift", systemImage: "moon.stars") }
-                    } label: { Image(systemName: "ellipsis.circle") }
-                }
-            }
-            .sheet(isPresented: $showRecurring) { RecurringListView() }
-            .sheet(isPresented: $showTriage) {
-                InboxTriageSheet(tasks: tasks.filter { $0.status == .inbox }.sorted { $0.createdAt < $1.createdAt },
-                                 knownAssociates: associates.map(\.name))
-            }
-            .onAppear(perform: applyFilterRequest)
-            .onChange(of: router.taskFilterRequest) { _, _ in applyFilterRequest() }
+                .onAppear(perform: applyFilterRequest)
+                .onChange(of: router.taskFilterRequest) { _, _ in applyFilterRequest() }
+                .onChange(of: filter) { _, _ in endSelecting() }
         }
+    }
+
+    private var taskList: some View {
+        List(selection: $selection) {
+            Section {
+                filterBar
+                    .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                    .listRowBackground(Color.clear)
+            }
+            if filter == .inbox && !visible.isEmpty && !selecting {
+                Section {
+                    Button {
+                        showTriage = true
+                    } label: {
+                        Label("Sort all \(visible.count) in one pass", systemImage: "tray.and.arrow.down.fill")
+                            .font(.headline)
+                    }
+                    .accessibilityIdentifier("sortInboxButton")
+                } footer: {
+                    Text("Captured quickly, not yet sorted. Sorting shows the suggested date, person and priority first; nothing changes until you tap Apply.")
+                }
+            }
+            ForEach(groups, id: \.title) { group in
+                Section {
+                    ForEach(group.tasks) { task in
+                        row(task)
+                    }
+                } header: {
+                    groupHeader(group)
+                }
+            }
+            if visible.isEmpty {
+                ContentUnavailableView(emptyTitle, systemImage: filter.systemImage, description: Text(emptyMessage))
+                    .listRowBackground(Color.clear)
+            }
+            Color.clear.frame(height: 72).listRowBackground(Color.clear)
+        }
+    }
+
+    private func row(_ task: TaskItem) -> some View {
+        NavigationLink {
+            TaskDetailView(task: task)
+        } label: {
+            if filter == .inbox {
+                InboxRow(task: task, knownAssociates: associates.map(\.name))
+            } else {
+                TaskRowView(task: task)
+            }
+        }
+        .taskInteractions(task)
+        .tag(task.id)
+        .selectionDisabled(!task.isOpen)
+    }
+
+    /// "Overdue · 3" in red, so late work stands out from what's due later today.
+    private func groupHeader(_ group: TaskGroup) -> some View {
+        HStack(spacing: 6) {
+            if group.title == "Overdue" {
+                Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true)
+            }
+            Text(group.title == "Overdue" ? "Overdue · \(group.tasks.count)" : group.title)
+        }
+        .foregroundStyle(group.title == "Overdue" ? Theme.danger : Color.secondary)
+    }
+
+    @ToolbarContentBuilder
+    private var toolbarContent: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            if canSelect || selecting {
+                Button(selecting ? "Done" : "Select") {
+                    if selecting { endSelecting() } else { selecting = true }
+                }
+                .accessibilityIdentifier("taskSelectButton")
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Menu {
+                Button { showRecurring = true } label: { Label("Recurring Tasks", systemImage: "repeat") }
+                Button { router.open(.planner) } label: { Label("Task planner", systemImage: "calendar") }
+                Button { router.open(.shift) } label: { Label("End My Shift", systemImage: "moon.stars") }
+            } label: { Image(systemName: "ellipsis.circle") }
+        }
+    }
+
+    @ViewBuilder
+    private var selectionBar: some View {
+        if selecting {
+            TaskSelectionBar(selected: selectedTasks, selectable: selectableTasks, selection: $selection,
+                             onFinished: endSelecting)
+        }
+    }
+
+    /// Select is offered wherever open tasks are listed.
+    private var canSelect: Bool {
+        filter != .completed && filter != .archived && visible.contains { $0.isOpen }
+    }
+
+    /// Only open tasks that are on screen are acted on, in the order they're listed.
+    private var selectableTasks: [TaskItem] { groups.flatMap(\.tasks).filter(\.isOpen) }
+
+    private var selectedTasks: [TaskItem] {
+        guard !selection.isEmpty else { return [] }
+        return selectableTasks.filter { selection.contains($0.id) }
+    }
+
+    private func endSelecting() {
+        selecting = false
+        selection = []
     }
 
     private var filterBar: some View {
@@ -193,7 +259,8 @@ struct TaskListView: View {
         let now = Date()
         let cal = Calendar.current
         if !search.trimmingCharacters(in: .whitespaces).isEmpty {
-            return [TaskGroup(title: "Results", tasks: items.sorted { $0.isOpen && !$1.isOpen })]
+            // Open results first, in the usual order (critical, then due), then finished ones.
+            return [TaskGroup(title: "Results", tasks: sortByUrgency(items.filter(\.isOpen)) + items.filter { !$0.isOpen })]
         }
         switch filter {
         case .today:

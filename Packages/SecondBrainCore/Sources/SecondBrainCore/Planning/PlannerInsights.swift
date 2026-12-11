@@ -88,6 +88,9 @@ extension TeamDayPlan {
 public struct CoverageWarning: Hashable, Sendable, Identifiable {
     public enum Kind: String, Sendable {
         case noOne, behind, uncovered, idle, lunches, carryOver
+        /// From Who can run what: no one working can run a job someone on the day has, who could
+        /// step in for a called-off job, and people on a job they aren't marked for.
+        case noOneCanRun, canCover, notMarked
     }
 
     public let kind: Kind
@@ -96,9 +99,10 @@ public struct CoverageWarning: Hashable, Sendable, Identifiable {
 }
 
 extension TeamDayPlan {
-    /// What might be missed: no one working, an every-day key task nobody has, people with nothing
-    /// to do in a work block, more than half the floor at lunch at once, and carried work waiting.
-    public func coverageWarnings(keyTasks: [JobKeyTasks]) -> [CoverageWarning] {
+    /// What might be missed: no one working, an every-day key task nobody has, what Who can run what
+    /// says (only once it has something marked), people with nothing to do in a work block, more than
+    /// half the floor at lunch at once, and carried work waiting.
+    public func coverageWarnings(keyTasks: [JobKeyTasks], skills: CrossTraining = CrossTraining()) -> [CoverageWarning] {
         var warnings: [CoverageWarning] = []
         let working = self.working
 
@@ -135,6 +139,8 @@ extension TeamDayPlan {
                 warnings.append(.init(kind: .uncovered, text: "No one on " + missing.joined(separator: ", ")))
             }
         }
+
+        warnings += crossTrainingWarnings(skills: skills)
 
         // People on shift in a work block with no area and no assignment.
         for block in orderedBlocks where block.kind == .work {
@@ -175,12 +181,75 @@ public struct TeamDaySummary: Hashable, Sendable {
     public let warnings: [CoverageWarning]
     public let closedOut: Bool
     public let planned: Bool
+    /// Pieces done and behind so far, from check-ins.
+    public let progress: DayProgress
 }
 
 extension TeamDayPlan {
-    public func summary(keyTasks: [JobKeyTasks]) -> TeamDaySummary {
+    public func summary(keyTasks: [JobKeyTasks], skills: CrossTraining = CrossTraining()) -> TeamDaySummary {
         TeamDaySummary(working: working.count, calledOff: calledOffPeople.count, carried: carryOver.count,
-                       warnings: coverageWarnings(keyTasks: keyTasks), closedOut: isClosedOut, planned: !people.isEmpty)
+                       warnings: coverageWarnings(keyTasks: keyTasks, skills: skills), closedOut: isClosedOut,
+                       planned: !people.isEmpty, progress: progress)
+    }
+}
+
+// MARK: Progress
+
+/// How the day's assignments stand: pieces marked done and behind, out of all the pieces people
+/// working have.
+public struct DayProgress: Hashable, Sendable {
+    public let done: Int
+    public let behind: Int
+    public let total: Int
+
+    public init(done: Int, behind: Int, total: Int) {
+        self.done = done
+        self.behind = behind
+        self.total = total
+    }
+
+    /// "4 of 11 done · 2 behind", "All 11 done", or nil before anything is marked.
+    public var text: String? {
+        guard total > 0, done > 0 || behind > 0 else { return nil }
+        var text = done == total ? "All \(total) done" : "\(done) of \(total) done"
+        if behind > 0 { text += " · \(behind) behind" }
+        return text
+    }
+}
+
+extension TeamDayPlan {
+    /// Pieces done and behind so far, for everyone working with an assignment.
+    public var progress: DayProgress {
+        var done = 0, behind = 0, total = 0
+        for person in assigned {
+            for part in RosterEntry.parts(of: person.assignment) {
+                total += 1
+                switch person.status(of: part) {
+                case .done: done += 1
+                case .behind: behind += 1
+                case .open: break
+                }
+            }
+        }
+        return DayProgress(done: done, behind: behind, total: total)
+    }
+
+    /// Gives a task to several people at once: each piece ("Zone", or "Zone / Cleanup") is added to
+    /// their assignment if they don't have it. Called-off people and unknown ids are left out.
+    /// Returns how many people got something new.
+    @discardableResult
+    public mutating func give(piece text: String, to personIDs: [UUID]) -> Int {
+        let pieces = RosterEntry.parts(of: text)
+        guard !pieces.isEmpty else { return 0 }
+        var changed = 0
+        for index in people.indices where personIDs.contains(people[index].id) && !people[index].calledOff {
+            let before = people[index].assignment
+            for piece in pieces {
+                people[index].assignment = RosterEntry.adding(piece, to: people[index].assignment)
+            }
+            if people[index].assignment != before { changed += 1 }
+        }
+        return changed
     }
 }
 

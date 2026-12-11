@@ -9,8 +9,9 @@ struct TeamListsView: View {
     @Query(filter: #Predicate<Associate> { !$0.isArchived }, sort: \Associate.name) private var associates: [Associate]
     @State private var newName = ""
 
+    /// Team leads, including people imported with a job title like "Stocking 2 TL".
     private var leads: [String] {
-        associates.filter { $0.role.localizedCaseInsensitiveContains("lead") }.map(\.name)
+        associates.filter(\.isTeamLead).map(\.name)
     }
 
     var body: some View {
@@ -18,7 +19,7 @@ struct TeamListsView: View {
         List {
             Section {
                 if people.isEmpty {
-                    Text("Add your team leads under Associates with a role like “Stocking Team Lead”, or type a name below.")
+                    Text("Add your team leads under Associates with a role like “Team Lead” or a job title like “Stocking TL”, or type a name below.")
                         .foregroundStyle(.secondary)
                 }
                 ForEach(people, id: \.name) { person in

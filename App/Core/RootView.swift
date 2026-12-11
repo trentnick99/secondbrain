@@ -41,6 +41,7 @@ struct RootView: View {
         .modifier(StopRepeatingDialog())
         .overlay(alignment: .top) { StoreWarningBanner() }
         .overlay(alignment: .bottom) { ToastView(message: router.toast) }
+        .undoToastHost()   // "Done: … · Undo" after completing, archiving or moving a task
         .overlay {
             if lock.isLocked {
                 LockScreenView().transition(.opacity)

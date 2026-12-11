@@ -119,6 +119,27 @@ enum PlannerToday {
     }
 }
 
+/// Who can run what: the jobs each person can run, by name. Job skills only. Kept until you change
+/// it; backups include it and Delete all data removes it.
+enum CrossTrainingStore {
+    static func load(defaults: UserDefaults = AppGroup.defaults) -> CrossTraining {
+        CrossTrainingStorage.decode(defaults.string(forKey: SettingsKey.crossTraining) ?? "")
+    }
+
+    static func save(_ skills: CrossTraining, defaults: UserDefaults = AppGroup.defaults) {
+        if skills.isEmpty {
+            defaults.removeObject(forKey: SettingsKey.crossTraining)
+        } else {
+            defaults.set(CrossTrainingStorage.encode(skills), forKey: SettingsKey.crossTraining)
+        }
+    }
+}
+
+enum CrossTrainingStorage {
+    static func decode(_ json: String) -> CrossTraining { JSONStorage.decode(CrossTraining.self, from: json) ?? CrossTraining() }
+    static func encode(_ skills: CrossTraining) -> String { JSONStorage.encode(skills) }
+}
+
 /// Day templates you've saved, kept until you delete them.
 enum DayTemplatesStore {
     static func all(defaults: UserDefaults = AppGroup.defaults) -> [DayTemplate] {

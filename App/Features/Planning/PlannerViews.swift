@@ -28,6 +28,7 @@ struct PlannerContainerView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+        .undoToastHost()
     }
 }
 
@@ -287,14 +288,11 @@ struct WeeklyPlannerView: View {
     }
 
     private func move(_ ids: [String], to day: Date) -> Bool {
-        var moved = false
-        for raw in ids {
-            guard let id = UUID(uuidString: raw), let task = TaskActions.task(with: id, in: context) else { continue }
-            TaskActions.reschedule(task, to: day, in: context)
-            moved = true
-        }
+        let moving = ids.compactMap { UUID(uuidString: $0) }.compactMap { TaskActions.task(with: $0, in: context) }
         targetedDay = nil
-        return moved
+        guard !moving.isEmpty else { return false }
+        UndoableAction.move(moving, to: day, in: context)
+        return true
     }
 }
 
@@ -339,11 +337,11 @@ struct DaySection: View {
                         Section("Move to") {
                             ForEach(days.filter { !cal.isDate($0, inSameDayAs: day) }, id: \.self) { d in
                                 Button(RelativeDateText.dayLabel(for: d, now: Date(), calendar: cal) + " · " + RelativeDateText.shortDay(d, calendar: cal)) {
-                                    TaskActions.reschedule(task, to: d, in: context)
+                                    UndoableAction.move([task], to: d, in: context)
                                 }
                             }
                         }
-                        Button { TaskActions.complete(task, in: context) } label: { Label("Complete", systemImage: "checkmark.circle") }
+                        Button { UndoableAction.complete(task, in: context) } label: { Label("Complete", systemImage: "checkmark.circle") }
                     }
             }
         }

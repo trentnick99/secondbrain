@@ -161,6 +161,24 @@ struct GiveTaskIntent: AppIntent {
     }
 }
 
+/// "Who can run a job" — from the Planner's Who can run what, and who of them is working today.
+/// In the Shortcuts app (the built-in phrases are full).
+struct WhoCanRunIntent: AppIntent {
+    static var title: LocalizedStringResource = "Who Can Run a Job"
+    static var description = IntentDescription("Tells you who's marked as able to run a job under the Planner's Who can run what, and who of them is working today.")
+
+    @Parameter(title: "Job", requestValueDialog: IntentDialog("Which job?"))
+    var job: String
+
+    init() {}
+
+    @MainActor
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+        let answer = PlannerVoice.whoCanRun(job, skills: CrossTrainingStore.load(), teams: PlannerIntentData.today())
+        return .result(dialog: IntentDialog(stringLiteral: answer))
+    }
+}
+
 /// "Check in on the team in Coach Spark" — opens the check-in.
 struct CheckInIntent: AppIntent {
     static var title: LocalizedStringResource = "Check In on the Team"

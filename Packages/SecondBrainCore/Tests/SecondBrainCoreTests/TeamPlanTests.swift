@@ -281,6 +281,17 @@ final class TeamPlanTests: XCTestCase {
         XCTAssertEqual(p.onShift(during: freight).map(\.name), ["Jay Patel"], "Turning it off brings them back")
     }
 
+    func testImportMatchesANameWithAMiddleInitial() {
+        var p = plan()
+        p.people[1].assignment = "Pull"
+        let result = p.merge([RosterEntry(name: "MARIA J. LOPEZ", start: 16 * 60, end: 23 * 60)])
+        XCTAssertEqual(result.added, 0, "The Roster screen's Maria J. Lopez is the Maria Lopez already on the day")
+        XCTAssertEqual(result.updated, 1)
+        XCTAssertEqual(p.people.count, 2)
+        XCTAssertEqual(p.people.first { $0.name == "Maria Lopez" }?.start, 16 * 60)
+        XCTAssertEqual(p.people.first { $0.name == "Maria Lopez" }?.assignment, "Pull", "Her assignment stays")
+    }
+
     func testImportKeepsAssignmentsAndCallOffs() {
         var p = plan()
         p.people[0].assignment = "Pull"

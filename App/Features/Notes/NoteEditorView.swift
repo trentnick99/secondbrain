@@ -6,6 +6,9 @@ import SecondBrainCore
 /// to tasks), linked tasks, and "Find follow-ups" which detects commitments in the text and offers them as tasks.
 struct NoteEditorView: View {
     @Bindable var note: Note
+    /// The template this note was just made from, if any. Left untouched, it's removed like an
+    /// empty note, so trying a template doesn't leave a note of headings behind.
+    var templateDraft: NoteDraft? = nil
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
     @Environment(AppRouter.self) private var router
@@ -148,11 +151,20 @@ struct NoteEditorView: View {
         newItem = ""
     }
 
+    /// True when the note is still exactly the template it was made from.
+    private var isUntouchedTemplate: Bool {
+        guard let templateDraft else { return false }
+        let items = note.sortedChecklist
+        return templateDraft.isUntouched(title: note.title, body: note.body, checklist: items.map(\.text),
+                                         anyDone: items.contains { $0.isDone || $0.convertedTaskID != nil })
+    }
+
     private func finish() {
         note.tags = tagsText.split(separator: ",").map(String.init)
-        let isEmpty = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let blank = note.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && note.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && (note.checklist ?? []).isEmpty
+        let isEmpty = (blank || isUntouchedTemplate)
             && (note.linkedTasks ?? []).isEmpty
             && !PhotoStore.hasPhotos(note.id)
         if isEmpty {

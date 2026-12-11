@@ -62,7 +62,7 @@ public enum RolePlaybook {
             switch area {
             case "Stocking":
                 add("stock.flow", "Freight flow check: truck worked, pallets cleared, backroom clean", daily, .freight, area: area)
-                add("stock.vizpick", "VizPick and topstock progress check", daily, .freight, area: area)
+                add("stock.vizpick", "Pick list and topstock progress check", daily, .freight, area: area)
                 add("stock.bins", "Bin audit and overstock verification", wednesday, .freight, area: area)
                 add("stock.sets", "Check features and modulars for upcoming sets", thursday, .merchandising, area: area)
             case "Overnight":

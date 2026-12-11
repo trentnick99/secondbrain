@@ -37,6 +37,16 @@ struct CloseOutSheet: View {
     var body: some View {
         NavigationStack {
             Form {
+                if plan.assigned.count > 1 {
+                    Section {
+                        Button(everyoneDone ? "Clear all" : "Everyone's all done") {
+                            setEveryone(done: !everyoneDone)
+                        }
+                        .accessibilityIdentifier("closeOutEveryone")
+                    } footer: {
+                        Text("Then tap off anything that didn't get finished.")
+                    }
+                }
                 ForEach(plan.assigned) { person in
                     let parts = RosterEntry.parts(of: person.assignment)
                     let allDone = parts.allSatisfy { isDone($0, person) }
@@ -103,6 +113,16 @@ struct CloseOutSheet: View {
                     .accessibilityIdentifier("closeOutSave")
                 }
             }
+        }
+    }
+
+    private var everyoneDone: Bool {
+        plan.assigned.allSatisfy { person in RosterEntry.parts(of: person.assignment).allSatisfy { isDone($0, person) } }
+    }
+
+    private func setEveryone(done on: Bool) {
+        for person in plan.assigned {
+            done[person.id] = on ? Set(RosterEntry.parts(of: person.assignment).map { $0.lowercased() }) : []
         }
     }
 

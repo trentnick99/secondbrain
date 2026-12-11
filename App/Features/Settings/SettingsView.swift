@@ -45,6 +45,7 @@ struct SettingsView: View {
     @State private var confirmDeleteAll = false
     @State private var confirmDeleteAllAgain = false
     @State private var showRecurring = false
+    @State private var showShareSetup = false
     @AppStorage(SettingsKey.userRole, store: AppGroup.defaults) private var roleJSON = ""
     @State private var calendarService = CalendarService.shared
 
@@ -64,6 +65,7 @@ struct SettingsView: View {
             intelligenceSection
             calendarSection
             storeSection
+            shareSection
             displaySection
             dataSection
             aboutSection
@@ -129,6 +131,7 @@ struct SettingsView: View {
                 }
             }
             .sheet(isPresented: $showRecurring) { RecurringListView() }
+            .sheet(isPresented: $showShareSetup) { ShareSetupView() }
     }
 
     // MARK: Sections
@@ -248,6 +251,20 @@ struct SettingsView: View {
         }
     }
 
+    /// Hand your setup to another coach, or add theirs (see `ShareSetupView`).
+    private var shareSection: some View {
+        Section {
+            Button { showShareSetup = true } label: {
+                Label("Share your setup…", systemImage: "person.2.badge.gearshape")
+            }
+            .accessibilityIdentifier("shareSetupRow")
+        } header: {
+            Text("Share with another coach")
+        } footer: {
+            Text("Send your Planner teams, key tasks by job, day templates, repeating tasks and Standards lists as one file, or add a setup someone sent you. No names, notes or follow-ups go in it.")
+        }
+    }
+
     private var displaySection: some View {
         Section {
             Picker("Appearance", selection: $appearance) {
@@ -256,6 +273,7 @@ struct SettingsView: View {
             Toggle(isOn: $shiftLiveActivity) {
                 Label("Shift on Lock Screen", systemImage: "lock.rectangle.on.rectangle")
             }
+            ShiftStartCardToggle()
         } header: {
             Text("Display")
         } footer: {
@@ -392,7 +410,7 @@ struct SettingsView: View {
                 RecurrenceService.materialize(in: context)
                 alertMessage = summary.text
             } catch {
-                alertMessage = "That file couldn't be restored: \(error.localizedDescription)"
+                alertMessage = BackupService.restoreFailureMessage(error)
             }
         case .failure(let error):
             alertMessage = error.localizedDescription

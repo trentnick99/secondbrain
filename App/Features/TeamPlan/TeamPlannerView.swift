@@ -35,6 +35,13 @@ struct TeamPlannerView: View {
     @State private var namingTemplate = false
     @State private var templateName = ""
     @State private var keyTasks: [JobKeyTasks] = JobKeyTasksStore.all()
+    @State private var skills: CrossTraining = CrossTrainingStore.load()
+    @State private var showingSkills = false
+    @State private var givingToSeveral = false
+    @State private var coverDraft: CoverDraft?
+    /// A call-off marked in the person editor: its cover sheet opens once the editor has closed.
+    @State private var pendingCover: CoverDraft?
+    @State private var removing: RosterEntry?
 
     /// The team being planned: the one picked last time, or the first of your teams.
     private var teamInfo: PlannerTeam {
@@ -85,6 +92,11 @@ struct TeamPlannerView: View {
                                 Label("Plan the day…", systemImage: "sparkles")
                             }
                         }
+                        if plan.working.count > 1 {
+                            Button { givingToSeveral = true } label: {
+                                Label("Give a task to several…", systemImage: "person.2")
+                            }
+                        }
                         if !plan.assigned.isEmpty && !plan.isClosedOut {
                             Button { checkingIn = true } label: {
                                 Label("Check in on the team", systemImage: "checklist")
@@ -133,6 +145,9 @@ struct TeamPlannerView: View {
                         Button { showingJobs = true } label: {
                             Label("Key tasks by job", systemImage: "list.bullet.rectangle")
                         }
+                        Button { showingSkills = true } label: {
+                            Label("Who can run what", systemImage: "person.crop.rectangle.stack")
+                        }
                         if !plan.people.isEmpty {
                             Button { confirmAssociates = true } label: {
                                 Label("Add to Associates", systemImage: "person.crop.circle.badge.plus")
@@ -150,8 +165,38 @@ struct TeamPlannerView: View {
             .onAppear {
                 teams = PlannerTeamsStore.teams()
                 keyTasks = JobKeyTasksStore.all()
+                skills = CrossTrainingStore.load()
                 load()
                 handle(router.plannerAction)
+            }
+            .sheet(isPresented: $showingSkills, onDismiss: { skills = CrossTrainingStore.load() }) {
+                CrossTrainingView(teamName: teamInfo.name, plan: plan,
+                                  history: TeamPlanStore.all().filter { $0.team == team }, keyTasks: keyTasks)
+            }
+            .sheet(isPresented: $givingToSeveral) {
+                GiveToSeveralSheet(people: plan.working, suggestions: severalSuggestions) { task, ids in
+                    let count = plan.give(piece: task, to: ids)
+                    save()
+                    router.showToast("Gave \(task) to \(count) \(count == 1 ? "person" : "people")")
+                }
+            }
+            .sheet(item: $coverDraft) { draft in
+                CoverCallOffSheet(name: draft.name, suggestions: draft.suggestions,
+                                  people: plan.working.filter { $0.id != draft.personID }) { picks in
+                    for pick in picks { plan.give(piece: pick.piece, to: [pick.personID]) }
+                    save()
+                    router.showToast("Covered \(picks.count) \(picks.count == 1 ? "piece" : "pieces") of \(draft.name)'s work")
+                }
+            }
+            .confirmationDialog("Remove \(removing?.name ?? "them") from \(dayTitle)?", isPresented: removingBinding,
+                                titleVisibility: .visible) {
+                Button("Remove", role: .destructive) {
+                    if let removing { plan.remove(personID: removing.id) }
+                    save()
+                }
+                .accessibilityIdentifier("teamRemoveConfirm")
+            } message: {
+                Text("Their assignment and areas for this day go too. To keep them on the day as out, mark a call-off instead.")
             }
             .sheet(isPresented: $copyingDay) {
                 CopyDaySheet(plan: plan, teamName: teamInfo.name, history: TeamPlanStore.all().filter { $0.team == team }) { source, people, assignments, blocks in
@@ -173,7 +218,7 @@ struct TeamPlannerView: View {
                 }
             }
             .sheet(isPresented: $planningDay) {
-                PlanDaySheet(proposals: plan.proposals(keyTasks: keyTasks, history: TeamPlanStore.all()),
+                PlanDaySheet(proposals: plan.proposals(keyTasks: keyTasks, history: TeamPlanStore.all(), skills: skills),
                              alreadySet: plan.assigned.count) { chosen in
                     for index in plan.people.indices {
                         if let text = chosen[plan.people[index].id], plan.people[index].assignmentText == nil {
@@ -212,7 +257,7 @@ struct TeamPlannerView: View {
                 }
             }
             .sheet(isPresented: $showingAllTeams) {
-                AllTeamsView(teams: teams, day: day, keyTasks: keyTasks) { teamID in teamRaw = teamID }
+                AllTeamsView(teams: teams, day: day, keyTasks: keyTasks, skills: skills) { teamID in teamRaw = teamID }
             }
             .confirmationDialog("Give \(usualAssignments.count) \(usualAssignments.count == 1 ? "person" : "people") the assignment they had last time?",
                                 isPresented: $confirmUsual, titleVisibility: .visible) {
@@ -241,19 +286,28 @@ struct TeamPlannerView: View {
             .onChange(of: teamRaw) { load() }
             .onChange(of: day) { load() }
             .onChange(of: importItems) { _, items in readScreenshots(items) }
-            .sheet(item: $personDraft) { draft in
+            .sheet(item: $personDraft, onDismiss: {
+                skills = CrossTrainingStore.load()
+                if let pending = pendingCover {
+                    pendingCover = nil
+                    coverDraft = pending
+                }
+            }) { draft in
                 let history = TeamPlanStore.all().filter { $0.team == team }
                 TeamPersonEditor(person: draft.entry, isNew: draft.isNew, day: day,
                                  suggestions: TeamDayPlan.assignmentSuggestions(from: history),
                                  usual: TeamDayPlan.usualPieces(for: draft.entry.name, in: history, before: dayKey),
                                  lastTime: TeamDayPlan.lastAssignment(for: draft.entry.name, in: history, before: dayKey)
-                                    .map { (text: $0.text, day: shortTitle($0.day)) }) { saved in
+                                    .map { (text: $0.text, day: shortTitle($0.day)) },
+                                 allJobs: CrossTraining.jobChoices(keyTasks: keyTasks, plans: history, skills: skills)) { saved in
+                    let wasOff = plan.person(saved.id)?.calledOff ?? false
                     if let index = plan.people.firstIndex(where: { $0.id == saved.id }) {
                         plan.people[index] = saved
                     } else {
                         plan.people.append(saved)
                     }
                     save()
+                    if saved.calledOff && !wasOff { pendingCover = makeCoverDraft(for: saved.id) }
                 } onDelete: {
                     plan.remove(personID: draft.entry.id)
                     save()
@@ -338,12 +392,13 @@ struct TeamPlannerView: View {
                     .tint(person.calledOff ? Theme.success : Theme.warning)
                 }
                 .swipeActions(edge: .trailing) {
-                    Button(role: .destructive) {
-                        plan.remove(personID: person.id)
-                        save()
+                    // Not role: .destructive, which would take the row away before you confirm.
+                    Button {
+                        removing = person
                     } label: {
                         Label("Remove", systemImage: "trash")
                     }
+                    .tint(Theme.danger)
                 }
             }
             PhotosPicker(selection: $importItems, maxSelectionCount: 10, selectionBehavior: .ordered, matching: .images) {
@@ -356,9 +411,9 @@ struct TeamPlannerView: View {
             }
             .accessibilityIdentifier("teamAddPerson")
         } header: {
-            Text("Working (\(plan.working.count))" + (plan.calledOffPeople.isEmpty ? "" : " · \(plan.calledOffPeople.count) called off"))
+            Text(peopleHeader)
         } footer: {
-            Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off.\n\nImport screenshots of \(teamInfo.name)'s daily schedule, up to 10 at once: each goes to the day in its heading (a scrolled-down one goes with the one before it). It's read on this iPhone and the pictures aren't kept. Only use a screenshot you're allowed to keep on your phone.")
+            Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off; you'll be offered who can pick up their work.\n\nImport screenshots of \(teamInfo.name)'s daily schedule, up to 10 at once: each goes to the day in its heading (a scrolled-down one goes with the one before it). It's read on this iPhone and the pictures aren't kept. Only use a screenshot you're allowed to keep on your phone.")
         }
     }
 
@@ -465,6 +520,8 @@ struct TeamPlannerView: View {
                 if plan.isClosedOut {
                     let left = plan.unfinished.count
                     Text(left == 0 ? "Closed out. Everything got done." : "Closed out. \(left) not finished.")
+                } else if let checkedIn = plan.checkedInAt {
+                    Text(checkInFooter(checkedIn))
                 } else {
                     Text("At the end of the shift, tap what each person finished. What's left can carry to \(nextDayTitle).")
                 }
@@ -515,23 +572,42 @@ struct TeamPlannerView: View {
     /// Things to look at before the shift gets going.
     @ViewBuilder
     private var headsUpSection: some View {
-        let warnings = plan.coverageWarnings(keyTasks: keyTasks)
+        let warnings = plan.coverageWarnings(keyTasks: keyTasks, skills: skills)
         if !warnings.isEmpty {
             Section {
                 ForEach(warnings) { warning in
-                    Label(warning.text, systemImage: icon(for: warning.kind))
-                        .font(.subheadline)
-                        .foregroundStyle(warning.kind == .carryOver ? Color.primary : Theme.warning)
+                    if Self.isFromBoard(warning.kind) {
+                        // Tap to open Who can run what.
+                        Button { showingSkills = true } label: { warningLabel(warning) }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Opens Who can run what")
+                    } else {
+                        warningLabel(warning)
+                    }
                 }
             } header: {
                 Text("Heads up")
             } footer: {
                 if warnings.contains(where: { $0.kind == .uncovered }) {
                     Text("Every-day key tasks are starred under More › Key tasks by job.")
+                } else if warnings.contains(where: { Self.isFromBoard($0.kind) }) {
+                    Text("From More › Who can run what. Tap one to change it.")
                 }
             }
             .accessibilityIdentifier("teamHeadsUp")
         }
+    }
+
+    private func warningLabel(_ warning: CoverageWarning) -> some View {
+        Label(warning.text, systemImage: icon(for: warning.kind))
+            .font(.subheadline)
+            .foregroundStyle(warning.kind == .carryOver || warning.kind == .canCover ? Color.primary : Theme.warning)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+    }
+
+    private static func isFromBoard(_ kind: CoverageWarning.Kind) -> Bool {
+        kind == .noOneCanRun || kind == .canCover || kind == .notMarked
     }
 
     private func icon(for kind: CoverageWarning.Kind) -> String {
@@ -542,7 +618,50 @@ struct TeamPlannerView: View {
         case .idle: return "person.fill.questionmark"
         case .lunches: return "fork.knife"
         case .carryOver: return "arrow.turn.down.right"
+        case .noOneCanRun: return "person.crop.circle.badge.exclamationmark"
+        case .canCover: return "arrow.triangle.swap"
+        case .notMarked: return "person.crop.circle.badge.questionmark"
         }
+    }
+
+    /// "Last check-in 5:40 PM: 4 of 11 done · 2 behind. At the end of the shift, …"
+    private func checkInFooter(_ checkedIn: Date) -> String {
+        var text = "Last check-in " + checkedIn.formatted(date: .omitted, time: .shortened)
+        if let progress = plan.progress.text { text += ": " + progress }
+        return text + ". At the end of the shift, tap what each person finished. What's left can carry to \(nextDayTitle)."
+    }
+
+    /// "Working (5) · 1 called off · 4 of 11 done · 2 behind".
+    private var peopleHeader: String {
+        var text = "Working (\(plan.working.count))"
+        if !plan.calledOffPeople.isEmpty { text += " · \(plan.calledOffPeople.count) called off" }
+        if !plan.isClosedOut, let progress = plan.progress.text { text += " · " + progress }
+        return text
+    }
+
+    private var removingBinding: Binding<Bool> {
+        Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })
+    }
+
+    /// Pieces to offer when giving a task to several: key tasks for today's jobs, then the ones used most.
+    private var severalSuggestions: [String] {
+        var result: [String] = []
+        func add(_ piece: String) {
+            if !result.contains(where: { $0.lowercased() == piece.lowercased() }) { result.append(piece) }
+        }
+        for person in plan.working {
+            JobKeyTasks.list(for: person.job, in: keyTasks)?.tasks.forEach(add)
+        }
+        TeamDayPlan.assignmentSuggestions(from: TeamPlanStore.all().filter { $0.team == team }).forEach(add)
+        return Array(result.prefix(12))
+    }
+
+    /// Who could pick up a called-off person's pieces, if they had any no one working has yet.
+    private func makeCoverDraft(for personID: UUID) -> CoverDraft? {
+        guard let person = plan.person(personID), person.calledOff, person.assignmentText != nil else { return nil }
+        let suggestions = plan.coverSuggestions(for: personID, skills: skills, history: TeamPlanStore.all())
+        guard !suggestions.isEmpty else { return nil }
+        return CoverDraft(personID: personID, name: person.name, suggestions: suggestions)
     }
 
     private var nextDay: Date { calendar.date(byAdding: .day, value: 1, to: day) ?? day }
@@ -640,6 +759,7 @@ struct TeamPlannerView: View {
         save()
         let name = plan.people[index].name
         router.showToast(plan.people[index].calledOff ? "\(name) called off" : "\(name) is back on")
+        if plan.people[index].calledOff { coverDraft = makeCoverDraft(for: id) }
     }
 
     private func newPerson() -> RosterEntry {
@@ -731,6 +851,14 @@ private struct BlockDraft: Identifiable {
     let block: TeamBlock
     let isNew: Bool
     var id: UUID { block.id }
+}
+
+/// A call-off whose work could be picked up by others.
+private struct CoverDraft: Identifiable {
+    let personID: UUID
+    let name: String
+    let suggestions: [CoverSuggestion]
+    let id = UUID()
 }
 
 private struct ImportReview: Identifiable {
@@ -871,27 +999,37 @@ struct TeamPersonEditor: View {
     @State private var jobLists: [JobKeyTasks] = JobKeyTasksStore.all()
     @State private var showingJobs = false
     @State private var jobsStartWith: String?
+    @State private var confirmRemove = false
+    /// Who can run what for this person, saved with the person (Cancel leaves the board as it was).
+    @State private var canRun: [String]
+    @State private var canRunTouched = false
     let isNew: Bool
     let day: Date
     let suggestions: [String]
     /// What this person has had most often lately, and their whole assignment last time.
     let usual: [String]
     let lastTime: (text: String, day: String)?
+    /// Jobs to offer under Can run.
+    let allJobs: [String]
     let onSave: (RosterEntry) -> Void
     let onDelete: () -> Void
+    private let originalName: String
 
     init(person: RosterEntry, isNew: Bool, day: Date, suggestions: [String] = TeamDayPlan.commonAssignments,
-         usual: [String] = [], lastTime: (text: String, day: String)? = nil,
+         usual: [String] = [], lastTime: (text: String, day: String)? = nil, allJobs: [String] = [],
          onSave: @escaping (RosterEntry) -> Void, onDelete: @escaping () -> Void) {
         _person = State(initialValue: person)
         _hasLunch = State(initialValue: person.lunchStart != nil)
+        _canRun = State(initialValue: CrossTrainingStore.load().jobs(for: person.name))
         self.isNew = isNew
         self.day = day
         self.suggestions = suggestions
         self.usual = usual
         self.lastTime = lastTime
+        self.allJobs = allJobs
         self.onSave = onSave
         self.onDelete = onDelete
+        originalName = person.name
     }
 
     var body: some View {
@@ -905,6 +1043,7 @@ struct TeamPersonEditor: View {
                 }
                 Section {
                     jobMenu
+                    notMarkedNote
                     TextField("Like Throw truck / Breakdown / Pull", text: $person.assignment, axis: .vertical)
                         .lineLimit(1...3)
                         .accessibilityIdentifier("teamPersonAssignment")
@@ -969,6 +1108,7 @@ struct TeamPersonEditor: View {
                 } footer: {
                     Text("Takes them out of this day's blocks. Their areas come back if you turn it off. No reason is kept.")
                 }
+                canRunSection
                 Section {
                     DatePicker("Starts", selection: startBinding, displayedComponents: .hourAndMinute)
                     DatePicker("Ends", selection: endBinding, displayedComponents: .hourAndMinute)
@@ -986,12 +1126,17 @@ struct TeamPersonEditor: View {
                 }
                 if !isNew {
                     Section {
-                        Button("Remove from this day", role: .destructive) {
-                            onDelete()
-                            dismiss()
-                        }
+                        Button("Remove from this day", role: .destructive) { confirmRemove = true }
                     }
                 }
+            }
+            .confirmationDialog("Remove \(originalName) from this day?", isPresented: $confirmRemove, titleVisibility: .visible) {
+                Button("Remove", role: .destructive) {
+                    onDelete()
+                    dismiss()
+                }
+            } message: {
+                Text("Their assignment and areas for this day go too. To keep them on the day as out, turn on Called off instead.")
             }
             .sheet(isPresented: $showingJobs, onDismiss: { jobLists = JobKeyTasksStore.all() }) {
                 JobKeyTasksView(startWith: jobsStartWith)
@@ -1013,6 +1158,7 @@ struct TeamPersonEditor: View {
                             saved.lunchStart = defaultLunchStart
                             saved.lunchEnd = defaultLunchStart + 60
                         }
+                        saveCanRun(for: saved.name)
                         onSave(saved)
                         dismiss()
                     }
@@ -1025,6 +1171,77 @@ struct TeamPersonEditor: View {
     }
 
     private var defaultLunchStart: Int { person.start + (person.end - person.start) / 2 - 30 }
+
+    // MARK: Who can run what
+
+    /// Jobs to tap under Can run: yours, this person's, and any already marked for them.
+    private var canRunChoices: [String] {
+        var result: [String] = []
+        for job in allJobs + jobChoices + canRun where !result.contains(where: { JobKeyTasks.normalized($0) == JobKeyTasks.normalized(job) }) {
+            if !JobKeyTasks.normalized(job).isEmpty { result.append(job) }
+        }
+        return result
+    }
+
+    private func isMarked(_ job: String) -> Bool {
+        canRun.contains { JobKeyTasks.normalized($0) == JobKeyTasks.normalized(job) }
+    }
+
+    private func toggleCanRun(_ job: String) {
+        if isMarked(job) {
+            canRun.removeAll { JobKeyTasks.normalized($0) == JobKeyTasks.normalized(job) }
+        } else {
+            canRun.append(job)
+        }
+        canRunTouched = true
+    }
+
+    /// Gentle: only once something is marked for them, and their job for the day isn't.
+    @ViewBuilder
+    private var notMarkedNote: some View {
+        if !canRun.isEmpty, let job = person.jobText, !isMarked(job) {
+            Button { toggleCanRun(job) } label: {
+                Label("Not marked as able to run \(job). Tap if they can.", systemImage: "person.crop.circle.badge.questionmark")
+                    .font(.footnote)
+                    .foregroundStyle(Theme.warning)
+            }
+            .accessibilityIdentifier("teamMarkCanRun")
+        }
+    }
+
+    @ViewBuilder
+    private var canRunSection: some View {
+        let jobs = canRunChoices
+        if !jobs.isEmpty {
+            Section {
+                FlowLayout(spacing: 8) {
+                    ForEach(jobs, id: \.self) { job in
+                        let on = isMarked(job)
+                        Chip(title: job, systemImage: on ? "checkmark" : nil, isSelected: on) { toggleCanRun(job) }
+                            // Not just the job's name, so it isn't mistaken for the Job menu's choice.
+                            .accessibilityLabel("Can run \(job)")
+                            .accessibilityIdentifier("teamCanRun-\(job)")
+                            .accessibilityValue(on ? "Marked" : "Not marked")
+                    }
+                }
+                .padding(.vertical, 4)
+            } header: {
+                Text("Can run")
+            } footer: {
+                Text("Jobs they can run, for Who can run what. Job skills only. Plan the day and covering a call-off use it.")
+            }
+        }
+    }
+
+    /// Saves Can run with the person: what you tapped, or their marks carried to a corrected name.
+    private func saveCanRun(for name: String) {
+        var board = CrossTrainingStore.load()
+        let renamed = AssociateMatch.key(name) != AssociateMatch.key(originalName)
+        if canRunTouched || (renamed && !canRun.isEmpty && !board.hasEntry(for: name)) {
+            board.setJobs(canRun, for: name)
+            CrossTrainingStore.save(board)
+        }
+    }
 
     /// Key tasks for this person's job, when you've added some.
     private var keyTasks: JobKeyTasks? {

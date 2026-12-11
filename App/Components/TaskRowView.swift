@@ -112,7 +112,7 @@ struct CompletionButton: View {
             if task.isCompleted {
                 TaskActions.reopen(task, in: context)
             } else {
-                withAnimation(.snappy) { _ = TaskActions.complete(task, in: context) }
+                withAnimation(.snappy) { UndoableAction.complete(task, in: context) }
             }
         } label: {
             Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")

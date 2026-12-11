@@ -4,8 +4,8 @@ import WatchConnectivity
 import SecondBrainCore
 
 /// Keeps the Apple Watch app up to date with today's top three and the Planner's time blocks, and
-/// handles what the watch sends:
-/// marking a task done (confirmed on the watch) and quick notes (saved exactly as written).
+/// handles what the watch sends: marking a task done or moving it to the next shift (confirmed on
+/// the watch), quick notes and quick Inbox tasks (saved exactly as written), and check-in taps.
 /// Keys must match `WatchStore` in the watch app.
 @MainActor
 final class WatchSyncService: NSObject, WCSessionDelegate {
@@ -94,6 +94,14 @@ final class WatchSyncService: NSObject, WCSessionDelegate {
             }
         case "note":
             if let text { QuickNoteSaver.save(text, in: context) }
+        case "inbox":
+            // A quick task from the wrist: saved to the Inbox exactly as said, with no date or person.
+            if let text { CaptureSaver.saveToInbox(text, in: context) }
+        case "nextShift":
+            // Confirmed on the watch: the task moves to your next shift, like the widget's arrow.
+            if let id, let uuid = UUID(uuidString: id), let task = TaskActions.task(with: uuid, in: context), task.isOpen {
+                TaskActions.carryForward([task], to: AppSettings.nextShiftDay(), in: context)
+            }
         default:
             break
         }

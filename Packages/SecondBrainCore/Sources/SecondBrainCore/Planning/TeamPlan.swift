@@ -493,12 +493,14 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
     }
 
     /// Adds people from an import. A name already in the plan gets the imported times; new names
-    /// are added. Names match without regard to case or extra spaces.
+    /// are added. Names match without regard to case, extra spaces, dots or a middle initial (the
+    /// Roster screen's "Avery J Stone" is the Schedule screen's "Avery Stone"), like everywhere else.
     @discardableResult
     public mutating func merge(_ imported: [RosterEntry]) -> (added: Int, updated: Int) {
         var added = 0, updated = 0
-        for incoming in imported where !Self.normalized(incoming.name).isEmpty {
-            if let index = people.firstIndex(where: { Self.normalized($0.name) == Self.normalized(incoming.name) }) {
+        for incoming in imported where !AssociateMatch.key(incoming.name).isEmpty {
+            let key = AssociateMatch.key(incoming.name)
+            if let index = people.firstIndex(where: { AssociateMatch.key($0.name) == key }) {
                 people[index].start = incoming.start
                 people[index].end = incoming.end
                 people[index].lunchStart = incoming.lunchStart
@@ -521,7 +523,7 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
             var fresh = TeamBlock(start: block.start, end: block.end, title: block.title, kind: block.kind)
             for assignment in block.assignments {
                 guard let name = other.person(assignment.personID)?.name,
-                      let today = people.first(where: { Self.normalized($0.name) == Self.normalized(name) }),
+                      let today = people.first(where: { AssociateMatch.key($0.name) == AssociateMatch.key(name) }),
                       today.overlaps(block.start, block.end) else { continue }
                 fresh.assignments.append(TeamAssignment(personID: today.id, area: assignment.area))
             }

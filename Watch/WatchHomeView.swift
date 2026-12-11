@@ -3,8 +3,10 @@ import SwiftUI
 struct WatchHomeView: View {
     private let store = WatchStore.shared
     @State private var note = ""
+    @State private var quickTask = ""
     @State private var confirming: WatchItem?
-    @State private var sentNote = false
+    /// What was just sent, shown under the fields.
+    @State private var sent: String?
     @State private var now = Date()
 
     var body: some View {
@@ -68,15 +70,21 @@ struct WatchHomeView: View {
                         .onSubmit {
                             store.addNote(note)
                             note = ""
-                            sentNote = true
+                            sent = "Sent to Notes on your iPhone."
                         }
-                    if sentNote {
-                        Text("Sent to Notes on your iPhone.")
+                    TextField("Quick task", text: $quickTask)
+                        .onSubmit {
+                            store.addToInbox(quickTask)
+                            quickTask = ""
+                            sent = "Sent to your Inbox on your iPhone."
+                        }
+                    if let sent {
+                        Text(sent)
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
                 } footer: {
-                    Text("Saved exactly as you say it.")
+                    Text("Saved exactly as you say it. A quick task goes to your Inbox with no date, to sort on your iPhone.")
                 }
             }
             .navigationTitle("Coach Spark")
@@ -86,9 +94,10 @@ struct WatchHomeView: View {
                     now = Date()
                 }
             }
-            .alert("Mark done?", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+            .alert("Done or next shift?", isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
                    presenting: confirming) { item in
-                Button("Done") { store.complete(item) }
+                Button("Mark done") { store.complete(item) }
+                Button("Next shift") { store.moveToNextShift(item) }
                 Button("Cancel", role: .cancel) {}
             } message: { item in
                 Text(item.title)

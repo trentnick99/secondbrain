@@ -163,11 +163,16 @@ struct AllTeamsView: View {
     let teams: [PlannerTeam]
     let day: Date
     let keyTasks: [JobKeyTasks]
+    var skills = CrossTraining()
     let onPick: (_ teamID: String) -> Void
 
     var body: some View {
         let key = TeamDayPlan.dayKey(day, calendar: .current)
-        let rows = teams.map { team in (team: team, summary: TeamPlanStore.plan(day: key, team: team.team).summary(keyTasks: keyTasks)) }
+        let plans = TeamPlanStore.all()
+        let rows = teams.map { team in
+            (team: team, summary: (plans.first { $0.day == key && $0.team == team.team } ?? TeamDayPlan(day: key, team: team.team))
+                .summary(keyTasks: keyTasks, skills: skills))
+        }
         let working = rows.reduce(0) { $0 + $1.summary.working }
         NavigationStack {
             List {
@@ -212,6 +217,7 @@ struct AllTeamsView: View {
         var parts = ["\(summary.working) working"]
         if summary.calledOff > 0 { parts.append("\(summary.calledOff) called off") }
         if summary.carried > 0 { parts.append("\(summary.carried) left from earlier") }
+        if !summary.closedOut, let progress = summary.progress.text { parts.append(progress) }
         return parts.joined(separator: " · ")
     }
 }

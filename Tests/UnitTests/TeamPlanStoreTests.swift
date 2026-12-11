@@ -64,6 +64,30 @@ final class TeamPlanStoreTests: XCTestCase {
         XCTAssertTrue(JobKeyTasksStore.all(defaults: target).isEmpty)
     }
 
+    func testWhoCanRunWhatIsInBackupsMergesByPersonAndDeleteAllRemovesIt() throws {
+        let context = ModelContext(try PersistenceController.makeInMemory())
+        let source = try defaults()
+        var board = CrossTraining()
+        board.set("Dana Lee", job: "Unloader TA", canRun: true)
+        board.set("Priya Shah", job: "Stocking 2 TL", canRun: true)
+        CrossTrainingStore.save(board, defaults: source)
+        XCTAssertEqual(CrossTrainingStore.load(defaults: source), board)
+        let data = try BackupService.makeBackup(from: context, defaults: source)
+
+        let target = try defaults()
+        CrossTrainingStore.save(CrossTraining(people: [.init(name: "DANA J LEE", jobs: ["Stocking 2 TA"])]), defaults: target)
+        _ = try BackupService.restore(data, into: ModelContext(try PersistenceController.makeInMemory()), defaults: target)
+        let restored = CrossTrainingStore.load(defaults: target)
+        XCTAssertEqual(restored.jobs(for: "Dana Lee"), ["Stocking 2 TA"], "Someone the phone has is kept as is")
+        XCTAssertTrue(restored.canRun("Priya Shah", job: "Stocking 2 TL"), "Someone new is added")
+
+        CrossTrainingStore.save(CrossTraining(), defaults: source)
+        XCTAssertNil(source.string(forKey: SettingsKey.crossTraining), "An empty board isn't kept")
+
+        BackupService.deleteEverything(in: context, defaults: target, backupsFolder: nil, photosFolder: nil)
+        XCTAssertTrue(CrossTrainingStore.load(defaults: target).isEmpty)
+    }
+
     func testPlannerTeamsFollowTheRoleUntilYouChangeThem() throws {
         let store = try defaults()
         XCTAssertEqual(PlannerTeamsStore.teams(defaults: store).map(\.name), ["Stock 1", "CAP 2"])

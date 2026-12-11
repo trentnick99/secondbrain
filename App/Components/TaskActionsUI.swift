@@ -4,6 +4,7 @@ import SecondBrainCore
 
 /// Standard swipe actions and context menu for task rows (complete, tomorrow, reschedule, snooze,
 /// due today, priority, top 3, delegate, duplicate, archive, delete-with-confirmation).
+/// Completing, archiving and moving offer Undo for a few seconds.
 struct TaskInteractions: ViewModifier {
     let task: TaskItem
     @Environment(\.modelContext) private var context
@@ -20,7 +21,7 @@ struct TaskInteractions: ViewModifier {
             .swipeActions(edge: .leading, allowsFullSwipe: true) {
                 if task.isOpen {
                     Button {
-                        TaskActions.complete(task, in: context)
+                        UndoableAction.complete(task, in: context)
                     } label: { Label("Complete", systemImage: "checkmark") }
                         .tint(Theme.success)
                 } else {
@@ -33,8 +34,8 @@ struct TaskInteractions: ViewModifier {
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 if task.isOpen {
                     Button {
-                        TaskActions.reschedule(task, to: Rescheduler.carryForwardDay(now: Date(), calendar: .current), in: context)
-                        router.showToast("Moved to tomorrow")
+                        let tomorrow = QuickDates.tomorrow(now: Date(), calendar: .current, schedule: AppSettings.shiftSchedule)
+                        UndoableAction.push(task, to: tomorrow, in: context)
                     } label: { Label("Tomorrow", systemImage: "sunrise") }
                         .tint(Theme.accent)
                     Button {
@@ -64,7 +65,7 @@ struct TaskInteractions: ViewModifier {
                         TaskActions.delete(task, in: context)
                     }
                 }
-                Button("Archive instead") { TaskActions.archive(task, in: context) }
+                Button("Archive instead") { UndoableAction.archive(task, in: context) }
             } message: {
                 Text(repeating == nil
                      ? "Archiving keeps it in your history. Deleting can't be undone."
@@ -93,15 +94,15 @@ struct TaskInteractions: ViewModifier {
     @ViewBuilder
     private var menu: some View {
         if task.isOpen {
-            Button { TaskActions.complete(task, in: context) } label: { Label("Complete", systemImage: "checkmark.circle") }
+            Button { UndoableAction.complete(task, in: context) } label: { Label("Complete", systemImage: "checkmark.circle") }
             Menu {
                 ForEach(SnoozeOption.allCases) { option in
                     Button(option.title) { TaskActions.snooze(task, option: option, in: context) }
                 }
             } label: { Label("Snooze Reminder", systemImage: "bell.badge") }
-            Button { showReschedule = true } label: { Label("Reschedule…", systemImage: "calendar") }
+            rescheduleMenu
             if !(task.dueDate.map { Calendar.current.isDateInToday($0) } ?? false) {
-                Button { TaskActions.reschedule(task, to: Date(), in: context) } label: {
+                Button { UndoableAction.dueToday(task, in: context) } label: {
                     Label("Due today", systemImage: "calendar.badge.exclamationmark")
                 }
             }
@@ -131,12 +132,23 @@ struct TaskInteractions: ViewModifier {
         Button { router.open(.task(task.id)) } label: { Label("Open", systemImage: "arrow.up.forward.square") }
         Button { TaskActions.duplicate(task, in: context) } label: { Label("Duplicate", systemImage: "plus.square.on.square") }
         if task.status != .archived {
-            Button { TaskActions.archive(task, in: context) } label: { Label("Archive", systemImage: "archivebox") }
+            Button { UndoableAction.archive(task, in: context) } label: { Label("Archive", systemImage: "archivebox") }
         }
         if repeating != nil {
             Button(role: .destructive) { confirmStop = true } label: { Label("Stop Repeating…", systemImage: "repeat.circle") }
         }
         Button(role: .destructive) { confirmDelete = true } label: { Label("Delete…", systemImage: "trash") }
+    }
+
+    /// Reschedule › Later today, Tomorrow, Next shift, Next week (each with its date), or Pick a date…
+    private var rescheduleMenu: some View {
+        Menu {
+            ForEach(TaskActions.pushChoices(for: task)) { choice in
+                Button(choice.label) { UndoableAction.push(task, to: choice, in: context) }
+            }
+            Divider()
+            Button { showReschedule = true } label: { Label("Pick a date…", systemImage: "calendar") }
+        } label: { Label("Reschedule", systemImage: "calendar") }
     }
 }
 
@@ -158,13 +170,17 @@ struct RescheduleSheet: View {
                 Section("Quick") {
                     ForEach(quickDays) { option in
                         Button {
-                            TaskActions.reschedule(task, to: option.date, in: context)
+                            if let choice = option.choice {
+                                TaskActions.push(task, to: choice, in: context)
+                            } else {
+                                TaskActions.reschedule(task, to: option.date, in: context)
+                            }
                             dismiss()
                         } label: {
                             HStack {
                                 Text(option.label)
                                 Spacer()
-                                Text(RelativeDateText.mediumDate(option.date, calendar: .current)).foregroundStyle(.secondary)
+                                Text(option.detail).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -211,19 +227,31 @@ struct RescheduleSheet: View {
     struct QuickDay: Identifiable {
         let label: String
         let date: Date
+        var detail: String
+        /// Set for the shared quick choices ("Later today" moves the time, not the day).
+        var choice: QuickDate? = nil
         var id: String { label }
     }
 
+    /// Later today (timed tasks), Today, Tomorrow, Next shift (when it isn't tomorrow), In 2 days, Next week.
     private var quickDays: [QuickDay] {
         let cal = Calendar.current
-        let today = cal.startOfDay(for: Date())
-        func add(_ d: Int) -> Date { cal.date(byAdding: .day, value: d, to: today) ?? today }
-        let weekStart = DateMath(calendar: cal).startOfWeek(containing: today, firstWeekday: AppSettings.weekStartsOn)
-        let nextWeek = cal.date(byAdding: .day, value: 7, to: weekStart) ?? add(7)
-        let nextWeekWorkday = (0..<7).compactMap { cal.date(byAdding: .day, value: $0, to: nextWeek) }
-            .first { (2...6).contains(cal.component(.weekday, from: $0)) } ?? nextWeek
-        return [QuickDay(label: "Today", date: today), QuickDay(label: "Tomorrow", date: add(1)),
-                QuickDay(label: "In 2 days", date: add(2)), QuickDay(label: "Next week", date: nextWeekWorkday)]
+        let now = Date()
+        let today = cal.startOfDay(for: now)
+        let inTwo = cal.date(byAdding: .day, value: 2, to: today) ?? today
+        var days: [QuickDay] = [QuickDay(label: "Today", date: today, detail: RelativeDateText.mediumDate(today, calendar: cal))]
+        for choice in TaskActions.pushChoices(for: task, now: now) {
+            let row = QuickDay(label: choice.title, date: choice.date, detail: choice.detail, choice: choice)
+            if choice.kind == .laterToday {
+                days.insert(row, at: 0)
+            } else {
+                if choice.kind == .nextWeek {
+                    days.append(QuickDay(label: "In 2 days", date: inTwo, detail: RelativeDateText.mediumDate(inTwo, calendar: cal)))
+                }
+                days.append(row)
+            }
+        }
+        return days
     }
 }
 

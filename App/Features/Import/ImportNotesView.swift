@@ -114,7 +114,18 @@ struct ImportNotesView: View {
                 }
                 HStack(spacing: 8) {
                     Button {
-                        if let pasted = UIPasteboard.general.string, !pasted.isEmpty { text = pasted }
+                        if let pasted = UIPasteboard.general.string,
+                           !pasted.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            // Added below what's already here (a scan, say), so nothing is lost.
+                            if text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                                text = pasted
+                            } else if !text.contains(pasted) {
+                                text += "\n\n" + pasted
+                            }
+                            photoMessage = nil
+                        } else {
+                            photoMessage = "Nothing to paste. Copy the notes or email first, then tap Paste."
+                        }
                     } label: {
                         Label("Paste", systemImage: "doc.on.clipboard")
                     }

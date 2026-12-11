@@ -241,8 +241,26 @@ enum CaptureSaver {
         return CaptureDraft(parsed: parsed)
     }
 
-    /// Applies a confirmed suggestion to an existing Inbox item.
+    /// Applies a confirmed suggestion to an existing Inbox item: the same result as saving it from
+    /// Capture. A hand-off is saved as waiting, and a team ("Stock 2") never becomes a contact.
+    /// A note or a repeating task is saved as one, and the Inbox item is archived with its history
+    /// (never deleted).
     static func apply(_ draft: CaptureDraft, to task: TaskItem, in context: ModelContext) {
+        if draft.createsNote || draft.recurrence != nil {
+            guard let result = save(draft, in: context) else { return }
+            let summary: String
+            switch result {
+            case .note: summary = "Saved as a note"
+            case .series(let series): summary = "Made into a repeating task · \(series.summary())"
+            case .task: summary = "Sorted from Inbox"
+            }
+            task.status = .archived
+            task.archivedAt = Date()
+            task.updatedAt = Date()
+            TaskActions.log(.archived, summary, task: task, in: context)
+            TaskActions.save(context)
+            return
+        }
         task.title = draft.title.isEmpty ? task.title : draft.title
         if !draft.details.isEmpty { task.details = draft.details }
         task.kind = draft.kind.taskKind ?? .task
@@ -258,10 +276,20 @@ enum CaptureSaver {
             task.request = draft.request.isEmpty ? task.title : draft.request
             task.commitment = draft.commitment
         }
-        task.associate = TaskActions.associate(named: draft.associateName, department: draft.department, createIfMissing: true, in: context)
+        task.associate = StoreRole.isGroupName(draft.associateName) ? nil
+            : TaskActions.associate(named: draft.associateName, department: draft.department, createIfMissing: true, in: context)
         task.status = .notStarted
         task.updatedAt = Date()
         TaskActions.log(.edited, "Sorted from Inbox", task: task, in: context)
+        let handOff = draft.delegateTo.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !handOff.isEmpty {
+            // Never assumed accepted: waiting until the person confirms.
+            task.delegatedTo = handOff
+            task.delegationConfirmed = false
+            task.waitingOn = handOff
+            task.status = .waiting
+            TaskActions.log(.delegated, "Handed to \(handOff) — awaiting confirmation", task: task, in: context)
+        }
         TaskActions.save(context)
     }
 }

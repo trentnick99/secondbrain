@@ -7,11 +7,13 @@ import SecondBrainCore
 struct WeeklyReviewView: View {
     @Environment(\.modelContext) private var context
     @Environment(\.dismiss) private var dismiss
+    @Environment(AppRouter.self) private var router
     @Query(sort: \TaskItem.createdAt) private var tasks: [TaskItem]
     @Query(sort: \ShiftLog.day, order: .reverse) private var shiftLogs: [ShiftLog]
     @AppStorage(SettingsKey.weekStartsOn, store: AppGroup.defaults) private var weekStartsOn = SettingsDefault.weekStartsOn
     @State private var confirmArchive: TaskItem?
     @AppStorage(SettingsKey.userRole, store: AppGroup.defaults) private var roleJSON = ""
+    @AppStorage(SettingsKey.recognitionLog, store: AppGroup.defaults) private var logJSON = ""
 
     var body: some View {
         let now = Date()
@@ -19,6 +21,8 @@ struct WeeklyReviewView: View {
         let lookup = Dictionary(tasks.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         let items: ([TaskSnapshot]) -> [TaskItem] = { snaps in snaps.compactMap { lookup[$0.id] } }
         let weekLogs = shiftLogs.filter { $0.day >= review.weekStart && $0.day < review.weekEnd }
+        let shoutOutLog = RecognitionStorage.decode(logJSON)
+        let weekShoutOuts = Recognition.between(review.weekStart, review.weekEnd, in: shoutOutLog)
 
         NavigationStack {
             List {
@@ -38,7 +42,8 @@ struct WeeklyReviewView: View {
                             }
                             .tint(Theme.accent)
                         }
-                        ShareLink(item: WeeklyRecap.text(review: review, role: RoleStorage.decode(roleJSON), calendar: .current),
+                        ShareLink(item: WeeklyRecap.text(review: review, role: RoleStorage.decode(roleJSON), calendar: .current,
+                                                         shoutOuts: weekShoutOuts.count),
                                   subject: Text("Week recap"), preview: SharePreview("Week recap")) {
                             Label("Share recap with your store manager", systemImage: "square.and.arrow.up")
                                 .font(.subheadline.weight(.semibold))
@@ -48,6 +53,8 @@ struct WeeklyReviewView: View {
                     .listRowBackground(Color.clear)
                     Text(BriefingBuilder.weeklySummary(review)).font(.subheadline)
                 }
+
+                shoutOutSection(weekShoutOuts, log: shoutOutLog, review: review, now: now)
 
                 reviewSection("Overdue", items(review.overdue), footer: "Reschedule realistically, complete, or delegate.")
                 postponedSection(items(review.repeatedlyPostponed))
@@ -109,10 +116,7 @@ struct WeeklyReviewView: View {
                         TaskRowView(task: task)
                         Text("Postponed \(task.rescheduleCount) times").font(.caption).foregroundStyle(Theme.warning)
                         HStack(spacing: 8) {
-                            Button("Do today") {
-                                TaskActions.reschedule(task, to: Date(), in: context)
-                                _ = TaskActions.toggleFocus(task, in: context)
-                            }
+                            Button("Do today") { doToday(task) }
                             Button("Archive") { confirmArchive = task }
                         }
                         .buttonStyle(.bordered)
@@ -125,6 +129,58 @@ struct WeeklyReviewView: View {
                 Text("Decide: do it, hand it off, or let it go.")
             }
         }
+    }
+
+    /// Moves a task to today and into today's top 3. One that's already in the top 3 stays there
+    /// (it used to be taken out), and a full top 3 is said out loud instead of failing quietly.
+    private func doToday(_ task: TaskItem) {
+        TaskActions.reschedule(task, to: Date(), in: context)
+        let inTopThree = task.focusDate.map { Calendar.current.isDateInToday($0) } ?? false
+        if !inTopThree && !TaskActions.toggleFocus(task, in: context) {
+            router.showToast("Moved to today. Your top 3 is already full")
+        }
+    }
+
+    /// This week's shout-outs, and anyone who worked this week (from the Planner) who hasn't had one
+    /// in two weeks. Only when the log has some.
+    @ViewBuilder
+    private func shoutOutSection(_ week: [ShoutOut], log: [ShoutOut], review: WeeklyReview, now: Date) -> some View {
+        let due = Recognition.notRecognizedLately(team: workedThisWeek(review, now: now), log: log, now: now, calendar: .current)
+        Section {
+            if week.isEmpty {
+                Text("None saved this week. Save shout-outs from the huddle to see who's been recognized.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else {
+                Text(Recognition.summary(week)).font(.subheadline.weight(.semibold))
+                ForEach(week.prefix(3)) { ShoutOutRow(item: $0) }
+            }
+            if !due.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Worked this week, due a shout-out").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(due.map(\.name).joined(separator: ", ")).font(.subheadline)
+                }
+            }
+            NavigationLink { RecognitionView() } label: {
+                Label("Shout-out log", systemImage: "hands.clap")
+            }
+            .accessibilityIdentifier("reviewShoutOutLog")
+        } header: {
+            Text("Shout-outs")
+        }
+    }
+
+    /// Everyone who worked on your Planner teams this week, up to today (call-offs left out).
+    private func workedThisWeek(_ review: WeeklyReview, now: Date) -> [String] {
+        let cal = Calendar.current
+        var names: [String] = []
+        var day = review.weekStart
+        while day < review.weekEnd && day <= now {
+            names += PlannerDay.plans(on: day).flatMap { $0.plan.working.map(\.name) }
+            guard let next = cal.date(byAdding: .day, value: 1, to: day) else { break }
+            day = next
+        }
+        return names
     }
 
     @ViewBuilder

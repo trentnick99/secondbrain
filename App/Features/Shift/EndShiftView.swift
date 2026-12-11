@@ -111,8 +111,14 @@ struct EndShiftView: View {
                     }
                 }
 
-                Section("Notes for tomorrow (optional)") {
-                    TextField("Anything to remember?", text: $reflection, axis: .vertical).lineLimit(2...5)
+                Section {
+                    TextField("Anything to remember?", text: $reflection, axis: .vertical)
+                        .lineLimit(2...5)
+                        .accessibilityIdentifier("shiftNotesField")
+                } header: {
+                    Text("Notes for tomorrow (optional)")
+                } footer: {
+                    Text("Shown on Home at the start of your next shift, and saved to Notes.")
                 }
 
                 Section {
@@ -159,6 +165,8 @@ struct EndShiftView: View {
                 guard !didInitFocus else { return }
                 didInitFocus = true
                 tomorrowFocus = Set(review.suggestedTomorrow.prefix(3).map(\.id))
+                // Finishing again later in the day starts from the notes you already wrote.
+                if reflection.isEmpty, let today = ShiftLogRecorder.todaysLog(in: context) { reflection = today.reflection }
             }
         }
     }
@@ -202,18 +210,9 @@ struct EndShiftView: View {
         let focus = tasks.filter { tomorrowFocus.contains($0.id) && $0.isOpen }
         if !focus.isEmpty { TaskActions.setFocus(focus, on: tomorrow, in: context) }
 
-        let log = ShiftLog(day: Calendar.current.startOfDay(for: Date()))
-        log.completedCount = review.completedToday.count
-        log.carriedForwardCount = carriedCount
-        log.openCommitments = review.outstandingCommitments.count
-        log.reflection = reflection
-        context.insert(log)
-
-        if !reflection.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            let note = Note(title: "Shift notes · \(RelativeDateText.mediumDate(Date(), calendar: .current))", body: reflection, type: .general)
-            note.tags = ["shift"]
-            context.insert(note)
-        }
+        // One log per day: finishing again updates today's instead of counting a second shift.
+        ShiftLogRecorder.record(completed: review.completedToday.count, carried: carriedCount,
+                                openCommitments: review.outstandingCommitments.count, notes: reflection, in: context)
         AppGroup.defaults.set(NotificationPlanner.dayKey(Date(), calendar: .current), forKey: SettingsKey.lastShiftEndedDay)
         TaskActions.save(context)
         router.showToast("Shift wrapped · \(review.completedToday.count) done")

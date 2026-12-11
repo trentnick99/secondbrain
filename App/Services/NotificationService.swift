@@ -11,6 +11,8 @@ enum NotificationIDs {
     static let snooze15 = "SNOOZE_15"
     static let snooze60 = "SNOOZE_60"
     static let snoozeTomorrow = "SNOOZE_TOMORROW"
+    /// Moves the task itself (not just its reminder) to your next scheduled shift, skipping days off.
+    static let nextShift = "NEXT_SHIFT"
     static let open = "OPEN"
     static let managedPrefixes = ["task.", "briefing.", "closeout.", "checkin."]
 }
@@ -39,10 +41,12 @@ final class NotificationService {
                                             icon: UNNotificationActionIcon(systemImageName: "clock.arrow.circlepath"))
         let tomorrow = UNNotificationAction(identifier: NotificationIDs.snoozeTomorrow, title: "Tomorrow Morning", options: [],
                                             icon: UNNotificationActionIcon(systemImageName: "sunrise"))
+        let nextShift = UNNotificationAction(identifier: NotificationIDs.nextShift, title: "Move to Next Shift", options: [],
+                                             icon: UNNotificationActionIcon(systemImageName: "arrow.uturn.forward"))
         let open = UNNotificationAction(identifier: NotificationIDs.open, title: "Open Task", options: [.foreground],
                                         icon: UNNotificationActionIcon(systemImageName: "arrow.up.forward.app"))
         let taskCategory = UNNotificationCategory(identifier: NotificationIDs.taskCategory,
-                                                  actions: [complete, snooze15, snooze60, tomorrow, open],
+                                                  actions: [complete, snooze15, snooze60, tomorrow, nextShift, open],
                                                   intentIdentifiers: [],
                                                   hiddenPreviewsBodyPlaceholder: "Coach Spark reminder",
                                                   options: [])
@@ -220,6 +224,9 @@ enum NotificationActionHandler {
             TaskActions.snooze(task, option: .oneHour, in: context)
         case NotificationIDs.snoozeTomorrow:
             TaskActions.snooze(task, option: .tomorrowMorning, in: context)
+        case NotificationIDs.nextShift:
+            // Same as the widget's arrow and End My Shift: due date and reminder move together.
+            TaskActions.carryForward([task], to: AppSettings.nextShiftDay(), in: context)
         case NotificationIDs.open, UNNotificationDefaultActionIdentifier:
             AppRouter.shared.open(.task(taskID))
         default:

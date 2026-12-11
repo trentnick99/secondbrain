@@ -81,6 +81,16 @@ struct RoleSettingsView: View {
                     }
                 }
             }
+            Section {
+                NavigationLink {
+                    StarterPackView(area: RoleStorage.decode(roleJSON)?.primaryArea)
+                } label: {
+                    Label("Starter pack: key tasks and routines", systemImage: "shippingbox")
+                }
+                .accessibilityIdentifier("starterPackLink")
+            } footer: {
+                Text("Ready-made key tasks by job and a few routines for your area. You pick what's added.")
+            }
         }
         .navigationTitle("Your role")
         .navigationBarTitleDisplayMode(.inline)

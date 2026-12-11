@@ -9,6 +9,8 @@ struct AssociateDetailView: View {
     @State private var showEdit = false
     @State private var showLog = false
     @State private var noteToEdit: Note?
+    /// The template the open note started from, so an untouched one isn't left behind.
+    @State private var noteDraft: NoteDraft?
 
     var body: some View {
         List {
@@ -23,7 +25,12 @@ struct AssociateDetailView: View {
                         Text(associate.name).font(.title3.weight(.semibold))
                         Text([associate.role, associate.department].filter { !$0.isEmpty }.joined(separator: " · "))
                             .font(.subheadline).foregroundStyle(.secondary)
-                        if let last = associate.lastInteractionAt {
+                        if let glance = associate.glanceLine() {
+                            Text(glance)
+                                .font(.caption)
+                                .foregroundStyle(associate.hasOverdueFollowUp ? Theme.danger : Color.secondary)
+                                .accessibilityIdentifier("personGlance")
+                        } else if let last = associate.lastInteractionAt {
                             Text("Last interaction \(RelativeDateText.dayLabel(for: last, now: Date(), calendar: .current))")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
@@ -35,14 +42,17 @@ struct AssociateDetailView: View {
                 HStack(spacing: 10) {
                     actionButton("Follow-up", "person.crop.circle.badge.clock") { showFollowUp = true }
                     actionButton("Log talk", "bubble.left.and.bubble.right") { showLog = true }
-                    actionButton("Note", "note.text.badge.plus") { noteToEdit = newNote() }
+                    noteMenu
                 }
                 .listRowInsets(EdgeInsets(top: 8, leading: 12, bottom: 8, trailing: 12))
             }
 
+            QuickFollowUpSection(associate: associate)
+
             taskSection("Open follow-ups", associate.openFollowUps, empty: "No open follow-ups.")
-            taskSection("Handed to \(associate.name.split(separator: " ").first.map(String.init) ?? associate.name) · waiting", handedOff, empty: nil)
+            taskSection("Handed to \(firstName) · waiting", associate.handedOff(in: context), empty: nil)
             taskSection("Other open tasks", associate.otherOpenTasks, empty: nil)
+            AssociateShoutOutsSection(name: associate.name)   // shows only once they've had a shout-out
 
             if !associate.sortedNotes.isEmpty {
                 Section("Notes") {
@@ -88,7 +98,7 @@ struct AssociateDetailView: View {
         .sheet(isPresented: $showEdit) { AssociateEditorView(associate: associate) }
         .sheet(isPresented: $showLog) { LogInteractionSheet(associate: associate) }
         .sheet(item: $noteToEdit) { note in
-            NavigationStack { NoteEditorView(note: note) }
+            NavigationStack { NoteEditorView(note: note, templateDraft: noteDraft) }
         }
     }
 
@@ -107,29 +117,49 @@ struct AssociateDetailView: View {
         }
     }
 
-    /// Open tasks delegated to this person (by name), whether or not they're linked.
-    private var handedOff: [TaskItem] {
-        let name = associate.name.lowercased()
-        let first = associate.name.split(separator: " ").first.map { $0.lowercased() } ?? name
-        let descriptor = FetchDescriptor<TaskItem>()
-        let all = (try? context.fetch(descriptor)) ?? []
-        return all.filter { t in
-            guard t.isOpen, !t.delegatedTo.isEmpty else { return false }
-            let d = t.delegatedTo.lowercased()
-            return d == name || d == first
-        }
+    private var firstName: String {
+        associate.name.split(separator: " ").first.map(String.init) ?? associate.name
     }
 
     private func actionButton(_ title: String, _ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            VStack(spacing: 4) {
-                Image(systemName: icon).font(.title3)
-                Text(title).font(.caption)
-            }
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
+            actionLabel(title, icon)
         }
         .buttonStyle(.plain)
+    }
+
+    private func actionLabel(_ title: String, _ icon: String) -> some View {
+        VStack(spacing: 4) {
+            Image(systemName: icon).font(.title3)
+            Text(title).font(.caption)
+        }
+        .frame(maxWidth: .infinity, minHeight: 56)
+        .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    /// A blank note about this person, or 1:1 talking points to fill in.
+    private var noteMenu: some View {
+        Menu {
+            Button { openNote(template: nil) } label: { Label("Blank note", systemImage: "note.text") }
+            Button { openNote(template: NoteTemplates.forPerson) } label: {
+                Label(NoteTemplates.forPerson.name, systemImage: NoteTemplates.forPerson.systemImage)
+            }
+        } label: {
+            actionLabel("Note", "note.text.badge.plus")
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("personNoteMenu")
+    }
+
+    private func openNote(template: NoteTemplate?) {
+        if let template {
+            let made = NoteTemplateMaker.make(template, person: associate, in: context)
+            noteDraft = made.draft
+            noteToEdit = made.note
+        } else {
+            noteDraft = nil
+            noteToEdit = newNote()
+        }
     }
 
     private func newNote() -> Note {
@@ -309,32 +339,72 @@ struct FollowUpEditorView: View {
         } else {
             person = TaskActions.associate(named: newPerson, createIfMissing: true, in: context)
         }
-        let title = request.trimmingCharacters(in: .whitespacesAndNewlines)
-        let task = TaskItem(title: title, kind: .followUp)
-        task.request = title
-        task.commitment = commitment
-        task.conversationDate = conversationDate
-        task.priority = priority
-        task.category = .people
-        if let date = followUpDate {
-            task.dueDate = Calendar.current.startOfDay(for: date)
-            if remind {
-                let minutes = AppSettings.effectiveDefaultReminderMinutes ?? SettingsDefault.defaultReminderMinutes
-                let reminder = DateMath(calendar: .current).date(on: date, minutes: minutes)
-                task.reminderDate = reminder > Date() ? reminder : nil
-            }
-        }
-        context.insert(task)
-        task.associate = person
-        if let person { task.department = person.department }
-        TaskActions.apply(TaskActions.classification(for: task), to: task)
-        TaskActions.log(.created, "Follow-up recorded", task: task, in: context)
-        if let person {
-            TaskActions.logInteraction(.request, title, associate: person, task: task, in: context, date: conversationDate)
-        }
-        TaskActions.save(context)
+        FollowUpSaver.save(request: request, commitment: commitment, person: person, conversationDate: conversationDate,
+                           followUpDate: followUpDate, remind: remind, priority: priority, in: context)
         router.showToast("Follow-up saved")
         dismiss()
+    }
+}
+
+/// On a person's page: type what you owe them and add it in one tap. No date unless you pick one.
+struct QuickFollowUpSection: View {
+    let associate: Associate
+    @Environment(\.modelContext) private var context
+    @Environment(AppRouter.self) private var router
+    @State private var request = ""
+    @State private var date: Date?
+    @FocusState private var focused: Bool
+
+    private var firstName: String {
+        associate.name.split(separator: " ").first.map(String.init) ?? associate.name
+    }
+
+    var body: some View {
+        Section {
+            TextField("What do you owe \(firstName)?", text: $request, axis: .vertical)
+                .lineLimit(1...3)
+                .focused($focused)
+                .accessibilityIdentifier("quickFollowUpField")
+            SensitiveContentNotice(text: request)
+            dateChips
+            Button(action: add) {
+                Label(date == nil ? "Add follow-up" : "Add follow-up · \(dateTitle)", systemImage: "plus.circle.fill")
+            }
+            .disabled(request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .accessibilityIdentifier("quickFollowUpAdd")
+        } header: {
+            Text("Quick follow-up")
+        } footer: {
+            Text("No date unless you pick one. Use Follow-up above to add what you committed to or a different day.")
+        }
+    }
+
+    private var options: [QuickFollowUpDate] { FollowUpSaver.quickDates() }
+
+    private var dateTitle: String {
+        guard let date else { return "No date" }
+        return options.first { Calendar.current.isDate($0.date, inSameDayAs: date) }?.title ?? RelativeDateText.shortDay(date, calendar: .current)
+    }
+
+    private var dateChips: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack {
+                Chip(title: "No date", isSelected: date == nil) { date = nil }
+                ForEach(options) { option in
+                    Chip(title: option.title, isSelected: date.map { Calendar.current.isDate($0, inSameDayAs: option.date) } ?? false) {
+                        date = option.date
+                    }
+                }
+            }
+        }
+    }
+
+    private func add() {
+        guard FollowUpSaver.save(request: request, person: associate, followUpDate: date, in: context) != nil else { return }
+        request = ""
+        date = nil
+        focused = false
+        router.showToast("Follow-up saved for \(firstName)")
     }
 }
 
@@ -353,10 +423,19 @@ struct LogInteractionSheet: View {
                     ForEach([InteractionKind.conversation, .request, .followUp, .note]) { Label($0.title, systemImage: $0.systemImage).tag($0) }
                 }
                 TextField("Summary", text: $summary, axis: .vertical).lineLimit(2...6)
+                    .accessibilityIdentifier("logTalkSummary")
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack {
+                        ForEach(PeopleGlance.quickSummaries, id: \.self) { text in
+                            Chip(title: text, isSelected: summary == text) { summary = text }
+                        }
+                    }
+                }
+                SensitiveContentNotice(text: summary)
                 DatePicker("When", selection: $date, in: ...Date())
                 Section { PrivacyReminder() }
             }
-            .navigationTitle("Log Interaction")
+            .navigationTitle("Log talk with \(associate.name.split(separator: " ").first.map(String.init) ?? associate.name)")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }

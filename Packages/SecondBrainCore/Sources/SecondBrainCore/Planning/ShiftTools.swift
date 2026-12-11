@@ -257,8 +257,8 @@ public enum TeamLists {
 // MARK: - Weekly recap
 
 public enum WeeklyRecap {
-    /// A recap to send the store manager. Associate follow-ups appear only as counts.
-    public static func text(review: WeeklyReview, role: UserRole?, calendar: Calendar) -> String {
+    /// A recap to send the store manager. Associate follow-ups and shout-outs appear only as counts.
+    public static func text(review: WeeklyReview, role: UserRole?, calendar: Calendar, shoutOuts: Int = 0) -> String {
         let shareable: (TaskSnapshot) -> Bool = { $0.associateName == nil && $0.kind != .followUp }
         let done = review.completed.filter(shareable)
         let safetyDone = review.completed.filter { $0.category == .safety || $0.category == .compliance }.count
@@ -298,6 +298,10 @@ public enum WeeklyRecap {
         if followUps > 0 {
             lines.append("")
             lines.append("Follow-ups: \(review.followUpsResolved.count) resolved, \(review.followUpsOutstanding.count) still open.")
+        }
+        if shoutOuts > 0 {
+            lines.append("")
+            lines.append("Shout-outs given: \(shoutOuts).")
         }
         return lines.joined(separator: "\n")
     }

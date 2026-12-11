@@ -72,10 +72,17 @@ enum SettingsKey {
     static let checkInReminderMinute = "checkInReminderMinute"
     /// Saved day templates (JSON of `[DayTemplate]`).
     static let dayTemplates = "dayTemplates"
+    /// Who can run what: the jobs each person can run (JSON of `CrossTraining`, keyed by name).
+    static let crossTraining = "crossTraining"
     /// When on, items imported from a set of notes that don't state a date are due today.
     static let importDueToday = "importDueToday"
     /// Set by the Focus filter: when off duty, widgets and Home stay quiet.
     static let offDuty = "offDuty"
+    /// Shout-outs saved from the huddle or added by hand (JSON of `[ShoutOut]`).
+    static let recognitionLog = "recognitionLog"
+    /// Home's start-of-shift card: on or off, and today's ticked steps (JSON of `ShiftStart.DayState`).
+    static let shiftStartCard = "shiftStartCard"
+    static let shiftStartDay = "shiftStartDay"
 }
 
 /// Default values, shared by `AppSettings` and every `@AppStorage` declaration.

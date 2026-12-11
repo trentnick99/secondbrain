@@ -17,10 +17,12 @@ public struct AssignmentProposal: Hashable, Sendable, Identifiable {
 extension TeamDayPlan {
     /// Suggests an assignment for everyone working without one, without changing anyone who has one:
     /// first what each person had last time, then every starred key task nobody has yet (to someone
-    /// with that job who's done it most, then whoever has the least so far), then key tasks from
-    /// their job for anyone still without, spreading the pieces around. Nothing is saved; you review
-    /// the suggestions first.
-    public func proposals(keyTasks: [JobKeyTasks], history: [TeamDayPlan]) -> [AssignmentProposal] {
+    /// with that job who's done it most, then whoever has the least so far; with no one in that job,
+    /// to someone marked under Who can run what as able to run it, and never to someone the board
+    /// says can't if anyone else can take it), then key tasks from their job for anyone still
+    /// without, spreading the pieces around. Nothing is saved; you review the suggestions first.
+    public func proposals(keyTasks: [JobKeyTasks], history: [TeamDayPlan],
+                          skills: CrossTraining = CrossTraining()) -> [AssignmentProposal] {
         let earlier = history.filter { $0.team == team && $0.day < day }
         let targets = working.filter { $0.assignmentText == nil }
         guard !targets.isEmpty else { return [] }
@@ -54,7 +56,12 @@ extension TeamDayPlan {
                     let job = targets.first { $0.id == proposals[index].personID }?.job ?? ""
                     return JobKeyTasks.normalized(job) == JobKeyTasks.normalized(list.job)
                 }
-                let pool = withJob.isEmpty ? Array(proposals.indices) : withJob
+                // No one in the job: someone marked as able to run it, else anyone the board doesn't rule out.
+                let canRun = proposals.indices.filter { skills.canRun(proposals[$0].name, job: list.job) }
+                let notRuledOut = proposals.indices.filter { !skills.hasEntry(for: proposals[$0].name) }
+                let pool = !withJob.isEmpty ? withJob
+                    : !canRun.isEmpty ? canRun
+                    : !notRuledOut.isEmpty ? notRuledOut : Array(proposals.indices)
                 guard let best = pool.min(by: { a, b in
                     let doneA = timesDone(proposals[a].name, task), doneB = timesDone(proposals[b].name, task)
                     if doneA != doneB { return doneA > doneB }
@@ -63,6 +70,9 @@ extension TeamDayPlan {
                 }) else { continue }
                 proposals[best].pieces.append(task)
                 proposals[best].reasons.append("Covers \(task)")
+                if withJob.isEmpty, canRun.contains(best) {
+                    proposals[best].reasons.append("Can run \(list.job)")
+                }
             }
         }
 
@@ -278,6 +288,23 @@ public enum PlannerVoice {
             }
         }
         return (exact.isEmpty ? first : exact).map { (team: $0.0, person: $0.1) }
+    }
+
+    /// "Who can run Stocking 2 TL?" — from Who can run what, and who of them is working today.
+    /// The job matches without regard to capitals or a code in brackets, or by part of its name.
+    public static func whoCanRun(_ spoken: String, skills: CrossTraining, teams: [(name: String, plan: TeamDayPlan)]) -> String {
+        let wanted = JobKeyTasks.normalized(spoken)
+        guard !wanted.isEmpty else { return "Which job?" }
+        let jobs = skills.everyone.flatMap(\.jobs)
+        guard let job = jobs.first(where: { JobKeyTasks.normalized($0) == wanted })
+                ?? jobs.first(where: { JobKeyTasks.normalized($0).contains(wanted) }) else {
+            return "No one is marked as able to run \(spoken.trimmingCharacters(in: .whitespaces)) yet. Mark it in the Planner under More, Who can run what."
+        }
+        let names = skills.names(whoCanRun: job)
+        let working = Set(teams.flatMap { $0.plan.working.map { AssociateMatch.key($0.name) } })
+        let on = names.filter { working.contains(AssociateMatch.key($0)) }
+        let off = names.count == 1 ? " Not working today." : " None of them are working today."
+        return "\(TeamDayPlan.andList(names)) can run \(job)." + (on.isEmpty ? off : " Working today: \(TeamDayPlan.andList(on)).")
     }
 
     /// "Freight until 6 PM. Tasha G.: Throw truck. …" for the block going on, or the next one.

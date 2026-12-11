@@ -21,4 +21,14 @@ enum TaskQueries {
         FetchDescriptor(predicate: homePredicate(now: now, calendar: calendar),
                         sortBy: [SortDescriptor(\.createdAt, order: .reverse)])
     }
+
+    /// Every task that isn't finished or archived (Inbox and waiting included). Quick Capture checks
+    /// these for one like what you're typing.
+    static func open() -> FetchDescriptor<TaskItem> {
+        let completed = TaskStatus.completed.rawValue
+        let archived = TaskStatus.archived.rawValue
+        return FetchDescriptor(predicate: #Predicate<TaskItem> { task in
+            task.statusRaw != completed && task.statusRaw != archived
+        })
+    }
 }

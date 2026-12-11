@@ -10,19 +10,21 @@ struct AssociateImportSheet: View {
         var include: Bool
         var name: String
         var job: String
-        let alreadyThere: Bool
     }
 
     @Environment(\.dismiss) private var dismiss
     @State private var rows: [Row]
     @State private var area: String
+    /// Names already in Associates, matched the way adding them is (capitals, dots and a middle
+    /// initial don't matter). Checked as you edit a name, not just when the screen opens.
+    private let known: Set<String>
     let onAdd: ([(name: String, job: String?)], String?) -> Void
 
     init(people: [ImportedPerson], existingNames: [String], defaultArea: String,
          onAdd: @escaping ([(name: String, job: String?)], String?) -> Void) {
-        let known = Set(existingNames.map(AssociateMatch.key))
+        known = Set(existingNames.map(AssociateMatch.key))
         _rows = State(initialValue: people.map { person in
-            Row(include: true, name: person.name, job: person.job ?? "", alreadyThere: known.contains(AssociateMatch.key(person.name)))
+            Row(include: true, name: person.name, job: person.job ?? "")
         })
         _area = State(initialValue: defaultArea)
         self.onAdd = onAdd
@@ -34,7 +36,9 @@ struct AssociateImportSheet: View {
                     job: $0.job.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0.job) }
     }
 
-    private var newCount: Int { rows.filter { $0.include && !$0.alreadyThere }.count }
+    private func isAlreadyThere(_ row: Row) -> Bool { known.contains(AssociateMatch.key(row.name)) }
+
+    private var newCount: Int { rows.filter { $0.include && !isAlreadyThere($0) }.count }
 
     var body: some View {
         NavigationStack {
@@ -78,7 +82,7 @@ struct AssociateImportSheet: View {
                                 }
                                 Text(details(row))
                                     .font(.caption)
-                                    .foregroundStyle(row.alreadyThere ? Theme.warning : Color.secondary)
+                                    .foregroundStyle(isAlreadyThere(row) ? Theme.warning : Color.secondary)
                             }
                             .padding(.vertical, 2)
                         }
@@ -111,6 +115,6 @@ struct AssociateImportSheet: View {
         let group = StoreRole.infer(from: row.job)?.title ?? "No role"
         let rowArea = StoreAreas.area(forTitle: row.job) ?? (area.isEmpty ? nil : area)
         let text = [group, rowArea.map(StoreAreas.shortName)].compactMap { $0 }.joined(separator: " · ")
-        return row.alreadyThere ? "Already in Associates · \(text)" : text
+        return isAlreadyThere(row) ? "Already in Associates · \(text)" : text
     }
 }

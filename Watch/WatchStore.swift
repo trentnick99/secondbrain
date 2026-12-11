@@ -107,6 +107,20 @@ final class WatchStore: NSObject, WCSessionDelegate {
         send(["action": "note", "text": trimmed])
     }
 
+    /// Sends a task to the Inbox on the iPhone, exactly as written: no date or person is added,
+    /// so it's sorted later on the iPhone.
+    func addToInbox(_ text: String) {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        send(["action": "inbox", "text": trimmed])
+    }
+
+    /// Moves an item to your next shift (after the person confirmed on the watch); the iPhone moves it.
+    func moveToNextShift(_ item: WatchItem) {
+        items.removeAll { $0.id == item.id }
+        send(["action": "nextShift", "id": item.id])
+    }
+
     private func send(_ info: [String: Any]) {
         guard WCSession.isSupported() else { return }
         if WCSession.default.activationState == .activated {
