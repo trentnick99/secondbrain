@@ -597,6 +597,7 @@ final class SecondBrainUITests: XCTestCase {
         app.alerts.buttons["Save"].firstMatch.tap()
 
         more.tap()
+        XCTAssertTrue(templates.waitForExistence(timeout: 5))
         templates.tap()
         let apply = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Apply a template")).firstMatch
         XCTAssertTrue(apply.waitForExistence(timeout: 5))
