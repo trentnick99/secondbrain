@@ -1,5 +1,16 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-11 (build 36: five-area pass, SwiftUI review fixes, code review fixes)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 316 / 316 (was 241): Who can run what, cover a call-off, quick dates, similar tasks, shout-outs, start your shift, starter packs, note templates, people glance, setup files (including possessive names) and the renamed routine id |
+| **SecondBrainTests** (SwiftData integration) | ✅ runs 48798469146 and 48812059896, adding TasksTests, ShiftTests, PeopleTests, PlatformTests and NavigationTests (an outside route waits while a sheet has unsaved work, then opens; Not now drops it) |
+| **SecondBrainUITests** | ✅ 44 / 44 (run 48824046850, Apple silicon), including the new Who can run what, cover a call-off, give to several, undo, Select, Capture date chips, shout-out log, starter pack, quick follow-up, share your setup and discard-before-closing tests. The standards reading test failed once and passed on its retry. Along the way: Plan the day, Check in and Timeline moved out of More (test updated), iOS 26 shows confirmation questions as popovers without a cancel button (tests check the action instead), and one run never started because GitHub had no Mac runner free |
+| Code review | An independent agent reviewed the five agents' commit: 17 findings (8 bugs, 5 rule issues, 4 test issues). Fixed: Can run wiping marks, template notes deleted on a tab switch, names missed by the setup file, safety items moved from reminders/Watch/Shortcuts/VoiceOver, shout-out swipe, overnight start-of-shift card, follow-up dates, quick follow-ups logged as talks, history source, Watch empty submits, company terms in a routine id and sample task, and the four fragile tests. Wording changed instead: day templates in a setup keep each job's assignment without names |
+| Signed release + TestFlight upload | ✅ **Build 36 uploaded** (run 48812082492) |
+| On-device checks still to do | Widget complete and next-shift toggles (custom toggle style in a widget); a notification or widget opened while Quick Capture has text (banner, then opens on close); VoiceOver actions on task rows; Home's main button near the end of a shift; a setup file sent to another phone |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-08 (build 35: No date? Due today in Capture)
 
 | Suite | Result |
