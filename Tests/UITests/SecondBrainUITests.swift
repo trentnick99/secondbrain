@@ -12,11 +12,11 @@ final class SecondBrainUITests: XCTestCase {
         app.launch()
     }
 
-    private func element(containing text: String) -> XCUIElement {
+    func element(containing text: String) -> XCUIElement {
         app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
     }
 
-    private var captureField: XCUIElement {
+    var captureField: XCUIElement {
         app.descendants(matching: .any).matching(identifier: "captureTextField").firstMatch
     }
 
@@ -638,7 +638,7 @@ final class SecondBrainUITests: XCTestCase {
     }
 
     /// Taps one of the four big tools on Home.
-    private func tapTool(_ id: String) {
+    func tapTool(_ id: String) {
         let button = app.buttons["tool-\(id)"].firstMatch
         XCTAssertTrue(button.waitForExistence(timeout: 5), "\(id) tool exists")
         if !button.isHittable { app.swipeUp() }
@@ -646,7 +646,7 @@ final class SecondBrainUITests: XCTestCase {
     }
 
     /// Opens a tool from Home's More tools sheet.
-    private func openMoreTool(_ title: String) {
+    func openMoreTool(_ title: String) {
         tapTool("more")
         let row = app.buttons["moreTool-\(title)"].firstMatch
         XCTAssertTrue(scrollTo(row), "\(title) is in More tools")
@@ -656,7 +656,7 @@ final class SecondBrainUITests: XCTestCase {
 
     /// Lists only build rows as they scroll into view; swipe until the element exists.
     @discardableResult
-    private func scrollTo(_ element: XCUIElement, up: Bool = false, tries: Int = 6) -> Bool {
+    func scrollTo(_ element: XCUIElement, up: Bool = false, tries: Int = 6) -> Bool {
         if element.waitForExistence(timeout: 2) { return true }
         var count = 0
         while !element.exists && count < tries {
@@ -667,7 +667,7 @@ final class SecondBrainUITests: XCTestCase {
     }
 
     /// Hides the keyboard so rows underneath it are built.
-    private func hideKeyboard() {
+    func hideKeyboard() {
         if app.keyboards.firstMatch.exists {
             app.navigationBars.firstMatch.tap()
         }
