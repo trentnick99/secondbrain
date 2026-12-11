@@ -179,7 +179,7 @@ Weekly Review also shows this week's shout-outs and who worked without one in tw
 
 The Coach Spark watch app shows your shift's time left, how many tasks are done, and your top three. Tap one and confirm to mark it done on your iPhone. **Quick note** takes dictation, Scribble or the keyboard and saves exactly what you said to Notes on your iPhone. If the phone is out of range, the watch queues changes and sends them when it reconnects. The iPhone app does all the saving.
 
-Tap a top-three task to **Mark done** or move it to your **Next shift**. **Quick task** saves what you said to your Inbox with no date, to sort later.
+Tap a top-three task to **Mark done** or move it to your **Next shift** (not offered for safety items). **Quick task** saves what you said to your Inbox with no date, to sort later.
 
 ## Off duty (Focus filter)
 
@@ -254,7 +254,7 @@ There's no matrix to sort into. What matters on a shift is what's due, so every 
 
 - **At a glance:** each person in People, and the top of their page, shows when you last talked and your next follow-up, like "Talked 3 days ago · Follow up Friday" (red when overdue). It comes from talks you've logged; nothing extra is stored.
 - **Swipe:** in People, swipe right on someone to **Log talk** (with one-tap summaries) or left for a new **Follow-up**.
-- **Quick follow-up:** on a person's page, type what you owe them and tap **Add follow-up**. Pick a day if you like; otherwise there's no date.
+- **Quick follow-up:** on a person's page, type what you owe them and tap **Add follow-up**. Pick a day if you like (each shows its date); otherwise there's no date. It isn't logged as a talk, so it doesn't change "Talked …".
 - People search matches job titles ("TL", "Cashier"), and Team lead lists include people whose job title says TL.
 
 ## Tasks
@@ -349,7 +349,7 @@ Daily, weekdays, specific weekdays, every N days/weeks/months, and monthly on a 
 - **Privacy:** "Hide task details in notifications" replaces titles with a generic message.
 - **Permission:** explained in onboarding and requested only once. If you decline, Settings shows a link to iOS Settings.
 
-Task reminders also offer **Move to Next Shift**, which moves the task itself (due date and reminder) to your next scheduled shift and skips days off.
+Task reminders also offer **Move to Next Shift**, which moves the task itself (due date and reminder) to your next scheduled shift and skips days off. Safety items don't offer it: open them to move them.
 
 ## Widgets
 
@@ -368,7 +368,7 @@ Widgets read the same database through the App Group. They refresh after every c
 
 **Control Center:** add **Quick Capture**, **Floor Walk** and **Walk Notes** buttons from the Control Center editor. You can also put them on the Lock Screen or the Action button. Spoken captures are interpreted on-device. If anything is ambiguous, Siri saves it to your Inbox and tells you why.
 
-In the Shortcuts app, **Mark a Task Done** and **Move a Task to Next Shift** let you pick one of your open tasks, and **Add to Inbox** saves exactly what it's given with no date or person.
+In the Shortcuts app, **Mark a Task Done** and **Move a Task to Next Shift** (which leaves safety items where they are) let you pick one of your open tasks, and **Add to Inbox** saves exactly what it's given with no date or person.
 
 ## Suggestions (built-in rules, no AI)
 
@@ -377,6 +377,19 @@ Smart capture, due-today detection, follow-up detection, the daily briefing, the
 ## Calendar (optional)
 
 Turn it on in Settings › Calendar. Events then appear in the daily planner and the weekly counts, and tasks that overlap an event show a warning. **Add to Apple Calendar** on a task creates an event only when you tap it. Tasks are otherwise kept separate. If you revoke access, the app shows the status instead of failing.
+
+## Keeping what you typed
+
+- **Quick Capture** and **Import notes** can't be swiped away while they have text in them, and **Cancel** asks "Discard this capture?" (or "Discard these notes?") first. The Huddle already asked before losing shout-outs.
+- Opening a task from inside a sheet (My day and week, End My Shift, Weekly review, Capture's **Open it**) opens it right there, with **Back** to where you were, instead of closing the sheet.
+- If a notification, widget or Siri opens something while Capture, Import notes or the Huddle has unsaved text, it waits: a bar says what's waiting, and it opens when you close the sheet. **Not now** drops it.
+
+## Accessibility
+
+- **VoiceOver:** every task row has **Mark complete** and **Next shift** in its Actions (Next shift isn't offered for safety items). After a quick action you hear what happened and that Undo is available, and Undo stays up longer while VoiceOver is on. Subtask, checklist and start-of-shift checkboxes read their text and whether they're done. Capture's photo button says how many photos are added.
+- **Bigger targets:** floor walk ✓ and ! buttons, the widget's complete and next-shift buttons, checklist boxes and the Planner's day arrows are at least 44 points. The widget's buttons show a check as soon as you tap them.
+- **Text size:** the day strips and Capture's bottom bar grow with your text size; at the largest sizes Save gets a row of its own.
+- **Appearance** follows your iPhone (light or dark) unless you pick one in Settings › Display. The amber used for warnings is darker in light mode so it's easier to read.
 
 ## Share your setup
 
