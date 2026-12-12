@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-12 (build 39: names misread in schedule screenshots)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 353 / 353, adding ScreenshotNameRepairTests: a middle initial read as "8" ("Dana 8 Whitfield") and a digit inside a word ("J0nes") are put back; dates, times, "Aisle 5" and job titles are left alone; roster import repairs the same way |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 49014053678 |
+| **SecondBrainUITests** | 49 / 50 (run 49014053678). testCompletingATaskCanBeUndone didn't see the Undo toast after a swipe in this afternoon run, on all four tries; it passed in build 38's run and nothing it touches changed, so it looks time-of-day dependent. To look into |
+| Signed release + TestFlight upload | ✅ **Build 39** (run 49015376552) |
+| On-device checks still to do | Re-import the schedule screenshot whose first person went missing |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-12 (builds 37 and 38: left early, coverage goals, your own start-of-shift steps, Settings search, setup files)
 
 | Suite | Result |
