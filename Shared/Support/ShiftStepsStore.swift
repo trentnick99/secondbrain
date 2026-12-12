@@ -11,6 +11,7 @@ enum ShiftStepsStore {
     }
 
     /// Saves the list; the four built-in steps as they come are kept as "nothing saved".
+    @MainActor
     static func save(_ list: ShiftStart.StepList, defaults: UserDefaults = AppGroup.defaults) {
         let clean = list.normalized()
         if clean == .standard {
@@ -70,12 +71,14 @@ enum ShiftStartStore {
         state(from: defaults.string(forKey: SettingsKey.shiftStartDay) ?? "", now: now)
     }
 
+    @MainActor
     static func save(_ state: ShiftStart.DayState, defaults: UserDefaults = AppGroup.defaults) {
         defaults.set(JSONStorage.encode(state), forKey: SettingsKey.shiftStartDay)
         changed()
     }
 
     /// Records a step as done for this shift (a huddle shared or saved, a walk finished).
+    @MainActor
     static func mark(_ step: ShiftStart.Step, now: Date = Date(), defaults: UserDefaults = AppGroup.defaults) {
         var current = load(now: now, defaults: defaults)
         guard !current.marked.contains(step) else { return }
@@ -86,7 +89,7 @@ enum ShiftStartStore {
     /// Ticks or unticks a step (a built-in step's name or your own step's id) for this shift. A tick
     /// from a widget or the Watch carries the shift's `day`; once that shift is over it's ignored, so
     /// a late tap never ticks the next shift. Returns false when nothing changed.
-    @discardableResult
+    @MainActor @discardableResult
     static func set(_ id: String, done: Bool, day: String? = nil, now: Date = Date(),
                     defaults: UserDefaults = AppGroup.defaults) -> Bool {
         var current = load(now: now, defaults: defaults)
@@ -98,6 +101,7 @@ enum ShiftStartStore {
     }
 
     /// After the steps or today's ticks change: the widget, the Watch and Home catch up.
+    @MainActor
     static func changed() {
         WidgetCenter.shared.reloadTimelines(ofKind: widgetKind)
         DataChange.notify()
