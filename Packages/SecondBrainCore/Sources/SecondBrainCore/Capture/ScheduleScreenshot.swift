@@ -434,7 +434,7 @@ public enum ScheduleScreenshot {
     }
 
     /// The line as a name, if it is one, with letters the text reader mistook for look-alike digits put
-    /// back: "Dakota 8 Smith" (B read as 8) → "Dakota B Smith", "J0nes" → "Jones". Lines with times,
+    /// back: "Dana 8 Whitfield" (B read as 8) → "Dana B Whitfield", "J0nes" → "Jones". Lines with times,
     /// dates or numbers of two or more digits ("Mon 12/14", "Stocking 2 TA") are left alone.
     static func nameLine(_ text: String) -> String? {
         if looksLikeName(text) { return text }
@@ -475,7 +475,7 @@ public enum ScheduleScreenshot {
                 words.append(String(word))
             }
         }
-        // A name has at least two words with letters ("Dakota 8 Smith"), not one ("Aisle 5").
+        // A name has at least two words with letters ("Dana 8 Whitfield"), not one ("Aisle 5").
         guard words.filter({ $0.filter(\.isLetter).count >= 2 }).count >= 2 else { return nil }
         return words.joined(separator: " ")
     }
