@@ -46,7 +46,7 @@ extension SecondBrainUITests {
 
         // No one on the sample day is an Unloader TA.
         XCTAssertTrue(scrollTo(element(containing: "Unloader TA: 0 of 1 working"), up: true), "Heads up warns about the goal")
-        XCTAssertTrue(element(containing: "Dev Kumar").exists, "Nobody's assignment changed")
+        XCTAssertTrue(scrollTo(element(containing: "Dev Kumar")), "Nobody's assignment changed")
 
         let more = app.buttons["teamMore"].firstMatch
         more.tap()

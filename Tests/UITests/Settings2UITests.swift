@@ -27,7 +27,8 @@ extension SecondBrainUITests {
 
         let gone = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == false"), object: result)
         XCTAssertEqual(XCTWaiter().wait(for: [gone], timeout: 5), .completed, "The search closes")
-        let appearance = element(containing: "Appearance")
+        let appearance = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label BEGINSWITH %@", "Appearance")).firstMatch
         XCTAssertTrue(appearance.waitForExistence(timeout: 5), "The whole list is back")
         let onScreen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: appearance)
         XCTAssertEqual(XCTWaiter().wait(for: [onScreen], timeout: 5), .completed, "Scrolled to Appearance, far down the list")

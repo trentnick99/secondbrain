@@ -183,7 +183,7 @@ public enum SettingsSearch {
         // Not settings, but people look for them here
         SettingsSearchEntry("Apple Watch", in: notInSettings,
                             keywords: ["wrist"],
-                            place: .elsewhere("The Watch app has nothing to set up. Install it from the Watch app on your iPhone. It shows your shift and top three, with Quick note and Quick task.")),
+                            place: .elsewhere("The Watch app has nothing to set up. Install it from the Watch app on your iPhone. It shows your shift, top three, start-of-shift steps and the Planner's blocks and check-in, with Quick note and Quick task.")),
         SettingsSearchEntry("Widgets", in: notInSettings,
                             keywords: ["home screen", "lock screen", "control center", "action button"],
                             place: .elsewhere("Touch and hold your Home Screen or Lock Screen, tap Edit, then add a Coach Spark widget. Quick Capture can also go in Control Center or on the Action button.")),
@@ -197,8 +197,9 @@ public enum SettingsSearch {
                             keywords: ["season planner", "store terms", "floor walk", "more tools"],
                             place: .elsewhere("Standards, the Huddle, the Season planner, Store terms and other tools are in More tools on Home.")),
         SettingsSearchEntry("Planner teams, key tasks and templates", in: notInSettings,
-                            keywords: ["edit teams", "jobs", "key tasks by job", "day templates"],
-                            place: .elsewhere("In the Planner tab, tap More for Edit teams, Key tasks by job and Templates.")),
+                            keywords: ["edit teams", "jobs", "key tasks by job", "day templates", "coverage goals", "goals",
+                                       "minimum", "who can run what", "cross training", "cross-training"],
+                            place: .elsewhere("In the Planner tab, tap More for Edit teams, Key tasks by job, Templates, Who can run what and Coverage goals.")),
     ]
 
     /// Entries matching what was typed, best first. Every word typed has to match the start of a

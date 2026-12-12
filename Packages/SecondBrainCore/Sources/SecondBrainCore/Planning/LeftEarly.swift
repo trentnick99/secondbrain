@@ -38,6 +38,7 @@ extension TeamDayPlan {
         guard let minute else {
             guard people[index].leftAt != nil else { return false }
             people[index].leftAt = nil
+            people[index].handedOver = []   // back on the floor: what was handed over stays with whoever has it
             return true
         }
         guard !people[index].calledOff, minute < people[index].end else { return false }
@@ -51,7 +52,10 @@ extension TeamDayPlan {
     public mutating func setCalledOff(_ personID: UUID, _ on: Bool) {
         guard let index = people.firstIndex(where: { $0.id == personID }) else { return }
         people[index].calledOff = on
-        if on { people[index].leftAt = nil }
+        if on {
+            people[index].leftAt = nil
+            people[index].handedOver = []
+        }
     }
 
     /// Who could pick up someone's work: everyone working but them, leaving out anyone gone by then
@@ -66,15 +70,26 @@ extension TeamDayPlan {
         }
     }
 
-    /// For someone who left early: the unfinished pieces of theirs that someone still here after they
-    /// left has in their own assignment now (after Give, or because they had it too).
+    /// For someone who left early: the unfinished pieces of theirs that were handed to someone still here
+    /// after they left (Give on Cover the rest of their work). A piece with the same name that someone
+    /// else already had ("Pull", "Zone") is that person's own work, so it doesn't take theirs.
     public func handedOff(_ person: RosterEntry) -> [String] {
-        guard person.leftEarlyAt != nil else { return [] }
+        guard person.leftEarlyAt != nil, !person.handedOver.isEmpty else { return [] }
         let others = coverCandidates(for: person.id)
         guard !others.isEmpty else { return [] }
         return person.unfinishedParts.filter { piece in
-            others.contains { RosterEntry.contains(piece, in: $0.assignment) }
+            person.handedOver.contains { $0.lowercased() == piece.lowercased() }
+                && others.contains { RosterEntry.contains(piece, in: $0.assignment) }
         }
+    }
+
+    /// Gives a piece of someone's work to another person; if they left early, remembers it was handed over
+    /// so it leaves their check-in and close-out.
+    public mutating func handOver(_ piece: String, from personID: UUID, to otherID: UUID) {
+        _ = give(piece: piece, to: [otherID])
+        guard let index = people.firstIndex(where: { $0.id == personID }), people[index].leftEarlyAt != nil,
+              !people[index].handedOver.contains(where: { $0.lowercased() == piece.lowercased() }) else { return }
+        people[index].handedOver.append(piece)
     }
 
     /// The pieces that are still this person's to check in on and close out: their whole assignment,

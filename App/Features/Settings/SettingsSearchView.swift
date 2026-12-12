@@ -98,10 +98,14 @@ private struct SettingsSearchModifier: ViewModifier {
     private func scroll(_ proxy: ScrollViewProxy) async {
         guard let jump else { return }
         // The list comes back once the search closes; then scroll to the row.
+        // Try a few times: on a slow phone (or iOS 26's search animation) the list may not be back yet.
         try? await Task.sleep(for: .milliseconds(450))
-        guard !Task.isCancelled else { return }
-        withAnimation { proxy.scrollTo(jump.anchor, anchor: .center) }
-        highlighted = jump.anchor
+        for attempt in 0..<3 {
+            guard !Task.isCancelled else { return }
+            withAnimation { proxy.scrollTo(jump.anchor, anchor: .center) }
+            if attempt == 0 { highlighted = jump.anchor }
+            try? await Task.sleep(for: .milliseconds(350))
+        }
         try? await Task.sleep(for: .seconds(1.6))
         guard !Task.isCancelled else { return }
         withAnimation(.easeOut(duration: 0.4)) { highlighted = nil }

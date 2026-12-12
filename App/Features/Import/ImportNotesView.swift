@@ -97,7 +97,16 @@ struct ImportNotesView: View {
                 }
             }
             .confirmationDialog("Discard these notes?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Discard", role: .destructive) { speech.stop(); dismiss() }
+                Button("Discard", role: .destructive) {
+                    speech.stop()
+                    text = ""
+                    result = nil
+                    // Close once the question has gone away (iOS 26 shows it as a popover).
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .milliseconds(350))
+                        dismiss()
+                    }
+                }
                 Button("Keep editing", role: .cancel) {}
             } message: {
                 Text("Nothing has been added yet, so what you pasted or said isn't kept.")

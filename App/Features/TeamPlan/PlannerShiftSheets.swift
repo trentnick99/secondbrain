@@ -60,6 +60,7 @@ struct CoverCallOffSheet: View {
                 Label(goalNote, systemImage: "person.2.slash")
                     .font(.subheadline.weight(.semibold))
                     .foregroundStyle(Theme.warning)
+                    .accessibilityElement(children: .combine)   // read as the text, not the icon's name
                     .accessibilityIdentifier("coverGoalNote")
             } footer: {
                 Text("Below your coverage goal. Goals only warn; nobody's job changes.")

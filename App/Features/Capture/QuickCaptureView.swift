@@ -53,6 +53,18 @@ struct QuickCaptureView: View {
         }
     }
 
+    /// Clears what was typed, then closes once the question has gone away (closing while iOS 26's
+    /// popover is still on its way out can leave Capture open).
+    private func discardAndClose() {
+        speech.reset()
+        text = ""
+        pendingPhotos = []
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            if router.sheet == .capture { router.sheet = nil } else { dismiss() }
+        }
+    }
+
     /// Typed text or photos that would be lost by closing.
     private var hasUnsavedCapture: Bool {
         !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !pendingPhotos.isEmpty
@@ -104,7 +116,7 @@ struct QuickCaptureView: View {
                 }
             }
             .confirmationDialog("Discard this capture?", isPresented: $confirmDiscard, titleVisibility: .visible) {
-                Button("Discard", role: .destructive) { speech.reset(); dismiss() }
+                Button("Discard", role: .destructive) { discardAndClose() }
                 Button("Keep editing", role: .cancel) {}
             } message: {
                 Text("What you typed isn't saved.")

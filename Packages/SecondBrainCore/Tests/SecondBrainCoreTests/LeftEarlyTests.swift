@@ -190,7 +190,7 @@ final class LeftEarlyTests: XCTestCase {
         XCTAssertEqual(day.progress, DayProgress(done: 1, behind: 1, total: 4))
 
         // Keisha takes Breakdown: it's hers now, counted once, and Dana's behind mark goes with it.
-        day.give(piece: "Breakdown", to: [keisha])
+        day.handOver("Breakdown", from: dana, to: keisha)
         XCTAssertEqual(day.handedOff(day.person(dana)!), ["Breakdown"])
         XCTAssertEqual(day.trackedPieces(for: day.person(dana)!), ["Throw truck", "Bins"])
         XCTAssertEqual(day.progress, DayProgress(done: 1, behind: 0, total: 4))
@@ -204,5 +204,21 @@ final class LeftEarlyTests: XCTestCase {
         // Back on the floor: her pieces are hers again (and Keisha keeps what she was given).
         day.setLeftEarly(dana, at: nil)
         XCTAssertEqual(day.trackedPieces(for: day.person(dana)!), ["Throw truck", "Breakdown", "Bins"])
+    }
+
+    func testSomeoneElsesPieceWithTheSameNameDoesNotTakeTheirs() throws {
+        // Marcus and Tasha both have "Pull" — each their own. Marcus leaves with his Pull behind.
+        var day = TeamDayPlan(day: "2026-12-11", team: .cap2, people: [
+            person("Marcus Lee", "Process / Pull / Cleanup", job: "Stocking 2 TL", leftAt: 19 * h),
+            person("Tasha Green", "Throw truck / Pull", job: "Stocking 2 TA")
+        ])
+        let marcus = day.people[0].id, tasha = day.people[1].id
+        day.people[0].setStatus(.behind, for: "Pull")
+        XCTAssertTrue(day.handedOff(day.person(marcus)!).isEmpty, "Nothing was handed over")
+        XCTAssertEqual(day.trackedPieces(for: day.person(marcus)!), ["Process", "Pull", "Cleanup"], "His Pull is still his")
+        XCTAssertEqual(day.behindNow.map(\.piece), ["Pull"])
+        day.closeOut(finished: [marcus: ["Process"], tasha: ["Throw truck", "Pull"]], at: Date())
+        XCTAssertEqual(day.unfinished.map { "\($0.text) (\($0.person))" }, ["Pull (Marcus Lee)", "Cleanup (Marcus Lee)"],
+                       "His unfinished Pull carries over instead of vanishing")
     }
 }

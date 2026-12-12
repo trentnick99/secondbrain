@@ -189,7 +189,9 @@ struct TeamPlannerView: View {
             CoverCallOffSheet(name: draft.name, suggestions: draft.suggestions,
                               people: plan.coverCandidates(for: draft.personID),
                               leftAt: draft.leftAt, goalNote: draft.goalNote) { picks in
-                for pick in picks { plan.give(piece: pick.piece, to: [pick.personID]) }
+                // handOver remembers what was handed over by someone who left early, so only those
+                // pieces leave their close-out (someone else's own "Pull" never takes theirs).
+                for pick in picks { plan.handOver(pick.piece, from: draft.personID, to: pick.personID) }
                 save()
                 router.showToast("Covered \(picks.count) \(picks.count == 1 ? "piece" : "pieces") of \(draft.name)'s work")
             }
@@ -411,10 +413,10 @@ struct TeamPlannerView: View {
                 .buttonStyle(.plain)
                 .swipeActions(edge: .leading) {
                     // A full swipe does the first one: Back on the floor for someone who left early,
-                    // otherwise the call-off (or Back on).
+                    // otherwise the call-off (or Back on). Someone who left early came in, so no Call-off
+                    // there (it would drop what they didn't finish), and nothing changes once closed out.
                     if person.leftEarlyAt != nil {
-                        backOnTheFloorSwipe(person)
-                        callOffSwipe(person)
+                        if !plan.isClosedOut { backOnTheFloorSwipe(person) }
                     } else {
                         callOffSwipe(person)
                         leftEarlySwipe(person)
@@ -1345,6 +1347,7 @@ struct TeamPersonEditor: View {
                     Text("Takes them out of this day's blocks. Their areas come back if you turn it off. No reason is kept.")
                 }
                 leftEarlySection
+            leftEarlyReadOnly
                 canRunSection
                 Section {
                     DatePicker("Starts", selection: startBinding, displayedComponents: .hourAndMinute)
@@ -1424,7 +1427,7 @@ struct TeamPersonEditor: View {
     /// On the day going on (or to take it back): when they left, for who's still here. Never a reason.
     @ViewBuilder
     private var leftEarlySection: some View {
-        if !person.calledOff && (leftEarlyOK || person.leftAt != nil) {
+        if !person.calledOff && leftEarlyOK {
             Section {
                 Toggle("Left early", isOn: leftEarlyBinding.animation())
                     .tint(Theme.blue)
@@ -1435,6 +1438,17 @@ struct TeamPersonEditor: View {
                 }
             } footer: {
                 Text("Just the time, for who's still here. No reason is kept. After it they don't count as on the floor, and you'll be offered who can pick up what they didn't finish.")
+            }
+        }
+    }
+
+    /// On a closed-out day (or a day you can't change any more) the time just shows.
+    @ViewBuilder
+    private var leftEarlyReadOnly: some View {
+        if !person.calledOff && !leftEarlyOK, let text = person.leftText {
+            Section {
+                Label(text, systemImage: "figure.walk.departure")
+                    .foregroundStyle(.secondary)
             }
         }
     }

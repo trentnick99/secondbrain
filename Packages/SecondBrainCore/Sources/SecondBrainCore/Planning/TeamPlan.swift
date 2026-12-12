@@ -67,10 +67,13 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
     /// When they left before the end of their shift (minutes, like `start`), if they did. Only "who's
     /// still here": no reason is kept, ever. A call-off wins over it.
     public var leftAt: Int?
+    /// Pieces of theirs handed to someone still here after they left early (Cover the rest of their work).
+    /// Only these leave their check-in and close-out: someone else's own "Pull" doesn't take theirs.
+    public var handedOver: [String]
 
     public init(id: UUID = UUID(), name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil,
                 job: String = "", assignment: String = "", calledOff: Bool = false, finished: [String] = [], behind: [String] = [],
-                leftAt: Int? = nil) {
+                leftAt: Int? = nil, handedOver: [String] = []) {
         self.id = id
         self.name = name
         self.start = start
@@ -83,6 +86,7 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         self.finished = finished
         self.behind = behind
         self.leftAt = leftAt
+        self.handedOver = handedOver
     }
 
     /// When they left early, unless they're marked as called off (a call-off wins).
@@ -122,6 +126,7 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         finished = try c.decodeIfPresent([String].self, forKey: .finished) ?? []
         behind = try c.decodeIfPresent([String].self, forKey: .behind) ?? []
         leftAt = try c.decodeIfPresent(Int.self, forKey: .leftAt)
+        handedOver = try c.decodeIfPresent([String].self, forKey: .handedOver) ?? []
     }
 
     /// The assignment, or nil when there isn't one.

@@ -22,9 +22,12 @@ final class LockWindowPresenter {
     @discardableResult
     func update(_ mode: Mode, lock: AppLock, colorScheme: ColorScheme?) -> Bool {
         guard mode != .hidden else {
+            // Hand key status back to the app's own window.
+            let main = window?.windowScene?.windows.first { $0 !== window && !$0.isHidden && $0.windowLevel == .normal }
             window?.isHidden = true
             window = nil
             shownMode = .hidden
+            main?.makeKey()
             return true
         }
         guard let scene = UIApplication.shared.connectedScenes
@@ -51,7 +54,18 @@ final class LockWindowPresenter {
             window?.rootViewController = UIHostingController(rootView: content)
             shownMode = mode
         }
-        window?.isHidden = false
+        if mode == .locked {
+            // Locked: end any typing underneath (so the keyboard can't come back over the lock and type
+            // into a hidden field), keep VoiceOver on the lock, and take key status.
+            UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+            window?.rootViewController?.view.accessibilityViewIsModal = true
+            window?.makeKeyAndVisible()
+        } else {
+            // The app-switcher shield stays out of the way: pulling down Notification Center shouldn't
+            // drop the keyboard.
+            window?.rootViewController?.view.accessibilityViewIsModal = false
+            window?.isHidden = false
+        }
         return true
     }
 }

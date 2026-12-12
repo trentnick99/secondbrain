@@ -10,14 +10,25 @@ import SecondBrainCore
 final class Shift2Tests: XCTestCase {
     var container: ModelContainer!
     var context: ModelContext!
+    /// The shift windows are read from the shared settings, so each test sets its own schedule there
+    /// (2–11 PM every day) instead of depending on what the simulator or another test left behind.
+    private var savedSchedule: String?
 
     override func setUp() async throws {
         container = PersistenceController.makeInMemory()
         context = ModelContext(container)
         DataChange.handlers = []
+        savedSchedule = AppGroup.defaults.string(forKey: SettingsKey.shiftSchedule)
+        let everyDay = ShiftSchedule(shifts: Array(repeating: ShiftTime(startHour: 14, endHour: 23), count: 7))
+        AppGroup.defaults.set(ScheduleStorage.encode(everyDay), forKey: SettingsKey.shiftSchedule)
     }
 
     override func tearDown() async throws {
+        if let savedSchedule {
+            AppGroup.defaults.set(savedSchedule, forKey: SettingsKey.shiftSchedule)
+        } else {
+            AppGroup.defaults.removeObject(forKey: SettingsKey.shiftSchedule)
+        }
         context = nil
         container = nil
     }

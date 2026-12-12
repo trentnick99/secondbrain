@@ -62,7 +62,8 @@ struct SecondBrainApp: App {
                     guard PersistenceController.isUITesting else { return }
                     let args = ProcessInfo.processInfo.arguments
                     if let i = args.firstIndex(of: "-openURL"), i + 1 < args.count, let url = URL(string: args[i + 1]) {
-                        try? await Task.sleep(for: .seconds(2.5))
+                        // Long enough for a slow simulator to finish drawing Home (and any held route to clear).
+                        try? await Task.sleep(for: .seconds(4))
                         router.open(url: url)
                     }
                 }

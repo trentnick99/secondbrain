@@ -236,7 +236,7 @@ public struct DayTemplate: Codable, Hashable, Identifiable, Sendable {
             let key = JobKeyTasks.normalized(group.job)
             let people = plan.people.indices.filter { index in
                 let person = plan.people[index]
-                return !person.calledOff && person.assignmentText == nil && JobKeyTasks.normalized(person.job) == key
+                return !person.calledOff && person.leftEarlyAt == nil && person.assignmentText == nil && JobKeyTasks.normalized(person.job) == key
             }
             var waiting: [Int] = []
             for index in people {

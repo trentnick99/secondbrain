@@ -20,6 +20,11 @@ for domain in com.apple.Preferences com.apple.keyboard.preferences; do
   xcrun simctl spawn "$UDID" defaults write "$domain" DidShowGestureKeyboardIntroduction -bool true || true
 done
 xcrun simctl install "$UDID" "$APP"
+# A freshly booted simulator shows one-time system banners ("Ready for Apple Intelligence"…) for a while.
+# Launch once to let them pass, then start over so Home is captured clean.
+xcrun simctl launch "$UDID" "$BUNDLE" -uiTesting -sampleData -sampleSchedule -sampleRole >/dev/null
+sleep 45
+xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true
 xcrun simctl launch "$UDID" "$BUNDLE" -uiTesting -sampleData -sampleSchedule -sampleRole >/dev/null
 sleep 20
 
@@ -42,6 +47,9 @@ screen() {
     if ! python3 scripts/ci/screen_check.py "$OUT/01-home.png" "$OUT/$name.png"; then return; fi
     echo "  $name not ready yet (attempt $attempt)"
   done
+  # Say so instead of quietly keeping a shot of Home under the wrong name.
+  echo "::warning::$name still looked like Home after 4 tries; the screenshot may be wrong"
+  echo "- ⚠️ $name still looked like Home after 4 tries" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
 
 shot 01-home
