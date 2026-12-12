@@ -42,9 +42,10 @@ private struct SettingsAnchorModifier: ViewModifier {
     }
 
     func body(content: Content) -> some View {
+        // The id goes outermost so the list finds the row by it when scrolling.
         content
-            .id(anchor)
             .listRowBackground(background)
+            .id(anchor)
     }
 }
 
@@ -68,14 +69,13 @@ private struct SettingsSearchModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
-            // The list stays put under the results (hidden while you type), so after picking a row it
-            // can scroll there right away instead of being rebuilt from the top.
-            ZStack {
-                content
-                    .opacity(isFiltering ? 0 : 1)
-                    .accessibilityHidden(isFiltering)
+            // Results take the list's place while you type (a hidden list underneath stayed reachable
+            // with VoiceOver), and the list comes back to scroll to the row you picked.
+            Group {
                 if isFiltering {
                     SettingsSearchResults(query: query, pick: pick)
+                } else {
+                    content
                 }
             }
             .environment(\.settingsHighlight, highlighted)
