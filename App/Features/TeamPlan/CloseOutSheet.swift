@@ -2,7 +2,8 @@ import SwiftUI
 import SecondBrainCore
 
 /// End of the shift: tap what each person finished. What's left can carry to the next day's plan
-/// and, if you like, to your tasks, so it isn't lost.
+/// and, if you like, to your tasks, so it isn't lost. Someone who left early is still here with what
+/// they didn't finish; a piece someone took over is asked about once, with whoever has it now.
 struct CloseOutSheet: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("closeOutCarriesToPlan", store: AppGroup.defaults) private var carryToPlan = true
@@ -11,33 +12,50 @@ struct CloseOutSheet: View {
     let plan: TeamDayPlan
     let nextDayTitle: String
     let onSave: (_ finished: [UUID: [String]], _ carryToPlan: Bool, _ addTasks: Bool) -> Void
+    /// Who's asked about, and their pieces (worked out once).
+    private let people: [RosterEntry]
+    private let pieces: [UUID: [String]]
 
     init(plan: TeamDayPlan, nextDayTitle: String,
          onSave: @escaping (_ finished: [UUID: [String]], _ carryToPlan: Bool, _ addTasks: Bool) -> Void) {
         self.plan = plan
         self.nextDayTitle = nextDayTitle
         self.onSave = onSave
+        let people = plan.peopleToTrack
+        var pieces: [UUID: [String]] = [:]
         var marked: [UUID: Set<String>] = [:]
-        for person in plan.assigned {
+        for person in people {
+            let tracked = plan.trackedPieces(for: person)
+            pieces[person.id] = tracked
             marked[person.id] = Set(person.finishedParts.map { $0.lowercased() })
+                .intersection(tracked.map { $0.lowercased() })
         }
+        self.people = people
+        self.pieces = pieces
         _done = State(initialValue: marked)
     }
+
+    private func parts(_ person: RosterEntry) -> [String] { pieces[person.id] ?? [] }
 
     private func isDone(_ part: String, _ person: RosterEntry) -> Bool {
         done[person.id, default: []].contains(part.lowercased())
     }
 
     private var left: [(part: String, person: String)] {
-        plan.assigned.flatMap { person in
-            RosterEntry.parts(of: person.assignment).filter { !isDone($0, person) }.map { (part: $0, person: person.name) }
+        people.flatMap { person in
+            parts(person).filter { !isDone($0, person) }.map { (part: $0, person: person.name) }
         }
+    }
+
+    /// "Dana Lee · Left 7:30 PM" for someone who left early.
+    private func header(_ person: RosterEntry) -> String {
+        person.leftText.map { "\(person.name) · \($0)" } ?? person.name
     }
 
     var body: some View {
         NavigationStack {
             Form {
-                if plan.assigned.count > 1 {
+                if people.count > 1 {
                     Section {
                         Button(everyoneDone ? "Clear all" : "Everyone's all done") {
                             setEveryone(done: !everyoneDone)
@@ -47,26 +65,8 @@ struct CloseOutSheet: View {
                         Text("Then tap off anything that didn't get finished.")
                     }
                 }
-                ForEach(plan.assigned) { person in
-                    let parts = RosterEntry.parts(of: person.assignment)
-                    let allDone = parts.allSatisfy { isDone($0, person) }
-                    Section {
-                        FlowLayout(spacing: 8) {
-                            ForEach(parts, id: \.self) { part in
-                                Chip(title: isDone(part, person) ? "✓ " + part : part, isSelected: isDone(part, person)) {
-                                    toggle(part, person)
-                                }
-                                .accessibilityIdentifier("closeOutPiece-\(person.name)-\(part)")
-                            }
-                        }
-                        .padding(.vertical, 4)
-                        Button(allDone ? "Not all done" : "All done") {
-                            done[person.id] = allDone ? [] : Set(parts.map { $0.lowercased() })
-                        }
-                        .accessibilityIdentifier("closeOutAll-\(person.name)")
-                    } header: {
-                        Text(person.name)
-                    }
+                ForEach(people) { person in
+                    personSection(person)
                 }
 
                 Section {
@@ -103,8 +103,8 @@ struct CloseOutSheet: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Save") {
                         var finished: [UUID: [String]] = [:]
-                        for person in plan.assigned {
-                            finished[person.id] = RosterEntry.parts(of: person.assignment).filter { isDone($0, person) }
+                        for person in people {
+                            finished[person.id] = parts(person).filter { isDone($0, person) }
                         }
                         onSave(finished, carryToPlan, addTasks)
                         dismiss()
@@ -116,13 +116,40 @@ struct CloseOutSheet: View {
         }
     }
 
+    private func personSection(_ person: RosterEntry) -> some View {
+        let list = parts(person)
+        let allDone = list.allSatisfy { isDone($0, person) }
+        let passed = plan.handedOff(person)
+        return Section {
+            FlowLayout(spacing: 8) {
+                ForEach(list, id: \.self) { part in
+                    Chip(title: isDone(part, person) ? "✓ " + part : part, isSelected: isDone(part, person)) {
+                        toggle(part, person)
+                    }
+                    .accessibilityIdentifier("closeOutPiece-\(person.name)-\(part)")
+                }
+            }
+            .padding(.vertical, 4)
+            Button(allDone ? "Not all done" : "All done") {
+                done[person.id] = allDone ? [] : Set(list.map { $0.lowercased() })
+            }
+            .accessibilityIdentifier("closeOutAll-\(person.name)")
+        } header: {
+            Text(header(person))
+        } footer: {
+            if !passed.isEmpty {
+                Text("Taken over by someone else: " + passed.joined(separator: ", ") + ". Asked about with them.")
+            }
+        }
+    }
+
     private var everyoneDone: Bool {
-        plan.assigned.allSatisfy { person in RosterEntry.parts(of: person.assignment).allSatisfy { isDone($0, person) } }
+        people.allSatisfy { person in parts(person).allSatisfy { isDone($0, person) } }
     }
 
     private func setEveryone(done on: Bool) {
-        for person in plan.assigned {
-            done[person.id] = on ? Set(RosterEntry.parts(of: person.assignment).map { $0.lowercased() }) : []
+        for person in people {
+            done[person.id] = on ? Set(parts(person).map { $0.lowercased() }) : []
         }
     }
 

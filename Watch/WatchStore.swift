@@ -51,6 +51,16 @@ final class WatchStore: NSObject, WCSessionDelegate {
     private(set) var updated: Date?
     private(set) var blocks: [WatchBlock] = []
     private(set) var checkIn: [WatchCheckInTeam] = []
+    /// The start-of-shift steps for the shift showing now or next (see WatchShiftStart.swift).
+    private(set) var shiftStart: WatchShiftStart?
+
+    /// Ticks or unticks a start-of-shift step you tick by hand; the iPhone saves it for that shift.
+    func tickShiftStep(_ id: String) {
+        guard var start = shiftStart, let i = start.steps.firstIndex(where: { $0.id == id }), start.steps[i].hand else { return }
+        start.steps[i].done.toggle()
+        shiftStart = start
+        send(["action": "shiftStep", "id": id, "day": start.day, "status": start.steps[i].done ? "done" : "open"])
+    }
 
     /// Tapping a piece goes open → done → behind → open; the iPhone saves it.
     func cycle(team: String, person: String, piece: String) {
@@ -140,6 +150,7 @@ final class WatchStore: NSObject, WCSessionDelegate {
         total = context["total"] as? Int ?? 0
         let stamp = context["updated"] as? Double ?? 0
         updated = stamp > 0 ? Date(timeIntervalSince1970: stamp) : nil
+        shiftStart = WatchShiftStart(context["shiftStart"] as? [String: Any] ?? [:])
         checkIn = (context["checkin"] as? [[String: Any]] ?? []).compactMap { raw in
             guard let id = raw["team"] as? String, let name = raw["teamName"] as? String, let day = raw["day"] as? String else { return nil }
             let people = (raw["people"] as? [[String: Any]] ?? []).compactMap { person -> WatchCheckInTeam.Person? in

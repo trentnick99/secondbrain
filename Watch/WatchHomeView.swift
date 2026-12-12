@@ -27,6 +27,8 @@ struct WatchHomeView: View {
                     }
                 }
 
+                WatchShiftStartSection(store: store, now: now)   // start-of-shift steps, near the shift's start
+
                 // The Planner's block going on now (or next), from the iPhone. `now` ticks each minute.
                 let planner = store.planner(at: now)
                 ForEach(planner.blocks) { block in

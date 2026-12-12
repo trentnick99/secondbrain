@@ -81,7 +81,8 @@ enum SetupSharing {
         return result
     }
 
-    /// Writes the setup to a temporary file named "Coach Spark setup.json", for the share sheet.
+    /// Writes the setup to a temporary file named "Coach Spark setup.coachsetup", for the share sheet.
+    /// Its own extension means tapping it on another iPhone opens Coach Spark (see IncomingSetup.swift).
     static func writeFile(_ package: SetupPackage) throws -> URL {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("SharedSetup", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

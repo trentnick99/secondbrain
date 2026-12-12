@@ -46,6 +46,8 @@ struct SettingsView: View {
     @State private var confirmDeleteAllAgain = false
     @State private var showRecurring = false
     @State private var showShareSetup = false
+    /// A screen opened from a search result (see `SettingsSearchView.swift`).
+    @State private var searchScreen: SettingsScreen?
     @AppStorage(SettingsKey.userRole, store: AppGroup.defaults) private var roleJSON = ""
     @State private var calendarService = CalendarService.shared
 
@@ -70,6 +72,8 @@ struct SettingsView: View {
             dataSection
             aboutSection
         }
+        .settingsSearch(open: openFromSearch)
+        .navigationDestination(item: $searchScreen) { SettingsScreenView(screen: $0) }
         .navigationTitle("Settings")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
@@ -142,7 +146,9 @@ struct SettingsView: View {
             Picker("Week starts on", selection: $weekStartsOn) {
                 ForEach(1...7, id: \.self) { day in Text(Calendar.current.weekdaySymbols[day - 1]).tag(day) }
             }
+            .settingsAnchor(.weekStart)
             Toggle("Default reminder for dated items", isOn: $defaultReminderEnabled)
+                .settingsAnchor(.defaultReminder)
             if defaultReminderEnabled {
                 Toggle("At the start of that day's shift", isOn: $reminderAtShiftStart)
                 DatePicker(reminderAtShiftStart ? "On days off" : "Default reminder time",
@@ -162,6 +168,7 @@ struct SettingsView: View {
                 Spacer()
                 Text(statusText).foregroundStyle(.secondary)
             }
+            .settingsAnchor(.notificationPermission)
             switch notificationStatus {
             case .notDetermined:
                 Button("Allow Notifications") {
@@ -175,8 +182,11 @@ struct SettingsView: View {
                 EmptyView()
             }
             Toggle("Task reminders", isOn: $notifyReminders)
+                .settingsAnchor(.taskReminders)
             Toggle("Deadline alerts", isOn: $notifyDeadlines)
+                .settingsAnchor(.deadlineAlerts)
             Toggle("Still-open alerts", isOn: $notifyOverdue)
+                .settingsAnchor(.stillOpenAlerts)
             if notifyOverdue {
                 Picker("Alert after a missed deadline", selection: $overdueGrace) {
                     Text("30 minutes").tag(30)
@@ -185,12 +195,16 @@ struct SettingsView: View {
                 }
             }
             Toggle("Daily briefing at shift start", isOn: $notifyBriefing)
+                .settingsAnchor(.dailyBriefing)
             Toggle("Close-out reminder before shift end", isOn: $closeOutReminder)
+                .settingsAnchor(.closeOutReminder)
             Toggle("Mid-shift check-in reminder", isOn: $checkInReminder)
+                .settingsAnchor(.checkInReminder)
             if checkInReminder {
                 DatePicker("Check in at", selection: checkInTime, displayedComponents: .hourAndMinute)
             }
             Toggle("App icon badge", isOn: $showBadge)
+                .settingsAnchor(.appBadge)
             if notificationStatus == .authorized || notificationStatus == .provisional {
                 Button("Send a test notification") { Task { await NotificationService.shared.sendTest() } }
                 LabeledContent("Scheduled now", value: "\(pendingCount)")
@@ -216,9 +230,11 @@ struct SettingsView: View {
             })) {
                 Label("Lock with \(AppLock.shared.biometryName)", systemImage: "faceid")
             }
+            .settingsAnchor(.appLock)
             Toggle(isOn: $hidePreviews) {
                 Label("Hide task details in notifications", systemImage: "eye.slash")
             }
+            .settingsAnchor(.hidePreviews)
         } header: {
             Text("Privacy & security")
         } footer: {
@@ -270,10 +286,12 @@ struct SettingsView: View {
             Picker("Appearance", selection: $appearance) {
                 ForEach(AppearanceMode.allCases) { Text($0.title).tag($0.rawValue) }
             }
+            .settingsAnchor(.appearance)
             Toggle(isOn: $shiftLiveActivity) {
                 Label("Shift on Lock Screen", systemImage: "lock.rectangle.on.rectangle")
             }
-            ShiftStartCardToggle()
+            .settingsAnchor(.shiftLiveActivity)
+            ShiftStartCardToggle()   // two rows; their search anchors are inside it
         } header: {
             Text("Display")
         } footer: {
@@ -285,6 +303,7 @@ struct SettingsView: View {
         Section {
             Toggle("No date? Due today", isOn: $importDueToday)
                 .accessibilityIdentifier("settingsImportDueToday")
+                .settingsAnchor(.importDueToday)
         } header: {
             Text("Capture & import")
         } footer: {
@@ -295,6 +314,7 @@ struct SettingsView: View {
     private var intelligenceSection: some View {
         Section {
             Toggle("Smart suggestions", isOn: $smartSuggestions)
+                .settingsAnchor(.smartSuggestions)
         } header: {
             Text("Suggestions")
         } footer: {
@@ -320,6 +340,7 @@ struct SettingsView: View {
                     calendarEnabled = false
                 }
             }))
+            .settingsAnchor(.calendar)
             LabeledContent("Status", value: calendarService.statusText)
             if calendarService.status == .denied {
                 Button("Open iOS Settings") {
@@ -336,8 +357,11 @@ struct SettingsView: View {
     private var dataSection: some View {
         Section {
             Button { exportBackup() } label: { Label("Export backup…", systemImage: "square.and.arrow.up") }
+                .settingsAnchor(.exportBackup)
             Button { showImporter = true } label: { Label("Restore from backup…", systemImage: "square.and.arrow.down") }
+                .settingsAnchor(.restoreBackup)
             Toggle("Daily automatic backup", isOn: $autoBackup)
+                .settingsAnchor(.autoBackup)
             if autoBackup {
                 let backups = BackupService.automaticBackups()
                 LabeledContent("Saved backups", value: "\(backups.count)")
@@ -346,7 +370,9 @@ struct SettingsView: View {
             Toggle("iCloud sync", isOn: $iCloudSync)
             #endif
             Button { loadSample() } label: { Label("Add fictional sample data", systemImage: "wand.and.stars") }
+                .settingsAnchor(.sampleData)
             Button(role: .destructive) { confirmDeleteAll = true } label: { Label("Delete all data…", systemImage: "trash") }
+                .settingsAnchor(.deleteAll)
         } header: {
             Text("Data")
         } footer: {
@@ -357,8 +383,11 @@ struct SettingsView: View {
     private var aboutSection: some View {
         Section {
             LabeledContent("Version", value: (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String) ?? "1.0")
+                .settingsAnchor(.version)
             LabeledContent("Widgets data sharing", value: AppGroup.isAvailable ? "On" : "Unavailable in this build")
+                .settingsAnchor(.widgetsSharing)
             Button("Replay welcome") { AppGroup.defaults.set(false, forKey: SettingsKey.hasCompletedOnboarding) }
+                .settingsAnchor(.replayWelcome)
         } header: {
             Text("About")
         } footer: {
@@ -420,5 +449,14 @@ struct SettingsView: View {
     private func loadSample() {
         SampleData.load(into: context)
         alertMessage = "Fictional sample data added. Delete individual items any time."
+    }
+
+    /// A search result for a screen: sheets open as they do from their rows, the rest push.
+    private func openFromSearch(_ screen: SettingsScreen) {
+        switch screen {
+        case .recurringTasks: showRecurring = true
+        case .shareSetup: showShareSetup = true
+        case .role, .starterPack, .suggestedRoutines, .weatherAlerts: searchScreen = screen
+        }
     }
 }

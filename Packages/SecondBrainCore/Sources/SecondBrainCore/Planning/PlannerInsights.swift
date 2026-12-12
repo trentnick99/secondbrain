@@ -91,6 +91,8 @@ public struct CoverageWarning: Hashable, Sendable, Identifiable {
         /// From Who can run what: no one working can run a job someone on the day has, who could
         /// step in for a called-off job, and people on a job they aren't marked for.
         case noOneCanRun, canCover, notMarked
+        /// From Coverage goals: a job with fewer people working than the team's goal for the day.
+        case belowGoal
     }
 
     public let kind: Kind
@@ -99,12 +101,17 @@ public struct CoverageWarning: Hashable, Sendable, Identifiable {
 }
 
 extension TeamDayPlan {
-    /// What might be missed: no one working, an every-day key task nobody has, what Who can run what
-    /// says (only once it has something marked), people with nothing to do in a work block, more than
-    /// half the floor at lunch at once, and carried work waiting.
-    public func coverageWarnings(keyTasks: [JobKeyTasks], skills: CrossTraining = CrossTraining()) -> [CoverageWarning] {
+    /// What might be missed: no one working, a job below the team's coverage goal, an every-day key
+    /// task nobody has, what Who can run what says (only once it has something marked), people with
+    /// nothing to do in a work block, more than half the floor at lunch at once, and carried work waiting.
+    /// `minute` is now, in plan minutes: someone who left early stops counting once it's past their
+    /// time. With no time, everyone who left early has gone (the day is over).
+    public func coverageWarnings(keyTasks: [JobKeyTasks], skills: CrossTraining = CrossTraining(),
+                                 goals: [CoverageGoal] = [], at minute: Int? = nil,
+                                 calendar: Calendar = Calendar(identifier: .gregorian)) -> [CoverageWarning] {
         var warnings: [CoverageWarning] = []
         let working = self.working
+        let here = stillHere(at: minute)
 
         if working.isEmpty {
             if !people.isEmpty {
@@ -120,9 +127,16 @@ extension TeamDayPlan {
             warnings.append(.init(kind: .behind, text: "Behind: " + late.map { "\($0.piece) (\($0.person))" }.joined(separator: ", ")))
         }
 
-        // Every-day key tasks for the jobs of people working, that no assignment or area covers.
+        // Jobs below the team's coverage goal for the day, until it's closed out. Goals only warn.
+        if !isClosedOut {
+            for gap in goalShortfalls(goals, at: minute, calendar: calendar) {
+                warnings.append(.init(kind: .belowGoal, text: gap.text))
+            }
+        }
+
+        // Every-day key tasks for the jobs of people still here, that no assignment or area of theirs covers.
         var needed: [String] = []
-        for person in working {
+        for person in here {
             guard let list = JobKeyTasks.list(for: person.job, in: keyTasks) else { continue }
             for task in list.everyDay where !needed.contains(where: { $0.lowercased() == task.lowercased() }) {
                 needed.append(task)
@@ -130,9 +144,12 @@ extension TeamDayPlan {
         }
         if !needed.isEmpty {
             var covered = Set<String>()
-            for person in working { RosterEntry.parts(of: person.assignment).forEach { covered.insert($0.lowercased()) } }
+            for person in here { RosterEntry.parts(of: person.assignment).forEach { covered.insert($0.lowercased()) } }
+            let hereIDs = Set(here.map(\.id))
             for block in blocks {
-                for assignment in block.assignments { RosterEntry.parts(of: assignment.area).forEach { covered.insert($0.lowercased()) } }
+                for assignment in block.assignments where hereIDs.contains(assignment.personID) {
+                    RosterEntry.parts(of: assignment.area).forEach { covered.insert($0.lowercased()) }
+                }
             }
             let missing = needed.filter { !covered.contains($0.lowercased()) }
             if !missing.isEmpty {
@@ -140,7 +157,7 @@ extension TeamDayPlan {
             }
         }
 
-        warnings += crossTrainingWarnings(skills: skills)
+        warnings += crossTrainingWarnings(skills: skills, at: minute)
 
         // People on shift in a work block with no area and no assignment.
         for block in orderedBlocks where block.kind == .work {
@@ -155,7 +172,7 @@ extension TeamDayPlan {
         var lunchStarts = Set<Int>()
         for person in working { if let start = person.lunchStart { lunchStarts.insert(start) } }
         for minute in lunchStarts.sorted() {
-            let onShift = working.filter { $0.start <= minute && minute < $0.end }
+            let onShift = working.filter { $0.start <= minute && minute < $0.effectiveEnd }
             let atLunch = onShift.filter { ($0.lunchStart ?? .max) <= minute && minute < ($0.lunchEnd ?? .min) }
             guard onShift.count >= 3, atLunch.count * 2 > onShift.count else { continue }
             let end = atLunch.compactMap(\.lunchEnd).min() ?? minute + 60
@@ -186,9 +203,10 @@ public struct TeamDaySummary: Hashable, Sendable {
 }
 
 extension TeamDayPlan {
-    public func summary(keyTasks: [JobKeyTasks], skills: CrossTraining = CrossTraining()) -> TeamDaySummary {
+    public func summary(keyTasks: [JobKeyTasks], skills: CrossTraining = CrossTraining(),
+                        goals: [CoverageGoal] = [], at minute: Int? = nil) -> TeamDaySummary {
         TeamDaySummary(working: working.count, calledOff: calledOffPeople.count, carried: carryOver.count,
-                       warnings: coverageWarnings(keyTasks: keyTasks, skills: skills), closedOut: isClosedOut,
+                       warnings: coverageWarnings(keyTasks: keyTasks, skills: skills, goals: goals, at: minute), closedOut: isClosedOut,
                        planned: !people.isEmpty, progress: progress)
     }
 }
@@ -218,11 +236,12 @@ public struct DayProgress: Hashable, Sendable {
 }
 
 extension TeamDayPlan {
-    /// Pieces done and behind so far, for everyone working with an assignment.
+    /// Pieces done and behind so far, for everyone working with an assignment. A piece someone took
+    /// over after a person left early is counted once, with whoever has it now.
     public var progress: DayProgress {
         var done = 0, behind = 0, total = 0
         for person in assigned {
-            for part in RosterEntry.parts(of: person.assignment) {
+            for part in trackedPieces(for: person) {
                 total += 1
                 switch person.status(of: part) {
                 case .done: done += 1
@@ -264,6 +283,8 @@ public enum WeekOverview {
         public let planned: Bool
         /// Fewer than about 80% of the team's usual headcount.
         public let isShort: Bool
+        /// Jobs below the team's coverage goals that day, from the people planned (call-offs left out).
+        public var goalGaps: [GoalShortfall] = []
         public var id: String { teamID }
     }
 
@@ -274,7 +295,10 @@ public enum WeekOverview {
         public var id: String { key }
     }
 
-    public static func build(teams: [PlannerTeam], plans: [TeamDayPlan], start: Date, days: Int = 7, calendar: Calendar) -> [Day] {
+    /// With `goals`, each planned day also lists jobs below the team's coverage goals for that weekday,
+    /// so you see it before the day comes.
+    public static func build(teams: [PlannerTeam], plans: [TeamDayPlan], start: Date, days: Int = 7, calendar: Calendar,
+                             goals: CoverageGoals = CoverageGoals()) -> [Day] {
         var usual: [String: Int] = [:]
         for team in teams {
             let counts = plans.filter { $0.team == team.team && !$0.people.isEmpty }.map(\.working.count)
@@ -290,8 +314,9 @@ public enum WeekOverview {
                 let planned = !(plan?.people.isEmpty ?? true)
                 let typical = usual[team.id] ?? 0
                 let short = planned && typical >= 3 && Double(working) < Double(typical) * 0.8
+                let gaps = plan?.goalShortfalls(goals.goals(for: team.id), calendar: calendar) ?? []
                 return Cell(teamID: team.id, name: team.name, working: working, calledOff: plan?.calledOffPeople.count ?? 0,
-                            planned: planned, isShort: short)
+                            planned: planned, isShort: short, goalGaps: gaps)
             }
             return Day(key: key, date: date, cells: cells)
         }
@@ -326,15 +351,22 @@ public enum PlannerNow {
         }
     }
 
-    /// The day's blocks. With no time blocks, one block for the whole day from people's assignments.
+    /// The day's blocks. With no time blocks, one block for the whole day from people's assignments
+    /// (split where someone left early, so they drop off from then on). Someone who left early isn't
+    /// in a block that starts after they left.
     public static func blocks(name: String, plan: TeamDayPlan, calendar: Calendar) -> [Block] {
         guard let day = TeamDayPlan.date(fromKey: plan.day, calendar: calendar) else { return [] }
         func at(_ minutes: Int) -> Date { day.addingTimeInterval(TimeInterval(minutes * 60)) }
         let working = plan.working
         if plan.blocks.isEmpty {
             guard let start = working.map(\.start).min(), let end = working.map(\.end).max() else { return [] }
-            let lines = working.map { "\(shortName($0.name)): \($0.assignmentText ?? "no assignment yet")" }
-            return [Block(team: name, title: "Shift", start: at(start), end: at(end), lines: lines)]
+            let cuts = Set(working.compactMap(\.leftEarlyAt).filter { $0 > start && $0 < end }).sorted()
+            let edges = [start] + cuts + [end]
+            return zip(edges, edges.dropFirst()).map { from, to in
+                let lines = working.filter { !$0.hasLeft(by: from) }
+                    .map { "\(shortName($0.name)): \($0.assignmentText ?? "no assignment yet")" }
+                return Block(team: name, title: "Shift", start: at(from), end: at(to), lines: lines)
+            }
         }
         return plan.orderedBlocks.map { block in
             let lines: [String]
@@ -347,6 +379,7 @@ public enum PlannerNow {
                 // Lunches and breaks: whoever's lunch falls in it, or who you put in it.
                 let named = Set(block.assignments.map(\.personID))
                 let names = working.filter { person in
+                    if person.hasLeft(by: block.start) { return false }
                     if named.contains(person.id) { return true }
                     guard let start = person.lunchStart, let end = person.lunchEnd else { return false }
                     return start < block.end && block.start < end

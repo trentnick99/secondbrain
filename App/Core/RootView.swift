@@ -8,6 +8,7 @@ struct RootView: View {
     @Environment(\.scenePhase) private var scenePhase
     @AppStorage(SettingsKey.hasCompletedOnboarding, store: AppGroup.defaults) private var hasCompletedOnboarding = false
     @AppStorage(SettingsKey.appearance, store: AppGroup.defaults) private var appearance = SettingsDefault.appearance
+    @State private var lockDrawnInPlace = false
     @AppStorage(SettingsKey.appLockEnabled, store: AppGroup.defaults) private var appLockEnabled = false
 
     var body: some View {
@@ -35,20 +36,42 @@ struct RootView: View {
         .sheet(item: $router.sheet, onDismiss: { router.sheetDidDismiss() }) { sheet in
             sheetContent(sheet)
         }
-        .fullScreenCover(isPresented: Binding(get: { !hasCompletedOnboarding }, set: { hasCompletedOnboarding = !$0 })) {
+        // onDismiss: a setup file opened on first launch waits for the welcome screens, then opens.
+        .fullScreenCover(isPresented: Binding(get: { !hasCompletedOnboarding }, set: { hasCompletedOnboarding = !$0 }),
+                         onDismiss: { router.sheetDidDismiss() }) {
             OnboardingView()
+        }
+        // A setup file opened while App Lock was on waits for the unlock (IncomingSetup.swift).
+        .onChange(of: lock.isLocked) { _, locked in
+            if !locked { router.sheetDidDismiss() }
         }
         .modifier(StopRepeatingDialog())
         .overlay(alignment: .top) { StoreWarningBanner() }
         .overlay(alignment: .bottom) { ToastView(message: router.toast) }
         .undoToastHost()   // "Done: … · Undo" after completing, archiving or moving a task
+        // The lock and the app-switcher shield go in their own window above every sheet (LockWindow.swift).
+        // Drawn here only if that window couldn't be made.
         .overlay {
-            if lock.isLocked {
-                LockScreenView().transition(.opacity)
-            } else if appLockEnabled && scenePhase != .active {
-                PrivacyShield()
+            if lockDrawnInPlace {
+                if lock.isLocked {
+                    LockScreenView().transition(.opacity)
+                } else if appLockEnabled && scenePhase != .active {
+                    PrivacyShield()
+                }
             }
         }
+        .onChange(of: lockMode, initial: true) { _, mode in showLock(mode) }
+        .onChange(of: appearance) { _, _ in showLock(lockMode) }
+    }
+
+    private var lockMode: LockWindowPresenter.Mode {
+        if lock.isLocked { return .locked }
+        if appLockEnabled && scenePhase != .active { return .shield }
+        return .hidden
+    }
+
+    private func showLock(_ mode: LockWindowPresenter.Mode) {
+        lockDrawnInPlace = !LockWindowPresenter.shared.update(mode, lock: lock, colorScheme: colorScheme)
     }
 
     @ViewBuilder
@@ -75,6 +98,7 @@ struct RootView: View {
         case .floorWalk: FloorWalkView()
         case .huddle: HuddleView()
         case .timeline: ShiftTimelineView()
+        case .setupFile: IncomingSetupView()
         }
     }
 

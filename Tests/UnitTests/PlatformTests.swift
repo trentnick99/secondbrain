@@ -89,7 +89,7 @@ final class PlatformTests: XCTestCase {
         XCTAssertEqual(flagged.count, 1)
 
         let url = try SetupSharing.writeFile(package)
-        XCTAssertEqual(url.lastPathComponent, "Coach Spark setup.json")
+        XCTAssertEqual(url.lastPathComponent, "Coach Spark setup.coachsetup")
         XCTAssertEqual(try SetupPackage.read(Data(contentsOf: url)), package)
     }
 

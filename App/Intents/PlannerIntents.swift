@@ -74,9 +74,10 @@ struct PlannerPersonEntity: AppEntity {
 }
 
 struct PlannerPersonQuery: EntityStringQuery {
+    /// Working today and still there (someone marked as left early isn't offered).
     private func all() -> [PlannerPersonEntity] {
         PlannerDay.plans(on: Date()).flatMap { item in
-            item.plan.working.map { PlannerPersonEntity(id: "\(item.team.id)|\($0.id.uuidString)", name: $0.name, team: item.team.name) }
+            item.plan.stillHere().map { PlannerPersonEntity(id: "\(item.team.id)|\($0.id.uuidString)", name: $0.name, team: item.team.name) }
         }
     }
 

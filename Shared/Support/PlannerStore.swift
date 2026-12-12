@@ -140,6 +140,38 @@ enum CrossTrainingStorage {
     static func encode(_ skills: CrossTraining) -> String { JSONStorage.encode(skills) }
 }
 
+/// Coverage goals per team ("Stocking 2 TL: at least 1 every day"). Kept until you change them;
+/// backups include them and Delete all data removes them. They only warn.
+enum CoverageGoalsStore {
+    static func load(defaults: UserDefaults = AppGroup.defaults) -> CoverageGoals {
+        CoverageGoalsStorage.decode(defaults.string(forKey: SettingsKey.coverageGoals) ?? "")
+    }
+
+    static func goals(for teamID: String, defaults: UserDefaults = AppGroup.defaults) -> [CoverageGoal] {
+        load(defaults: defaults).goals(for: teamID)
+    }
+
+    static func save(_ goals: CoverageGoals, defaults: UserDefaults = AppGroup.defaults) {
+        if goals.isEmpty {
+            defaults.removeObject(forKey: SettingsKey.coverageGoals)
+        } else {
+            defaults.set(CoverageGoalsStorage.encode(goals), forKey: SettingsKey.coverageGoals)
+        }
+    }
+
+    /// Sets one team's goals, leaving the other teams' as they are.
+    static func save(_ goals: [CoverageGoal], for teamID: String, defaults: UserDefaults = AppGroup.defaults) {
+        var all = load(defaults: defaults)
+        all.setGoals(goals, for: teamID)
+        save(all, defaults: defaults)
+    }
+}
+
+enum CoverageGoalsStorage {
+    static func decode(_ json: String) -> CoverageGoals { JSONStorage.decode(CoverageGoals.self, from: json) ?? CoverageGoals() }
+    static func encode(_ goals: CoverageGoals) -> String { JSONStorage.encode(goals) }
+}
+
 /// Day templates you've saved, kept until you delete them.
 enum DayTemplatesStore {
     static func all(defaults: UserDefaults = AppGroup.defaults) -> [DayTemplate] {

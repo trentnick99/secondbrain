@@ -153,9 +153,11 @@ extension TeamDayPlan {
     /// What the board says about the day, only when it has something to go on: a job someone on the
     /// day has that no one working can run (after a call-off), who could step in when someone can,
     /// and people working a job they aren't marked for.
-    func crossTrainingWarnings(skills: CrossTraining) -> [CoverageWarning] {
+    /// "Working" here is who's still there at `minute`: someone who left early counts as out, like a call-off.
+    func crossTrainingWarnings(skills: CrossTraining, at minute: Int? = nil) -> [CoverageWarning] {
         guard !skills.isEmpty, !people.isEmpty else { return [] }
-        let working = self.working
+        let working = stillHere(at: minute)
+        let gone = goneEarly(by: minute)
         var warnings: [CoverageWarning] = []
         var nobody: [String] = []
         var seen = Set<String>()
@@ -169,9 +171,13 @@ extension TeamDayPlan {
             if able.isEmpty {
                 nobody.append(job)
             } else {
-                let out = calledOffPeople.filter { JobKeyTasks.normalized($0.job) == key }.map(\.name)
+                let off = calledOffPeople.filter { JobKeyTasks.normalized($0.job) == key }.map(\.name)
+                let left = gone.filter { JobKeyTasks.normalized($0.job) == key }.map(\.name)
+                var out: [String] = []
+                if !off.isEmpty { out.append("\(Self.andList(off)) called off") }
+                if !left.isEmpty { out.append("\(Self.andList(left)) left early") }
                 let who = able.count <= 2 ? able.map(\.name).joined(separator: " or ") : "\(able.count) people working"
-                warnings.append(.init(kind: .canCover, text: "\(job): \(Self.andList(out)) called off · \(who) can run it"))
+                warnings.append(.init(kind: .canCover, text: "\(job): \(out.joined(separator: ", ")) · \(who) can run it"))
             }
         }
         if !nobody.isEmpty {
@@ -194,12 +200,16 @@ extension TeamDayPlan {
     /// When someone calls off, who could pick up each piece of their assignment that no one working
     /// has yet: first people whose shift overlaps theirs, then people with the same job or marked as
     /// able to run it, then whoever has done the piece most lately, then whoever has the least so far.
-    /// Nothing is changed; you check the suggestions first.
+    /// When someone leaves early, the same for the pieces they didn't finish, among people still
+    /// there, looking at the rest of their shift. Nothing is changed; you check the suggestions first.
     public func coverSuggestions(for personID: UUID, skills: CrossTraining = CrossTraining(),
                                  history: [TeamDayPlan] = []) -> [CoverSuggestion] {
         guard let out = person(personID) else { return [] }
-        let candidates = working.filter { $0.id != personID }
+        let candidates = coverCandidates(for: personID)
         guard !candidates.isEmpty else { return [] }
+        // Leaving early: only what's left of their shift, and only what they didn't finish.
+        let from = out.leftEarlyAt ?? out.start
+        let pieces = out.leftEarlyAt == nil ? RosterEntry.parts(of: out.assignment) : out.unfinishedParts
         let earlier = history.filter { $0.team == team && $0.day < day }
 
         var covered = Set<String>()
@@ -220,7 +230,7 @@ extension TeamDayPlan {
             return JobKeyTasks.normalized(person.job) == JobKeyTasks.normalized(job)
         }
         func marked(_ person: RosterEntry) -> Bool { job.map { skills.canRun(person.name, job: $0) } ?? false }
-        func overlap(_ person: RosterEntry) -> Int { max(0, min(person.end, out.end) - max(person.start, out.start)) }
+        func overlap(_ person: RosterEntry) -> Int { max(0, min(person.effectiveEnd, out.end) - max(person.start, from)) }
         func timesDone(_ person: RosterEntry, _ piece: String) -> Int {
             let key = AssociateMatch.key(person.name)
             return earlier.reduce(0) { total, plan in
@@ -229,7 +239,7 @@ extension TeamDayPlan {
         }
 
         var result: [CoverSuggestion] = []
-        for piece in RosterEntry.parts(of: out.assignment) where !covered.contains(piece.lowercased()) {
+        for piece in pieces where !covered.contains(piece.lowercased()) {
             covered.insert(piece.lowercased())
             guard let best = candidates.min(by: { a, b in
                 let overlapA = overlap(a) > 0, overlapB = overlap(b) > 0

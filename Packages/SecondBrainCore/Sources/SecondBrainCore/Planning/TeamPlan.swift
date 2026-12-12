@@ -64,9 +64,13 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
     public var finished: [String]
     /// Pieces marked behind at a mid-shift check-in.
     public var behind: [String]
+    /// When they left before the end of their shift (minutes, like `start`), if they did. Only "who's
+    /// still here": no reason is kept, ever. A call-off wins over it.
+    public var leftAt: Int?
 
     public init(id: UUID = UUID(), name: String, start: Int, end: Int, lunchStart: Int? = nil, lunchEnd: Int? = nil,
-                job: String = "", assignment: String = "", calledOff: Bool = false, finished: [String] = [], behind: [String] = []) {
+                job: String = "", assignment: String = "", calledOff: Bool = false, finished: [String] = [], behind: [String] = [],
+                leftAt: Int? = nil) {
         self.id = id
         self.name = name
         self.start = start
@@ -78,7 +82,24 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         self.calledOff = calledOff
         self.finished = finished
         self.behind = behind
+        self.leftAt = leftAt
     }
+
+    /// When they left early, unless they're marked as called off (a call-off wins).
+    public var leftEarlyAt: Int? { calledOff ? nil : leftAt }
+
+    /// When they're off the floor: when they left early, otherwise the end of their shift.
+    public var effectiveEnd: Int { leftEarlyAt.map { min(end, max(start, $0)) } ?? end }
+
+    /// Gone early by this time (plan minutes). With no time, any early leave counts: the day is over.
+    public func hasLeft(by minute: Int?) -> Bool {
+        guard let left = leftEarlyAt else { return false }
+        guard let minute else { return true }
+        return minute >= left
+    }
+
+    /// "Left 7:30 PM", for someone who left early.
+    public var leftText: String? { leftEarlyAt.map { "Left " + PlanTime.text($0) } }
 
     /// The job, or nil when there isn't one.
     public var jobText: String? {
@@ -86,7 +107,7 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         return trimmed.isEmpty ? nil : trimmed
     }
 
-    /// Plans saved before jobs, assignments and call-offs still open.
+    /// Plans saved before jobs, assignments, call-offs and leaving early still open.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         id = try c.decode(UUID.self, forKey: .id)
@@ -100,6 +121,7 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         calledOff = try c.decodeIfPresent(Bool.self, forKey: .calledOff) ?? false
         finished = try c.decodeIfPresent([String].self, forKey: .finished) ?? []
         behind = try c.decodeIfPresent([String].self, forKey: .behind) ?? []
+        leftAt = try c.decodeIfPresent(Int.self, forKey: .leftAt)
     }
 
     /// The assignment, or nil when there isn't one.
@@ -187,7 +209,8 @@ public struct RosterEntry: Codable, Hashable, Identifiable, Sendable {
         return "Lunch " + PlanTime.range(lunchStart, lunchEnd)
     }
 
-    func overlaps(_ start: Int, _ end: Int) -> Bool { self.start < end && start < self.end }
+    /// On the floor for some of this time (up to when they left, if they left early).
+    func overlaps(_ start: Int, _ end: Int) -> Bool { self.start < end && start < effectiveEnd }
 
     func atLunch(for start: Int, _ end: Int) -> Bool {
         guard let lunchStart, let lunchEnd else { return false }
@@ -330,18 +353,26 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
         checkedInAt = date
     }
 
-    /// Everything marked behind, by person.
+    /// Everything marked behind, by person. A piece someone who left early handed off isn't theirs any more.
     public var behindNow: [(piece: String, person: String)] {
-        working.flatMap { person in person.behindParts.map { (piece: $0, person: person.name) } }
+        working.flatMap { person in
+            let tracked = trackedPieces(for: person)
+            return person.behindParts.filter { part in tracked.contains { $0.lowercased() == part.lowercased() } }
+                .map { (piece: $0, person: person.name) }
+        }
     }
 
     /// Opens a closed-out day again. What was marked done stays marked.
     public mutating func reopen() { closedOutAt = nil }
 
     /// The pieces nobody finished, as carry-overs for another day. Called-off people are left out.
+    /// Someone who left early keeps theirs, except pieces someone still here has taken over (those
+    /// are counted once, with the person who has them now).
     public var unfinished: [CarryOver] {
         assigned.flatMap { person in
-            person.unfinishedParts.map { CarryOver(text: $0, person: person.name, fromDay: day) }
+            let tracked = trackedPieces(for: person)
+            return person.unfinishedParts.filter { part in tracked.contains { $0.lowercased() == part.lowercased() } }
+                .map { CarryOver(text: $0, person: person.name, fromDay: day) }
         }
     }
 
@@ -546,6 +577,7 @@ public struct TeamDayPlan: Codable, Hashable, Sendable {
             lines.append("Working")
             for p in working {
                 lines.append("• \(p.name) \(p.shiftText)" + (p.lunchText.map { " (\($0.lowercased()))" } ?? "")
+                    + (p.leftText.map { " (\($0.lowercased()))" } ?? "")
                     + (p.assignmentText.map { " — \($0)" } ?? ""))
             }
             if !calledOffPeople.isEmpty {

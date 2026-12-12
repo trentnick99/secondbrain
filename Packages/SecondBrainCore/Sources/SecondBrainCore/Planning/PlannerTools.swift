@@ -24,7 +24,8 @@ extension TeamDayPlan {
     public func proposals(keyTasks: [JobKeyTasks], history: [TeamDayPlan],
                           skills: CrossTraining = CrossTraining()) -> [AssignmentProposal] {
         let earlier = history.filter { $0.team == team && $0.day < day }
-        let targets = working.filter { $0.assignmentText == nil }
+        // Not someone who left early: there's nothing left of their shift to plan.
+        let targets = working.filter { $0.assignmentText == nil && $0.leftEarlyAt == nil }
         guard !targets.isEmpty else { return [] }
         var proposals = targets.map { AssignmentProposal(personID: $0.id, name: $0.name, pieces: [], reasons: []) }
 
@@ -98,9 +99,13 @@ public struct CoverageTimeline: Hashable, Sendable {
         public let id: UUID
         public let name: String
         public let start: Int
+        /// When they're off the floor: the end of their shift, or when they left early.
         public let end: Int
         public let lunchStart: Int?
         public let lunchEnd: Int?
+        /// When they left early, if they did; their shift was meant to run to `shiftEnd`.
+        public var leftAt: Int? = nil
+        public var shiftEnd: Int? = nil
     }
 
     public struct Hour: Hashable, Sendable, Identifiable {
@@ -124,10 +129,14 @@ public struct CoverageTimeline: Hashable, Sendable {
         let last = (lastEnd + 59) / 60 * 60
         start = first
         end = max(last, first + 60)
-        rows = working.map { Row(id: $0.id, name: $0.name, start: $0.start, end: $0.end, lunchStart: $0.lunchStart, lunchEnd: $0.lunchEnd) }
+        rows = working.map {
+            Row(id: $0.id, name: $0.name, start: $0.start, end: $0.effectiveEnd, lunchStart: $0.lunchStart, lunchEnd: $0.lunchEnd,
+                leftAt: $0.leftEarlyAt, shiftEnd: $0.leftEarlyAt == nil ? nil : $0.end)
+        }
+        // Someone who left early isn't on the floor from then on.
         hours = stride(from: first, to: end, by: 60).map { minute in
             let count = working.filter { person in
-                guard person.start <= minute, minute < person.end else { return false }
+                guard person.start <= minute, minute < person.effectiveEnd else { return false }
                 if let lunch = person.lunchStart, let lunchEnd = person.lunchEnd, lunch <= minute, minute < lunchEnd { return false }
                 return true
             }.count
@@ -252,13 +261,14 @@ public struct DayTemplate: Codable, Hashable, Identifiable, Sendable {
 
 /// Answers for Siri and Shortcuts, from today's plans.
 public enum PlannerVoice {
-    /// "Who's on Zone?" — people whose assignment, or area in the block going on, matches.
+    /// "Who's on Zone?" — people whose assignment, or area in the block going on, matches. Someone who
+    /// left early isn't on anything after they left.
     public static func whoIsOn(_ query: String, teams: [(name: String, plan: TeamDayPlan)], at minute: Int? = nil) -> String {
         let wanted = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !wanted.isEmpty else { return "Which task or area?" }
         var names: [String] = []
         for team in teams {
-            for person in team.plan.working {
+            for person in team.plan.stillHere(at: minute) {
                 var doing = RosterEntry.parts(of: person.assignment)
                 if let minute {
                     for block in team.plan.blocks where block.start <= minute && minute < block.end {

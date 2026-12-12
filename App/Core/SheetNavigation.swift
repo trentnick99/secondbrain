@@ -88,6 +88,7 @@ extension Route {
         case .floorWalk: return "Floor walk"
         case .huddle: return "Huddle"
         case .timeline: return "Shift timeline"
+        case .setupFile: return "A setup file"
         }
     }
 }

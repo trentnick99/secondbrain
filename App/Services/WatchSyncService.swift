@@ -50,12 +50,13 @@ final class WatchSyncService: NSObject, WCSessionDelegate {
                 ["team": block.team, "title": block.title, "start": block.start.timeIntervalSince1970,
                  "end": block.end.timeIntervalSince1970, "lines": Array(block.lines.prefix(12))]
             }
-        // Today's teams to check in on: each person's pieces and where they stand.
+        // Today's teams to check in on: each person's pieces and where they stand (less anything
+        // someone took over after a person left early, like the check-in on the phone).
         let checkIn = PlannerDay.needingCloseOut(on: now).map { item -> [String: Any] in
             ["team": item.team.id, "teamName": item.team.name, "day": item.plan.day,
-             "people": item.plan.assigned.map { person -> [String: Any] in
+             "people": item.plan.peopleToTrack.map { person -> [String: Any] in
                  ["id": person.id.uuidString, "name": PlannerNow.shortName(person.name),
-                  "pieces": RosterEntry.parts(of: person.assignment).map { ["text": $0, "status": person.status(of: $0).rawValue] }]
+                  "pieces": item.plan.trackedPieces(for: person).map { ["text": $0, "status": person.status(of: $0).rawValue] }]
              }]
         }
         return [
@@ -66,7 +67,8 @@ final class WatchSyncService: NSObject, WCSessionDelegate {
             "end": window?.end.timeIntervalSince1970 ?? 0,
             "done": state.done,
             "total": state.total,
-            "items": top.map { ["id": $0.id.uuidString, "title": $0.title, "safety": $0.category == .safety] as [String: Any] }
+            "items": top.map { ["id": $0.id.uuidString, "title": $0.title, "safety": $0.category == .safety] as [String: Any] },
+            "shiftStart": ShiftStartStore.watchPayload(in: context, now: now)   // start-of-shift steps (WatchShiftStart)
         ]
     }
 
@@ -103,6 +105,11 @@ final class WatchSyncService: NSObject, WCSessionDelegate {
                 if task.category != .safety {
                     TaskActions.carryForward([task], to: AppSettings.nextShiftDay(), in: context, from: "Apple Watch")
                 }
+            }
+        case "shiftStep":
+            // A start-of-shift step ticked on the watch, for the shift it was showing (ignored once that shift is over).
+            if let id, let day = info["day"] as? String, let status = info["status"] as? String {
+                ShiftStartStore.set(id, done: status == "done", day: day)
             }
         default:
             break

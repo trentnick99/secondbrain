@@ -103,8 +103,8 @@ struct CopyDaySheet: View {
     }
 }
 
-/// The next seven days for each team: how many are working, call-offs, and days that look short next
-/// to the team's usual headcount. Tap a team on a day to plan it.
+/// The next seven days for each team: how many are working, call-offs, days that look short next
+/// to the team's usual headcount, and jobs below the team's coverage goals. Tap a team on a day to plan it.
 struct WeekView: View {
     @Environment(\.dismiss) private var dismiss
     let teams: [PlannerTeam]
@@ -112,7 +112,8 @@ struct WeekView: View {
     let onPick: (_ day: Date, _ teamID: String?) -> Void
 
     var body: some View {
-        let week = WeekOverview.build(teams: teams, plans: TeamPlanStore.all(), start: start, calendar: .current)
+        let goals = CoverageGoalsStore.load()
+        let week = WeekOverview.build(teams: teams, plans: TeamPlanStore.all(), start: start, calendar: .current, goals: goals)
         NavigationStack {
             List {
                 ForEach(week) { day in
@@ -122,21 +123,7 @@ struct WeekView: View {
                                 onPick(day.date, cell.teamID)
                                 dismiss()
                             } label: {
-                                HStack {
-                                    Text(cell.name).foregroundStyle(Color.primary)
-                                    Spacer()
-                                    if cell.planned {
-                                        if cell.isShort {
-                                            Text("Short").font(.caption.weight(.bold)).foregroundStyle(Theme.warning)
-                                        }
-                                        Text("\(cell.working) working" + (cell.calledOff > 0 ? " · \(cell.calledOff) off" : ""))
-                                            .font(.subheadline).monospacedDigit()
-                                            .foregroundStyle(cell.isShort ? Theme.warning : Color.secondary)
-                                    } else {
-                                        Text("Not planned yet").font(.subheadline).foregroundStyle(.tertiary)
-                                    }
-                                }
-                                .contentShape(Rectangle())
+                                cellLabel(cell)
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("week-\(day.key)-\(cell.name)")
@@ -147,13 +134,46 @@ struct WeekView: View {
                 }
                 Section {
                 } footer: {
-                    Text("Short means fewer than about 80% of the people the team usually has, from the last two weeks. Import more days from the Planner to fill this in.")
+                    Text(footerText(hasGoals: !goals.isEmpty))
                 }
             }
             .navigationTitle("Week")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+    }
+
+    private func cellLabel(_ cell: WeekOverview.Cell) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            HStack {
+                Text(cell.name).foregroundStyle(Color.primary)
+                Spacer()
+                if cell.planned {
+                    if cell.isShort {
+                        Text("Short").font(.caption.weight(.bold)).foregroundStyle(Theme.warning)
+                    }
+                    Text("\(cell.working) working" + (cell.calledOff > 0 ? " · \(cell.calledOff) off" : ""))
+                        .font(.subheadline).monospacedDigit()
+                        .foregroundStyle(cell.isShort ? Theme.warning : Color.secondary)
+                } else {
+                    Text("Not planned yet").font(.subheadline).foregroundStyle(.tertiary)
+                }
+            }
+            if !cell.goalGaps.isEmpty {
+                Label("Below goal: " + cell.goalGaps.map(\.shortText).joined(separator: ", "), systemImage: "person.2.slash")
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.warning)
+            }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func footerText(hasGoals: Bool) -> String {
+        var text = "Short means fewer than about 80% of the people the team usually has, from the last two weeks."
+        if hasGoals {
+            text += " Below goal counts the people planned in each job (call-offs left out) against More › Coverage goals."
+        }
+        return text + " Import more days from the Planner to fill this in."
     }
 }
 
@@ -169,9 +189,10 @@ struct AllTeamsView: View {
     var body: some View {
         let key = TeamDayPlan.dayKey(day, calendar: .current)
         let plans = TeamPlanStore.all()
+        let goals = CoverageGoalsStore.load()
         let rows = teams.map { team in
-            (team: team, summary: (plans.first { $0.day == key && $0.team == team.team } ?? TeamDayPlan(day: key, team: team.team))
-                .summary(keyTasks: keyTasks, skills: skills))
+            (team: team, summary: summary(for: plans.first { $0.day == key && $0.team == team.team } ?? TeamDayPlan(day: key, team: team.team),
+                                          goals: goals.goals(for: team.id)))
         }
         let working = rows.reduce(0) { $0 + $1.summary.working }
         NavigationStack {
@@ -210,6 +231,11 @@ struct AllTeamsView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
         }
+    }
+
+    /// The team's day, with who's still there now (someone who left early counts as gone once it's past their time).
+    private func summary(for plan: TeamDayPlan, goals: [CoverageGoal]) -> TeamDaySummary {
+        plan.summary(keyTasks: keyTasks, skills: skills, goals: goals, at: plan.minute(at: Date(), calendar: .current))
     }
 
     private func detail(_ summary: TeamDaySummary) -> String {
@@ -275,10 +301,12 @@ enum PlanPDF {
                     var line = "\(person.name)   \(person.shiftText)"
                     if let lunch = person.lunchText { line += " · \(lunch.lowercased())" }
                     if let job = person.jobText { line += " · \(job)" }
+                    if let left = person.leftText { line += " · \(left.lowercased())" }
                     draw(line, font: .systemFont(ofSize: 12, weight: .semibold), after: 1)
                     var doing = person.assignmentText ?? "No assignment yet"
                     if plan.isClosedOut, person.assignmentText != nil {
-                        let left = person.unfinishedParts
+                        let passed = plan.handedOff(person).map { $0.lowercased() }
+                        let left = person.unfinishedParts.filter { !passed.contains($0.lowercased()) }
                         doing += left.isEmpty ? "  ✓ all done" : "  · not finished: " + left.joined(separator: ", ")
                     }
                     draw(doing, font: .systemFont(ofSize: 12), color: .darkGray, indent: 14, after: 6)

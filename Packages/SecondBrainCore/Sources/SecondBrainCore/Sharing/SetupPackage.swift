@@ -15,7 +15,9 @@ public struct SetupPackage: Codable, Hashable, Sendable {
     public static let format = "coach-spark-setup"
     /// 1: teams, jobs, templates, routines, standards and process steps.
     public static let currentVersion = 1
-    public static let fileName = "Coach Spark setup.json"
+    /// "Coach Spark setup.coachsetup": its own extension, so tapping the file opens Coach Spark
+    /// (see `SetupFile`). Plain .json setups from earlier versions are still read.
+    public static let fileName = "\(SetupFile.displayName).\(SetupFile.fileExtension)"
 
     /// The kinds of things a setup holds, in the order they're shown.
     public enum Part: String, CaseIterable, Codable, Hashable, Sendable {

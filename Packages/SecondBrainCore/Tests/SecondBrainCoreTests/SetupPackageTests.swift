@@ -41,7 +41,7 @@ final class SetupPackageTests: XCTestCase {
         XCTAssertEqual(read.processSteps.map(\.process), CoachGuides.all.contains { $0.id == "freezer-door" } ? ["freezer-door"] : [],
                        "Unknown processes and empty steps are left out")
         XCTAssertTrue(SetupPackage.looksLikeSetup(data))
-        XCTAssertEqual(SetupPackage.fileName, "Coach Spark setup.json")
+        XCTAssertEqual(SetupPackage.fileName, "Coach Spark setup.coachsetup", "Its own extension, so tapping it opens Coach Spark")
     }
 
     func testABackupOrOtherFileIsToldApart() {

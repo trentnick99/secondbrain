@@ -39,9 +39,12 @@ struct TeamPlannerView: View {
     @State private var showingSkills = false
     @State private var givingToSeveral = false
     @State private var coverDraft: CoverDraft?
-    /// A call-off marked in the person editor: its cover sheet opens once the editor has closed.
+    /// A call-off or early leave marked in a sheet: its cover sheet opens once that sheet has closed.
     @State private var pendingCover: CoverDraft?
     @State private var removing: RosterEntry?
+    @State private var goals: CoverageGoals = CoverageGoalsStore.load()
+    @State private var showingGoals = false
+    @State private var leftEarlyDraft: LeftEarlyDraft?
 
     /// The team being planned: the one picked last time, or the first of your teams.
     private var teamInfo: PlannerTeam {
@@ -142,6 +145,9 @@ struct TeamPlannerView: View {
                     Button { showingSkills = true } label: {
                         Label("Who can run what", systemImage: "person.crop.rectangle.stack")
                     }
+                    Button { showingGoals = true } label: {
+                        Label("Coverage goals", systemImage: "person.2.badge.gearshape")
+                    }
                     if !plan.people.isEmpty {
                         Button { confirmAssociates = true } label: {
                             Label("Add to Associates", systemImage: "person.crop.circle.badge.plus")
@@ -160,6 +166,7 @@ struct TeamPlannerView: View {
             teams = PlannerTeamsStore.teams()
             keyTasks = JobKeyTasksStore.all()
             skills = CrossTrainingStore.load()
+            goals = CoverageGoalsStore.load()
             load()
             handle(router.plannerAction)
         }
@@ -172,7 +179,7 @@ struct TeamPlannerView: View {
                               history: TeamPlanStore.all().filter { $0.team == team }, keyTasks: keyTasks)
         }
         .sheet(isPresented: $givingToSeveral) {
-            GiveToSeveralSheet(people: plan.working, suggestions: severalSuggestions) { task, ids in
+            GiveToSeveralSheet(people: plan.stillHere(at: nowMinute), suggestions: severalSuggestions) { task, ids in
                 let count = plan.give(piece: task, to: ids)
                 save()
                 router.showToast("Gave \(task) to \(count) \(count == 1 ? "person" : "people")")
@@ -180,10 +187,19 @@ struct TeamPlannerView: View {
         }
         .sheet(item: $coverDraft) { draft in
             CoverCallOffSheet(name: draft.name, suggestions: draft.suggestions,
-                              people: plan.working.filter { $0.id != draft.personID }) { picks in
+                              people: plan.coverCandidates(for: draft.personID),
+                              leftAt: draft.leftAt, goalNote: draft.goalNote) { picks in
                 for pick in picks { plan.give(piece: pick.piece, to: [pick.personID]) }
                 save()
                 router.showToast("Covered \(picks.count) \(picks.count == 1 ? "piece" : "pieces") of \(draft.name)'s work")
+            }
+        }
+        .sheet(isPresented: $showingGoals, onDismiss: { goals = CoverageGoalsStore.load() }) {
+            CoverageGoalsView(teamID: teamInfo.id, teamName: teamInfo.name, jobs: goalJobChoices)
+        }
+        .sheet(item: $leftEarlyDraft, onDismiss: openPendingCover) { draft in
+            LeftEarlySheet(person: draft.person, day: day, suggested: draft.person.suggestedLeaveTime(now: nowMinute)) { minute in
+                markLeftEarly(draft.person.id, at: minute)
             }
         }
         .confirmationDialog("Remove \(removing?.name ?? "them") from \(dayTitle)?", isPresented: removingBinding,
@@ -294,10 +310,7 @@ struct TeamPlannerView: View {
         .onChange(of: importItems) { _, items in readScreenshots(items) }
         .sheet(item: $personDraft, onDismiss: {
             skills = CrossTrainingStore.load()
-            if let pending = pendingCover {
-                pendingCover = nil
-                coverDraft = pending
-            }
+            openPendingCover()
         }) { draft in
             let history = TeamPlanStore.all().filter { $0.team == team }
             TeamPersonEditor(person: draft.entry, isNew: draft.isNew, day: day,
@@ -305,15 +318,9 @@ struct TeamPlannerView: View {
                              usual: TeamDayPlan.usualPieces(for: draft.entry.name, in: history, before: dayKey),
                              lastTime: TeamDayPlan.lastAssignment(for: draft.entry.name, in: history, before: dayKey)
                                 .map { (text: $0.text, day: shortTitle($0.day)) },
-                             allJobs: CrossTraining.jobChoices(keyTasks: keyTasks, plans: history, skills: skills)) { saved in
-                let wasOff = plan.person(saved.id)?.calledOff ?? false
-                if let index = plan.people.firstIndex(where: { $0.id == saved.id }) {
-                    plan.people[index] = saved
-                } else {
-                    plan.people.append(saved)
-                }
-                save()
-                if saved.calledOff && !wasOff { pendingCover = makeCoverDraft(for: saved.id) }
+                             allJobs: CrossTraining.jobChoices(keyTasks: keyTasks, plans: history, skills: skills),
+                             leftEarlyOK: canMarkLeftEarly, nowMinute: nowMinute) { saved in
+                savePerson(saved)
             } onDelete: {
                 plan.remove(personID: draft.entry.id)
                 save()
@@ -399,18 +406,19 @@ struct TeamPlannerView: View {
         Section {
             ForEach(plan.orderedPeople) { person in
                 Button { personDraft = PersonDraft(entry: person, isNew: false) } label: {
-                    TeamPersonRow(person: person, closedOut: plan.isClosedOut)
+                    TeamPersonRow(person: person, closedOut: plan.isClosedOut, passed: plan.handedOff(person))
                 }
                 .buttonStyle(.plain)
                 .swipeActions(edge: .leading) {
-                    Button { toggleCallOff(person.id) } label: {
-                        if person.calledOff {
-                            Label("Back on", systemImage: "person.fill.checkmark")
-                        } else {
-                            Label("Call-off", systemImage: "person.fill.xmark")
-                        }
+                    // A full swipe does the first one: Back on the floor for someone who left early,
+                    // otherwise the call-off (or Back on).
+                    if person.leftEarlyAt != nil {
+                        backOnTheFloorSwipe(person)
+                        callOffSwipe(person)
+                    } else {
+                        callOffSwipe(person)
+                        leftEarlySwipe(person)
                     }
-                    .tint(person.calledOff ? Theme.success : Theme.warning)
                 }
                 .swipeActions(edge: .trailing) {
                     // Not role: .destructive, which would take the row away before you confirm.
@@ -434,8 +442,38 @@ struct TeamPlannerView: View {
         } header: {
             Text(peopleHeader)
         } footer: {
-            Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off; you'll be offered who can pick up their work.\n\nImport screenshots of \(teamInfo.name)'s daily schedule, up to 10 at once: each goes to the day in its heading (a scrolled-down one goes with the one before it). It's read on this iPhone and the pictures aren't kept. Only use a screenshot you're allowed to keep on your phone.")
+            Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off, or that someone left early; you'll be offered who can pick up their work.\n\nImport screenshots of \(teamInfo.name)'s daily schedule, up to 10 at once: each goes to the day in its heading (a scrolled-down one goes with the one before it). It's read on this iPhone and the pictures aren't kept. Only use a screenshot you're allowed to keep on your phone.")
         }
+    }
+
+    private func callOffSwipe(_ person: RosterEntry) -> some View {
+        Button { toggleCallOff(person.id) } label: {
+            if person.calledOff {
+                Label("Back on", systemImage: "person.fill.checkmark")
+            } else {
+                Label("Call-off", systemImage: "person.fill.xmark")
+            }
+        }
+        .tint(person.calledOff ? Theme.success : Theme.warning)
+    }
+
+    /// Left early, on the day going on: asks what time, then offers what they didn't finish.
+    @ViewBuilder
+    private func leftEarlySwipe(_ person: RosterEntry) -> some View {
+        if !person.calledOff && canMarkLeftEarly {
+            Button { leftEarlyDraft = LeftEarlyDraft(person: person) } label: {
+                Label("Left early", systemImage: "figure.walk.departure")
+            }
+            .tint(Theme.blue)
+        }
+    }
+
+    /// Undo for Left early.
+    private func backOnTheFloorSwipe(_ person: RosterEntry) -> some View {
+        Button { backOnTheFloor(person.id) } label: {
+            Label("Back on the floor", systemImage: "arrow.uturn.backward")
+        }
+        .tint(Theme.success)
     }
 
     private var blocksSection: some View {
@@ -484,9 +522,9 @@ struct TeamPlannerView: View {
             Section {
                 ForEach(plan.carryOver) { item in
                     Menu {
-                        if !plan.working.isEmpty {
+                        if !plan.stillHere(at: nowMinute).isEmpty {
                             Section("Give to") {
-                                ForEach(plan.working) { person in
+                                ForEach(plan.stillHere(at: nowMinute)) { person in
                                     Button(person.name) {
                                         plan.give(item.id, to: person.id)
                                         save()
@@ -523,7 +561,7 @@ struct TeamPlannerView: View {
     }
 
     /// The things you do every shift, on the screen instead of in the More menu.
-    private var showsPlanDay: Bool { plan.working.contains(where: { $0.assignmentText == nil }) }
+    private var showsPlanDay: Bool { plan.working.contains(where: { $0.assignmentText == nil && $0.leftEarlyAt == nil }) }
     private var showsCheckIn: Bool { !plan.assigned.isEmpty && !plan.isClosedOut }
     private var showsTimeline: Bool { !plan.working.isEmpty }
 
@@ -629,21 +667,15 @@ struct TeamPlannerView: View {
         plan.usualAssignments(from: TeamPlanStore.all())
     }
 
-    /// Things to look at before the shift gets going.
+    /// Things to look at before the shift gets going. Someone who left early stops counting once
+    /// their time has passed.
     @ViewBuilder
     private var headsUpSection: some View {
-        let warnings = plan.coverageWarnings(keyTasks: keyTasks, skills: skills)
+        let warnings = plan.coverageWarnings(keyTasks: keyTasks, skills: skills, goals: teamGoals, at: nowMinute, calendar: calendar)
         if !warnings.isEmpty {
             Section {
                 ForEach(warnings) { warning in
-                    if Self.isFromBoard(warning.kind) {
-                        // Tap to open Who can run what.
-                        Button { showingSkills = true } label: { warningLabel(warning) }
-                            .buttonStyle(.plain)
-                            .accessibilityHint("Opens Who can run what")
-                    } else {
-                        warningLabel(warning)
-                    }
+                    warningRow(warning)
                 }
             } header: {
                 Text("Heads up")
@@ -652,9 +684,27 @@ struct TeamPlannerView: View {
                     Text("Every-day key tasks are starred under More › Key tasks by job.")
                 } else if warnings.contains(where: { Self.isFromBoard($0.kind) }) {
                     Text("From More › Who can run what. Tap one to change it.")
+                } else if warnings.contains(where: { $0.kind == .belowGoal }) {
+                    Text("From More › Coverage goals. Goals only warn; tap one to change it.")
                 }
             }
             .accessibilityIdentifier("teamHeadsUp")
+        }
+    }
+
+    @ViewBuilder
+    private func warningRow(_ warning: CoverageWarning) -> some View {
+        if Self.isFromBoard(warning.kind) {
+            // Tap to open Who can run what.
+            Button { showingSkills = true } label: { warningLabel(warning) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Who can run what")
+        } else if warning.kind == .belowGoal {
+            Button { showingGoals = true } label: { warningLabel(warning) }
+                .buttonStyle(.plain)
+                .accessibilityHint("Opens Coverage goals")
+        } else {
+            warningLabel(warning)
         }
     }
 
@@ -681,6 +731,7 @@ struct TeamPlannerView: View {
         case .noOneCanRun: return "person.crop.circle.badge.exclamationmark"
         case .canCover: return "arrow.triangle.swap"
         case .notMarked: return "person.crop.circle.badge.questionmark"
+        case .belowGoal: return "person.2.slash"
         }
     }
 
@@ -691,10 +742,12 @@ struct TeamPlannerView: View {
         return text + ". At the end of the shift, tap what each person finished. What's left can carry to \(nextDayTitle)."
     }
 
-    /// "Working (5) · 1 called off · 4 of 11 done · 2 behind".
+    /// "Working (5) · 1 called off · 1 left early · 4 of 11 done · 2 behind".
     private var peopleHeader: String {
         var text = "Working (\(plan.working.count))"
         if !plan.calledOffPeople.isEmpty { text += " · \(plan.calledOffPeople.count) called off" }
+        let left = plan.goneEarly(by: nowMinute).count
+        if left > 0 { text += " · \(left) left early" }
         if !plan.isClosedOut, let progress = plan.progress.text { text += " · " + progress }
         return text
     }
@@ -716,12 +769,88 @@ struct TeamPlannerView: View {
         return Array(result.prefix(12))
     }
 
-    /// Who could pick up a called-off person's pieces, if they had any no one working has yet.
+    /// Who could pick up a called-off person's pieces (or what someone who left early didn't finish),
+    /// if there's any no one working has yet. Says at the top when losing them misses a coverage goal.
     private func makeCoverDraft(for personID: UUID) -> CoverDraft? {
-        guard let person = plan.person(personID), person.calledOff, person.assignmentText != nil else { return nil }
+        guard let person = plan.person(personID), person.calledOff || person.leftEarlyAt != nil,
+              person.assignmentText != nil else { return nil }
         let suggestions = plan.coverSuggestions(for: personID, skills: skills, history: TeamPlanStore.all())
         guard !suggestions.isEmpty else { return nil }
-        return CoverDraft(personID: personID, name: person.name, suggestions: suggestions)
+        return CoverDraft(personID: personID, name: person.name, suggestions: suggestions,
+                          leftAt: person.leftEarlyAt, goalNote: goalNote(for: personID))
+    }
+
+    /// "Stocking 2 TL: 0 of 1 working", when losing this person leaves their job below its goal.
+    private func goalNote(for personID: UUID) -> String? {
+        plan.goalShortfall(afterLosing: personID, goals: teamGoals, calendar: calendar)?.text
+    }
+
+    /// This team's coverage goals.
+    private var teamGoals: [CoverageGoal] { goals.goals(for: teamInfo.id) }
+
+    /// Jobs to offer for a goal: your key-task jobs, then the jobs on this team's plans.
+    private var goalJobChoices: [String] {
+        let history = TeamPlanStore.all().filter { $0.team == team && $0.day != plan.day }
+        return CrossTraining.jobChoices(keyTasks: keyTasks, plans: history + [plan], skills: CrossTraining())
+    }
+
+    /// Now, in this plan's minutes (past midnight keeps counting; a later day is far past every shift).
+    private var nowMinute: Int? { plan.minute(at: Date(), calendar: calendar) }
+
+    /// Left early is for the day going on: today, or last night's plan while its shifts are still going.
+    private var canMarkLeftEarly: Bool {
+        guard !plan.isClosedOut else { return false }
+        if calendar.isDateInToday(day) { return true }
+        guard calendar.isDateInYesterday(day), let now = nowMinute else { return false }
+        return plan.working.contains { $0.end > now }
+    }
+
+    /// Saves who left early and when, then offers their unfinished work once the sheet has closed.
+    private func markLeftEarly(_ personID: UUID, at minute: Int) {
+        guard plan.setLeftEarly(personID, at: minute), let person = plan.person(personID) else { return }
+        save()
+        pendingCover = makeCoverDraft(for: personID)
+        var message = "\(person.name) left at \(PlanTime.text(person.leftEarlyAt ?? minute))"
+        if pendingCover == nil, let note = goalNote(for: personID) { message += " · \(note)" }
+        router.showToast(message)
+    }
+
+    /// Undo for Left early. Anything you gave out from their work stays given.
+    private func backOnTheFloor(_ personID: UUID) {
+        guard plan.setLeftEarly(personID, at: nil), let person = plan.person(personID) else { return }
+        save()
+        router.showToast("\(person.name) is back on the floor")
+    }
+
+    private func openPendingCover() {
+        if let pending = pendingCover {
+            pendingCover = nil
+            coverDraft = pending
+        }
+    }
+
+    /// Saves the person editor. A new call-off or early leave offers their work to the others once the
+    /// editor has closed (or says so when there's nothing to cover but a goal is missed).
+    private func savePerson(_ saved: RosterEntry) {
+        let wasOff = plan.person(saved.id)?.calledOff ?? false
+        let leftBefore = plan.person(saved.id)?.leftEarlyAt
+        if let index = plan.people.firstIndex(where: { $0.id == saved.id }) {
+            plan.people[index] = saved
+        } else {
+            plan.people.append(saved)
+        }
+        save()
+        var what: String?
+        if saved.calledOff && !wasOff {
+            what = "called off"
+        } else if let left = saved.leftEarlyAt, left != leftBefore {
+            what = "left early"
+        }
+        guard let what else { return }
+        pendingCover = makeCoverDraft(for: saved.id)
+        if pendingCover == nil, let note = goalNote(for: saved.id) {
+            router.showToast("\(saved.name) \(what) · \(note)")
+        }
     }
 
     private var nextDay: Date { calendar.date(byAdding: .day, value: 1, to: day) ?? day }
@@ -813,13 +942,18 @@ struct TeamPlannerView: View {
         return date.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
     }
 
+    /// A call-off wins over leaving early: marking one clears the time they left.
     private func toggleCallOff(_ id: UUID) {
-        guard let index = plan.people.firstIndex(where: { $0.id == id }) else { return }
-        plan.people[index].calledOff.toggle()
+        guard let person = plan.person(id) else { return }
+        plan.setCalledOff(id, !person.calledOff)
         save()
-        let name = plan.people[index].name
-        router.showToast(plan.people[index].calledOff ? "\(name) called off" : "\(name) is back on")
-        if plan.people[index].calledOff { coverDraft = makeCoverDraft(for: id) }
+        guard !person.calledOff else {
+            router.showToast("\(person.name) is back on")
+            return
+        }
+        coverDraft = makeCoverDraft(for: id)
+        let note = coverDraft == nil ? goalNote(for: id) : nil
+        router.showToast("\(person.name) called off" + (note.map { " · \($0)" } ?? ""))
     }
 
     private func newPerson() -> RosterEntry {
@@ -913,12 +1047,22 @@ private struct BlockDraft: Identifiable {
     var id: UUID { block.id }
 }
 
-/// A call-off whose work could be picked up by others.
+/// A call-off (or someone who left early) whose work could be picked up by others.
 private struct CoverDraft: Identifiable {
     let personID: UUID
     let name: String
     let suggestions: [CoverSuggestion]
+    /// When they left early; nil for a call-off.
+    var leftAt: Int? = nil
+    /// "Stocking 2 TL: 0 of 1 working", when losing them misses a coverage goal.
+    var goalNote: String? = nil
     let id = UUID()
+}
+
+/// Someone to mark as left early: the sheet asks what time.
+private struct LeftEarlyDraft: Identifiable {
+    let person: RosterEntry
+    var id: UUID { person.id }
 }
 
 private struct ImportReview: Identifiable {
@@ -931,6 +1075,14 @@ private struct ImportReview: Identifiable {
 struct TeamPersonRow: View {
     let person: RosterEntry
     var closedOut = false
+    /// For someone who left early: pieces someone else took over (not shown as unfinished here).
+    var passed: [String] = []
+
+    /// What didn't get finished, less anything someone else took over.
+    private var notFinished: [String] {
+        let handed = passed.map { $0.lowercased() }
+        return person.unfinishedParts.filter { !handed.contains($0.lowercased()) }
+    }
 
     var body: some View {
         HStack(alignment: .firstTextBaseline) {
@@ -939,6 +1091,14 @@ struct TeamPersonRow: View {
                     .font(.body.weight(.semibold))
                     .strikethrough(person.calledOff)
                     .foregroundStyle(person.name.isEmpty || person.calledOff ? Color.secondary : Color.primary)
+                if let left = person.leftText {
+                    HStack(spacing: 4) {
+                        Image(systemName: "figure.walk.departure").accessibilityHidden(true)
+                        Text(left)
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Theme.blue)
+                }
                 if person.calledOff {
                     HStack(spacing: 4) {
                         Image(systemName: "person.fill.xmark").accessibilityHidden(true)
@@ -957,18 +1117,7 @@ struct TeamPersonRow: View {
                                 .font(.caption.weight(.semibold))
                                 .foregroundStyle(person.behindParts.isEmpty ? Theme.success : Theme.warning)
                         }
-                        if closedOut {
-                            let left = person.unfinishedParts
-                            if left.isEmpty {
-                                Label("All done", systemImage: "checkmark.circle.fill")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Theme.success)
-                            } else {
-                                Label("Not finished: " + left.joined(separator: ", "), systemImage: "arrow.turn.down.right")
-                                    .font(.caption.weight(.semibold))
-                                    .foregroundStyle(Theme.warning)
-                            }
-                        }
+                        if closedOut { closedOutLabel }
                     }
                     let details = [person.jobText, person.lunchText].compactMap { $0 }
                     if !details.isEmpty {
@@ -982,6 +1131,25 @@ struct TeamPersonRow: View {
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("teamPerson-\(person.name)")
+    }
+
+    /// After the close-out: all done, what's not finished, or (someone who left early) the rest was taken over.
+    @ViewBuilder
+    private var closedOutLabel: some View {
+        let left = notFinished
+        if left.isEmpty && !passed.isEmpty {
+            Label("The rest was taken over", systemImage: "arrow.triangle.swap")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(.secondary)
+        } else if left.isEmpty {
+            Label("All done", systemImage: "checkmark.circle.fill")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.success)
+        } else {
+            Label("Not finished: " + left.joined(separator: ", "), systemImage: "arrow.turn.down.right")
+                .font(.caption.weight(.semibold))
+                .foregroundStyle(Theme.warning)
+        }
     }
 }
 
@@ -1073,12 +1241,16 @@ struct TeamPersonEditor: View {
     let lastTime: (text: String, day: String)?
     /// Jobs to offer under Can run.
     let allJobs: [String]
+    /// Left early can be marked (the day going on), and now in the plan's minutes for its picker.
+    let leftEarlyOK: Bool
+    let nowMinute: Int?
     let onSave: (RosterEntry) -> Void
     let onDelete: () -> Void
     private let originalName: String
 
     init(person: RosterEntry, isNew: Bool, day: Date, suggestions: [String] = TeamDayPlan.commonAssignments,
          usual: [String] = [], lastTime: (text: String, day: String)? = nil, allJobs: [String] = [],
+         leftEarlyOK: Bool = false, nowMinute: Int? = nil,
          onSave: @escaping (RosterEntry) -> Void, onDelete: @escaping () -> Void) {
         _person = State(initialValue: person)
         _hasLunch = State(initialValue: person.lunchStart != nil)
@@ -1089,6 +1261,8 @@ struct TeamPersonEditor: View {
         self.usual = usual
         self.lastTime = lastTime
         self.allJobs = allJobs
+        self.leftEarlyOK = leftEarlyOK
+        self.nowMinute = nowMinute
         self.onSave = onSave
         self.onDelete = onDelete
         originalName = person.name
@@ -1170,6 +1344,7 @@ struct TeamPersonEditor: View {
                 } footer: {
                     Text("Takes them out of this day's blocks. Their areas come back if you turn it off. No reason is kept.")
                 }
+                leftEarlySection
                 canRunSection
                 Section {
                     DatePicker("Starts", selection: startBinding, displayedComponents: .hourAndMinute)
@@ -1196,6 +1371,10 @@ struct TeamPersonEditor: View {
                 // Show the marks already on the board for the name you typed, until you tap one yourself.
                 if canRunChanges.isEmpty { canRun = CrossTrainingStore.load().jobs(for: newName) }
             }
+            .onChange(of: person.calledOff) { _, on in
+                // A call-off wins over leaving early.
+                if on { person.leftAt = nil }
+            }
             .confirmationDialog("Remove \(originalName) from this day?", isPresented: $confirmRemove, titleVisibility: .visible) {
                 Button("Remove", role: .destructive) {
                     onDelete()
@@ -1217,6 +1396,8 @@ struct TeamPersonEditor: View {
                         saved.name = saved.name.trimmingCharacters(in: .whitespacesAndNewlines)
                         saved.assignment = saved.assignmentText ?? ""
                         saved.job = saved.jobText ?? ""
+                        // A call-off wins, and a time at or after the end of the shift isn't early.
+                        if saved.calledOff || (saved.leftAt ?? Int.min) >= saved.end { saved.leftAt = nil }
                         if !hasLunch {
                             saved.lunchStart = nil
                             saved.lunchEnd = nil
@@ -1237,6 +1418,40 @@ struct TeamPersonEditor: View {
     }
 
     private var defaultLunchStart: Int { person.start + (person.end - person.start) / 2 - 30 }
+
+    // MARK: Left early
+
+    /// On the day going on (or to take it back): when they left, for who's still here. Never a reason.
+    @ViewBuilder
+    private var leftEarlySection: some View {
+        if !person.calledOff && (leftEarlyOK || person.leftAt != nil) {
+            Section {
+                Toggle("Left early", isOn: leftEarlyBinding.animation())
+                    .tint(Theme.blue)
+                    .accessibilityIdentifier("teamPersonLeftEarly")
+                if person.leftAt != nil {
+                    DatePicker("Left at", selection: leftAtBinding, displayedComponents: .hourAndMinute)
+                        .accessibilityIdentifier("teamPersonLeftAt")
+                }
+            } footer: {
+                Text("Just the time, for who's still here. No reason is kept. After it they don't count as on the floor, and you'll be offered who can pick up what they didn't finish.")
+            }
+        }
+    }
+
+    private var leftEarlyBinding: Binding<Bool> {
+        Binding(get: { person.leftAt != nil }, set: { on in
+            person.leftAt = on ? person.suggestedLeaveTime(now: nowMinute) : nil
+        })
+    }
+
+    /// A clock time placed in their shift (past midnight for an overnight shift), kept before it ends.
+    private var leftAtBinding: Binding<Date> {
+        Binding(get: { PlanClock.date(person.leftAt ?? person.suggestedLeaveTime(now: nowMinute), on: day) }, set: { date in
+            let minute = PlanClock.after(person.start - 1, clock: PlanClock.clockMinutes(date))
+            person.leftAt = min(minute, max(person.start, person.end - 5))
+        })
+    }
 
     // MARK: Who can run what
 
@@ -1525,7 +1740,9 @@ struct TeamBlockEditor: View {
     private func cleaned() -> TeamBlock {
         var saved = block
         saved.title = saved.title.trimmingCharacters(in: .whitespacesAndNewlines)
-        let working = Set(people.map(\.id))
+        // People called off or gone early keep their areas, so they come back if that's undone.
+        let away = Set(plan.people.filter { $0.calledOff || $0.leftEarlyAt != nil }.map(\.id))
+        let working = Set(people.map(\.id)).union(away)
         saved.assignments = saved.assignments.compactMap { a in
             guard working.contains(a.personID) else { return nil }
             let area = a.area.trimmingCharacters(in: .whitespacesAndNewlines)

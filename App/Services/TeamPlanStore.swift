@@ -8,6 +8,7 @@ enum PlannerSync {
     @MainActor
     static func plansChanged() {
         WidgetCenter.shared.reloadTimelines(ofKind: "SecondBrainPlannerNow")
+        WidgetCenter.shared.reloadTimelines(ofKind: "SecondBrainShiftStart")   // "Plan who's on what" ticks there too
         WatchSyncService.shared.requestPush()
         NotificationService.shared.requestResync()
         SecondBrainShortcuts.updateAppShortcutParameters()   // Siri learns today's names and tasks

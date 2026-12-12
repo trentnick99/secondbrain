@@ -73,8 +73,12 @@ enum UserContent {
         case dayTemplates
         /// Who can run what: people the phone doesn't have (by name) are added; ones it has are kept.
         case crossTraining
+        /// Planner coverage goals: per team, goals the phone doesn't have (same job and days) are added.
+        case coverageGoals
         /// Shout-outs: ones the phone doesn't have (by id) are added.
         case recognitionLog
+        /// Start-of-shift steps: the phone's list is kept; your own steps it doesn't have are added while there's room.
+        case shiftStartSteps
     }
 
     /// Keys a backup carries, with how each is restored.
@@ -88,7 +92,9 @@ enum UserContent {
         SettingsKey.jobKeyTasks: .jobKeyTasks,
         SettingsKey.dayTemplates: .dayTemplates,
         SettingsKey.crossTraining: .crossTraining,
+        SettingsKey.coverageGoals: .coverageGoals,
         SettingsKey.recognitionLog: .recognitionLog,
+        SettingsKey.shiftStartSteps: .shiftStartSteps,
         SettingsKey.plannerTeams: .fillIfMissing,
         SettingsKey.checkInReminder: .fillIfMissing,
         SettingsKey.checkInReminderMinute: .fillIfMissing,
@@ -133,12 +139,12 @@ enum UserContent {
         SettingsKey.standardLists, SettingsKey.askStoreSteps, SettingsKey.customGuides, SettingsKey.customSeasonEvents,
         SettingsKey.userRole, SettingsKey.shiftSchedule, SettingsKey.shiftPlanBlocks, SettingsKey.floorWalkState,
         SettingsKey.teamPlans, SettingsKey.jobKeyTasks, SettingsKey.plannerTeams, SettingsKey.dayTemplates,
-        SettingsKey.crossTraining,
+        SettingsKey.crossTraining, SettingsKey.coverageGoals,
         SettingsKey.seasonAdded, SettingsKey.seasonHidden, SettingsKey.routinesAdded,
         SettingsKey.storeLatitude, SettingsKey.storeLongitude, SettingsKey.storeLocationName,
         SettingsKey.weatherCache, SettingsKey.weatherNotified, SettingsKey.lastShiftEndedDay,
         SettingsKey.dismissedRolePrompt, SettingsKey.offDuty, SettingsKey.externalChangeStamp,
-        SettingsKey.recognitionLog, SettingsKey.shiftStartDay
+        SettingsKey.recognitionLog, SettingsKey.shiftStartDay, SettingsKey.shiftStartSteps
     ]
 
     /// The backed-up values currently on the phone.
@@ -231,12 +237,27 @@ enum UserContent {
                 guard merged != mine else { continue }
                 defaults.set(CrossTrainingStorage.encode(merged), forKey: key)
                 changed += 1
+            case .coverageGoals:
+                guard case .string(let json) = value else { continue }
+                let mine = CoverageGoalsStorage.decode(defaults.string(forKey: key) ?? "")
+                let merged = CoverageGoals.merged(mine, with: CoverageGoalsStorage.decode(json))
+                guard merged != mine else { continue }
+                defaults.set(CoverageGoalsStorage.encode(merged), forKey: key)
+                changed += 1
             case .recognitionLog:
                 guard case .string(let json) = value else { continue }
                 let mine = RecognitionStorage.decode(defaults.string(forKey: key) ?? "")
                 let merged = Recognition.merged(mine, with: RecognitionStorage.decode(json))
                 guard merged.count != mine.count else { continue }
                 defaults.set(RecognitionStorage.encode(merged), forKey: key)
+                changed += 1
+            case .shiftStartSteps:
+                guard case .string(let json) = value else { continue }
+                let saved = defaults.string(forKey: key) ?? ""
+                let mine = saved.isEmpty ? nil : ShiftStart.StepList.decode(saved)
+                let merged = ShiftStart.StepList.merged(mine, with: ShiftStart.StepList.decode(json))
+                guard merged != (mine ?? .standard) else { continue }
+                defaults.set(merged.encoded(), forKey: key)
                 changed += 1
             }
         }

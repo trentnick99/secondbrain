@@ -28,7 +28,8 @@ struct ShareSetupView: View {
                 .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } } }
                 .onAppear { if entries.isEmpty { load() } }
                 .onChange(of: selected) { _, _ in writeFile() }
-                .fileImporter(isPresented: $showImporter, allowedContentTypes: [.json]) { read($0) }
+                // .coachsetup files, and plain .json setups saved by earlier versions.
+                .fileImporter(isPresented: $showImporter, allowedContentTypes: [.coachSetup, .json]) { read($0) }
                 .navigationDestination(item: $incoming) { setup in
                     SetupImportView(package: setup) { summary in
                         incoming = nil
@@ -87,7 +88,7 @@ struct ShareSetupView: View {
                     .foregroundStyle(.secondary)
             }
         } footer: {
-            Text("Saved as “\(SetupPackage.fileName)” to send by AirDrop, Messages, email or Files. Never included: associates or anyone's name on your plans, notes, follow-ups, call-offs, who's working, who had which assignment, task details or history. Day templates keep each job's assignment (like “Unloader TA: Unload, Zone”) without names. Anything that mentions someone on your team starts unticked; check it before you tick it.")
+            Text("Saved as “\(SetupFile.displayName)” to send by AirDrop, Messages, email or Files. They can open it straight into Coach Spark (in Messages or Mail: open it, tap Share, then Coach Spark). Never included: associates or anyone's name on your plans, notes, follow-ups, call-offs, who's working, who had which assignment, task details or history. Day templates keep each job's assignment (like “Unloader TA: Unload, Zone”) without names. Anything that mentions someone on your team starts unticked; check it before you tick it.")
         }
     }
 
@@ -100,7 +101,7 @@ struct ShareSetupView: View {
         } header: {
             Text("Add a setup")
         } footer: {
-            Text("Pick a setup file another coach sent you. You'll see what's in it and choose what to add before anything changes.")
+            Text("Pick a setup file another coach sent you. You can also open one straight from AirDrop or Files, or from Messages or Mail with Share › Coach Spark. You'll see what's in it and choose what to add before anything changes.")
         }
     }
 
@@ -122,14 +123,10 @@ struct ShareSetupView: View {
     private func read(_ result: Result<URL, Error>) {
         switch result {
         case .success(let url):
-            let scoped = url.startAccessingSecurityScopedResource()
-            defer { if scoped { url.stopAccessingSecurityScopedResource() } }
-            do {
-                incoming = try SetupPackage.read(Data(contentsOf: url))
-            } catch let error as SetupPackage.ReadError {
-                message = error.message
-            } catch {
-                message = "That file couldn't be opened: \(error.localizedDescription)"
+            // The same reading as a file tapped in Messages or Files (IncomingSetup.swift).
+            switch IncomingSetupFile.read(url, tidyInbox: false) {
+            case .setup(let setup): incoming = setup
+            case .problem(let problem): message = problem.pickedMessage
             }
         case .failure(let error):
             message = error.localizedDescription

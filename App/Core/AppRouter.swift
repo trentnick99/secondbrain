@@ -45,13 +45,15 @@ enum Route: Equatable {
     case floorWalk
     case huddle
     case timeline
+    /// A setup file opened from Messages, AirDrop, Mail or Files (`incomingSetup`).
+    case setupFile
 }
 
 /// The one sheet on screen. Exactly one can be open, so a new route replaces whatever was showing
 /// instead of two sheets fighting over the screen.
 enum ActiveSheet: Identifiable, Equatable {
     case capture, task(UUID), endShift, planner, weeklyReview, settings, storeTerms, seasonPlanner, role, routines,
-         importNotes, standards, floorWalk, huddle, timeline
+         importNotes, standards, floorWalk, huddle, timeline, setupFile
 
     var id: String {
         if case .task(let id) = self { return "task-" + id.uuidString }
@@ -86,6 +88,8 @@ final class AppRouter {
     var unsavedWork: Set<String> = []
     /// A route that came in while a sheet had unsaved work. It opens when that sheet closes.
     var heldRoute: Route?
+    /// A setup file that was opened, read and waiting to be shown (see IncomingSetup.swift).
+    var incomingSetup: IncomingSetup?
 
     func open(_ route: Route) {
         if sheet != nil && !unsavedWork.isEmpty {
@@ -136,6 +140,8 @@ final class AppRouter {
             sheet = .huddle
         case .timeline:
             sheet = .timeline
+        case .setupFile:
+            sheet = .setupFile
         }
     }
 
@@ -150,6 +156,11 @@ final class AppRouter {
     }
 
     func open(url: URL) {
+        // A setup file tapped in Messages, AirDrop, Mail or Files (IncomingSetup.swift).
+        if SetupFile.opening(url, deepLinkScheme: DeepLink.scheme) == .file {
+            openSetupFile(url)
+            return
+        }
         guard url.scheme == DeepLink.scheme else { return }
         let host = url.host ?? ""
         let parts = url.pathComponents.filter { $0 != "/" }

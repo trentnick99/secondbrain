@@ -36,9 +36,11 @@ struct SecondBrainApp: App {
             AppGroup.defaults.removeObject(forKey: SettingsKey.plannerTeams)   // teams follow the test's role
             AppGroup.defaults.removeObject(forKey: SettingsKey.teamPlans)      // each test starts from the sample day
             AppGroup.defaults.removeObject(forKey: SettingsKey.crossTraining)  // Who can run what starts empty
+            AppGroup.defaults.removeObject(forKey: SettingsKey.coverageGoals)  // no Planner coverage goals yet
             AppGroup.defaults.removeObject(forKey: SettingsKey.importDueToday) // "No date? Due today" starts off
             for key in [SettingsKey.jobKeyTasks, SettingsKey.routinesAdded] { AppGroup.defaults.removeObject(forKey: key) } // sample key tasks only; no starter pack or routines added yet
             for key in [SettingsKey.recognitionLog, SettingsKey.shiftStartDay] { AppGroup.defaults.removeObject(forKey: key) } // no shout-outs or ticked steps yet
+            AppGroup.defaults.removeObject(forKey: SettingsKey.shiftStartSteps)   // the four built-in start-of-shift steps
             // The start-of-shift card depends on the clock, so Home looks the same at any hour unless a test asks for it.
             AppGroup.defaults.set(arguments.contains("-shiftStartCard"), forKey: SettingsKey.shiftStartCard)
             if ProcessInfo.processInfo.arguments.contains("-sampleData") {

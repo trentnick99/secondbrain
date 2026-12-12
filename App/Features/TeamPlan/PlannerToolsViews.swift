@@ -2,7 +2,8 @@ import SwiftUI
 import SecondBrainCore
 
 /// Mid-shift check-in: tap each piece to mark it done (✓) or behind (!). Behind pieces show in
-/// Heads up so you can move people; the close-out starts from what's marked here.
+/// Heads up so you can move people; the close-out starts from what's marked here. Someone who left
+/// early is still listed (mark what they got done), less anything someone else took over.
 struct CheckInSheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var marks: [UUID: [String: PieceStatus]]
@@ -13,12 +14,17 @@ struct CheckInSheet: View {
         self.plan = plan
         self.onSave = onSave
         var start: [UUID: [String: PieceStatus]] = [:]
-        for person in plan.assigned {
+        for person in plan.peopleToTrack {
             var row: [String: PieceStatus] = [:]
-            for part in RosterEntry.parts(of: person.assignment) { row[part] = person.status(of: part) }
+            for part in plan.trackedPieces(for: person) { row[part] = person.status(of: part) }
             start[person.id] = row
         }
         _marks = State(initialValue: start)
+    }
+
+    /// "Dana Lee · Left 7:30 PM" for someone who left early.
+    private func header(_ person: RosterEntry) -> String {
+        person.leftText.map { "\(person.name) · \($0)" } ?? person.name
     }
 
     private func status(_ part: String, _ person: RosterEntry) -> PieceStatus {
@@ -34,10 +40,10 @@ struct CheckInSheet: View {
                 } footer: {
                     Text("Tap a piece once for done, again for behind, and again to clear it.")
                 }
-                ForEach(plan.assigned) { person in
+                ForEach(plan.peopleToTrack) { person in
                     Section {
                         FlowLayout(spacing: 8) {
-                            ForEach(RosterEntry.parts(of: person.assignment), id: \.self) { part in
+                            ForEach(plan.trackedPieces(for: person), id: \.self) { part in
                                 let current = status(part, person)
                                 Chip(title: label(part, current), isSelected: current != .open) {
                                     marks[person.id, default: [:]][part] = current.next
@@ -48,7 +54,7 @@ struct CheckInSheet: View {
                         }
                         .padding(.vertical, 4)
                     } header: {
-                        Text(person.name)
+                        Text(header(person))
                     }
                 }
             }
@@ -200,6 +206,9 @@ struct CoverageTimelineView: View {
                         HStack(spacing: 14) {
                             legend(Theme.accent, "On shift")
                             legend(Theme.warning.opacity(0.8), "Lunch")
+                            if timeline.rows.contains(where: { $0.leftAt != nil }) {
+                                legend(Color.secondary.opacity(0.3), "Left early")
+                            }
                         }
                         .font(.caption)
                     }
@@ -237,6 +246,12 @@ struct CoverageTimelineView: View {
                         let w = geo.size.width
                         ZStack(alignment: .leading) {
                             Capsule().fill(Color.secondary.opacity(0.12))
+                            // The rest of the shift of someone who left early, faded.
+                            if let shiftEnd = row.shiftEnd, shiftEnd > row.end {
+                                Capsule().fill(Color.secondary.opacity(0.3))
+                                    .frame(width: w * CGFloat(shiftEnd - row.start) / span)
+                                    .offset(x: w * CGFloat(row.start - timeline.start) / span)
+                            }
                             Capsule().fill(Theme.accent)
                                 .frame(width: w * CGFloat(row.end - row.start) / span)
                                 .offset(x: w * CGFloat(row.start - timeline.start) / span)
@@ -250,10 +265,17 @@ struct CoverageTimelineView: View {
                     .frame(height: 14)
                 }
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel("\(row.name), \(PlanTime.range(row.start, row.end))"
-                                    + (row.lunchStart.map { ", lunch at \(PlanTime.text($0))" } ?? ""))
+                .accessibilityLabel(rowLabel(row))
             }
         }
+    }
+
+    /// "Dana Lee, 2:00–11:00 PM, lunch at 6:00 PM, left at 7:30 PM".
+    private func rowLabel(_ row: CoverageTimeline.Row) -> String {
+        var text = "\(row.name), \(PlanTime.range(row.start, row.shiftEnd ?? row.end))"
+        if let lunch = row.lunchStart { text += ", lunch at \(PlanTime.text(lunch))" }
+        if let left = row.leftAt { text += ", left at \(PlanTime.text(left))" }
+        return text
     }
 
     private func counts(_ timeline: CoverageTimeline) -> some View {
