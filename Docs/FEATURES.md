@@ -124,7 +124,7 @@ Home shows only what needs you right now, so it fits on about one screen:
 
 Everything else has a home of its own: reminders and later tasks are in **Tasks › Upcoming**, your area's work in **Tasks › My area**, the week in **My day and week**, finished work in **Tasks › Completed**, and season events in the **Season planner**.
 
-- **Start your shift:** from an hour before your shift until three hours in, a card shows last shift's **Notes for tomorrow** and four steps: **Plan who's on what**, **Pick today's top 3**, **Hold the huddle** and **Walk the floor**. Steps tick themselves when the app can tell, or tick one yourself; tapping a step opens it. Hide it for today from ⋯, or turn it off in **Settings › Display**.
+- **Start your shift:** from an hour before your shift until three hours in, a card shows last shift's **Notes for tomorrow** and your start-of-shift steps. The built-in steps (**Plan who's on what**, **Pick today's top 3**, **Hold the huddle**, **Walk the floor**) tick themselves when Coach Spark can tell; tick any step yourself, and tap a built-in step to open it. **Edit steps…** (in the card's ⋯, or **Settings › Display › Start-of-shift steps**) lets you rename steps, hide ones you don't use, drag them into your order and add your own, like "Check temp logs" or "Count the registers" — up to 8, with suggestions for your area. Your own steps are ticked by hand on the card, the widget or your Watch. Hide the card for today from ⋯, or turn it off in **Settings › Display**.
 
 ## Standards
 
@@ -180,6 +180,8 @@ Weekly Review also shows this week's shout-outs and who worked without one in tw
 The Coach Spark watch app shows your shift's time left, how many tasks are done, and your top three. Tap one and confirm to mark it done on your iPhone. **Quick note** takes dictation, Scribble or the keyboard and saves exactly what you said to Notes on your iPhone. If the phone is out of range, the watch queues changes and sends them when it reconnects. The iPhone app does all the saving.
 
 Tap a top-three task to **Mark done** or move it to your **Next shift** (not offered for safety items). **Quick task** saves what you said to your Inbox with no date, to sort later.
+
+Near the start of your shift, the Watch shows **Start of shift** with your steps and how many are done. Tap a step to tick it; your iPhone saves it. It follows the card on Home.
 
 ## Off duty (Focus filter)
 
@@ -318,6 +320,10 @@ Plan who's working and who's on what, a day at a time, for each of your teams. P
 
 **Faster during the shift.** **More › Give a task to several…** gives one task to the people you tick (or Everyone). The Working header shows "4 of 11 done · 2 behind" once anything is checked in, and All teams today shows each team's count. **Close out** has **Everyone's all done** at the top; then tap off what didn't get finished. Removing someone from a day asks first. A screenshot name with a middle initial now matches the person already on the day instead of adding them twice. In the Shortcuts app, **Who Can Run a Job** answers by voice.
 
+**Left early.** Swipe right on someone on today's plan and tap **Left early**, or turn it on when you tap them, and pick the time they left (it starts at now). It's only "who's still here": no reason is kept. Their row shows "Left 7:30 PM", and after that time they don't count as on the floor in the time blocks, the timeline, Heads up, the widget, the Watch or Siri. **Cover the rest of Dana's work** offers who can pick up each piece they didn't finish, among people still there; nothing changes until you tap **Give**. Only the pieces you give away leave their close-out: anything no one took over stays theirs and carries over, even if someone else has a piece with the same name. **Back on the floor** undoes it while the day is open; after close-out the time just shows.
+
+**Coverage goals.** **More › Coverage goals** sets simple minimums per team, like "Stocking 2 TL: at least 1 every day" or "Unloader TA: at least 3 on Mon, Wed, Fri". **Heads up** says when a job is short ("Stocking 2 TL: 0 of 1 working"), not counting call-offs or people who've left. The **Week view** marks planned days below a goal before they come, and the cover sheet says when a call-off or early leave drops a job below its goal. Goals only warn: they never change anyone's assignment. They're in backups, and Delete all data removes them.
+
 ## Planning
 
 **My day and week** (Home's calendar icon, or **More tools › My day and week**) plans your own tasks; the **Planner tab** plans your teams. It used to be called the task planner.
@@ -362,6 +368,8 @@ Task reminders also offer **Move to Next Shift**, which moves the task itself (d
 
 Widgets read the same database through the App Group. They refresh after every change, at the next reminder, at midnight, or every 30 minutes, within iOS's refresh budget.
 
+- **Start of shift** (small, medium and Lock Screen) shows your start-of-shift steps and how many are done ("2 of 5 done · Next: Hold the huddle") from an hour before your shift until three hours in, and otherwise when your next shift starts. On the medium widget you can tick a step without opening the app. Tapping it opens Home.
+
 ## Siri & Shortcuts
 
 "Add a task to Coach Spark" · "Remind me in Coach Spark" · "What are my priorities in Coach Spark" · "Show my overdue tasks in Coach Spark" · "Show my follow-ups in Coach Spark" · "End my shift in Coach Spark" · "Quick capture in Coach Spark" · "Quick note in Coach Spark" · "Import notes into Coach Spark" · "Look up a store term in Coach Spark" · "What's next in Coach Spark".
@@ -390,6 +398,7 @@ Turn it on in Settings › Calendar. Events then appear in the daily planner and
 - **Bigger targets:** floor walk ✓ and ! buttons, the widget's complete and next-shift buttons, checklist boxes and the Planner's day arrows are at least 44 points. The widget's buttons show a check as soon as you tap them.
 - **Text size:** the day strips and Capture's bottom bar grow with your text size; at the largest sizes Save gets a row of its own.
 - **Appearance** follows your iPhone (light or dark) unless you pick one in Settings › Display. The amber used for warnings is darker in light mode so it's easier to read.
+- **App Lock** covers everything, open sheets included: the lock screen and the app-switcher cover sit above Capture, a task or Settings, and typing underneath stops when it locks.
 
 ## Share your setup
 
@@ -397,6 +406,12 @@ Hand your setup to another coach or team lead: **Settings › Share your setup�
 - **What's in it:** your Planner teams, key tasks by job (with the every-day ones), day templates, repeating tasks (what, how often, time and category; never their history), your own Standards lists and your store's process steps. Tick or untick anything, then **Share** sends one file, "Coach Spark setup.json", by AirDrop, Messages, email or Files.
 - **What's never in it:** associates or anyone's name from your plans, notes, follow-ups, call-offs, who's working, who had which assignment, task details and history. Day templates keep each job's assignment (like "Unloader TA: Unload, Zone") without names. Anything that mentions someone on your team starts unticked, so you check it first.
 - **Adding one:** **Add a setup from a file…** shows everything in it as new, already on your iPhone, or key tasks it would add to a job you have. Untick what you don't want, tap **Add**, then confirm. Nothing is replaced or deleted, and nothing is added twice. A setup file isn't a backup; Restore from backup tells you if you pick one by mistake.
+- **Opening one:** the file is called "Coach Spark setup". On another iPhone with Coach Spark, open it straight from AirDrop or Files; from Messages or Mail, open the attachment and tap Share › Coach Spark. It opens the same **Add a setup** preview, and nothing is added until you confirm. If you're typing in Capture, Import notes or the Huddle it waits until you close it; on a new install it waits for the welcome screens, and with App Lock on, for Face ID. A backup or any other file gets a message saying what it is. Older .json setups still work with **Add a setup from a file…**.
+
+## Settings search
+
+- Settings has a search field at the top. Type "dark", "reminder", "backup", "starter pack", "shift times" or "due today" to see just the matching settings, each with its section. Tap one and Settings scrolls to it and highlights it; screens like Your role, the Starter pack or Share your setup open straight away.
+- Things that aren't settings (the Apple Watch, widgets, Siri, Focus filters, and the Planner's teams, key tasks, Who can run what and Coverage goals) say where to find them.
 
 ## Privacy & security
 

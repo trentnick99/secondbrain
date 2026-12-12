@@ -68,11 +68,14 @@ private struct SettingsSearchModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         ScrollViewReader { proxy in
-            Group {
+            // The list stays put under the results (hidden while you type), so after picking a row it
+            // can scroll there right away instead of being rebuilt from the top.
+            ZStack {
+                content
+                    .opacity(isFiltering ? 0 : 1)
+                    .accessibilityHidden(isFiltering)
                 if isFiltering {
                     SettingsSearchResults(query: query, pick: pick)
-                } else {
-                    content
                 }
             }
             .environment(\.settingsHighlight, highlighted)
