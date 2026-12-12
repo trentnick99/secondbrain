@@ -86,7 +86,7 @@ public enum ScheduleScreenshot {
                 let after = String(line[range.matchEnd...]).trimmingCharacters(in: marks)
                 // The time can be read on one line with the job title beside it ("Stocking 1 TA 7:00am - 4:00pm").
                 let jobBeside = jobTitle(before, jobs: jobs) ?? (after.isEmpty ? nil : jobTitle(after, jobs: jobs))
-                let name = looksLikeName(before) ? cleanName(before) : pick(candidates).map(cleanName)
+                let name = nameLine(before).map(cleanName) ?? pick(candidates).map(cleanName)
                 candidates = []
                 var shift = ImportedShift(name: name ?? "", start: range.start, end: range.end, job: jobBeside ?? pendingJob)
                 pendingJob = nil
@@ -100,11 +100,11 @@ public enum ScheduleScreenshot {
                 }
                 shift.note = notes.isEmpty ? nil : notes.joined(separator: ". ")
                 shifts.append(shift)
-            } else if looksLikeName(line) && !isInitials(line) {
+            } else if let name = nameLine(line), !isInitials(name) {
                 // A job title read before this name belonged to someone above with no shift time
                 // (absent or not scheduled).
                 pendingJob = nil
-                candidates.append(line)
+                candidates.append(name)
             }
         }
         return shifts
@@ -238,13 +238,13 @@ public enum ScheduleScreenshot {
                 let after = String(line[range.matchEnd...]).trimmingCharacters(in: marks)
                 if let job = jobTitle(before, jobs: jobs) {
                     attach(job)
-                } else if looksLikeName(before), !isInitials(before) {
-                    add(before)
+                } else if let name = nameLine(before), !isInitials(name) {
+                    add(name)
                 }
                 if !after.isEmpty, let job = jobTitle(after, jobs: jobs) { attach(job) }
                 continue
             }
-            if looksLikeName(line), !isInitials(line) { add(line) }
+            if let name = nameLine(line), !isInitials(name) { add(name) }
         }
         return people
     }
@@ -431,6 +431,53 @@ public enum ScheduleScreenshot {
             text = String(text.dropLast()).trimmingCharacters(in: .whitespaces)
         }
         return text
+    }
+
+    /// The line as a name, if it is one, with letters the text reader mistook for look-alike digits put
+    /// back: "Dakota 8 Smith" (B read as 8) → "Dakota B Smith", "J0nes" → "Jones". Lines with times,
+    /// dates or numbers of two or more digits ("Mon 12/14", "Stocking 2 TA") are left alone.
+    static func nameLine(_ text: String) -> String? {
+        if looksLikeName(text) { return text }
+        guard let repaired = repairingDigits(text), looksLikeName(repaired) else { return nil }
+        return repaired
+    }
+
+    static func repairingDigits(_ text: String) -> String? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmed.rangeOfCharacter(from: .decimalDigits) != nil,
+              trimmed.range(of: #"[:/@#%&+=]|\d\d"#, options: .regularExpression) == nil else { return nil }
+        // A digit on its own is an initial; inside a word it's a letter of that word.
+        let initials: [Character: String] = ["8": "B", "0": "O", "1": "I", "5": "S", "6": "G", "2": "Z"]
+        let inWord: [Character: Character] = ["0": "o", "1": "l", "5": "s", "8": "B", "6": "G"]
+        var words: [String] = []
+        for word in trimmed.split(separator: " ", omittingEmptySubsequences: true) {
+            let core = word.trimmingCharacters(in: CharacterSet(charactersIn: ".,"))
+            if core.count == 1, let digit = core.first, digit.isNumber {
+                guard let letter = initials[digit] else { return nil }
+                words.append(word.replacingOccurrences(of: String(digit), with: letter))
+                continue
+            }
+            // Only a digit among letters ("J0nes"), never a word that's mostly digits.
+            let digits = core.filter(\.isNumber).count
+            if digits > 0 {
+                guard core.filter(\.isLetter).count >= 2, digits == 1 else { return nil }
+                var fixed = ""
+                for character in word {
+                    if character.isNumber {
+                        guard let letter = inWord[character] else { return nil }
+                        fixed.append(letter)
+                    } else {
+                        fixed.append(character)
+                    }
+                }
+                words.append(fixed)
+            } else {
+                words.append(String(word))
+            }
+        }
+        // A name has at least two words with letters ("Dakota 8 Smith"), not one ("Aisle 5").
+        guard words.filter({ $0.filter(\.isLetter).count >= 2 }).count >= 2 else { return nil }
+        return words.joined(separator: " ")
     }
 
     static func looksLikeName(_ text: String) -> Bool {

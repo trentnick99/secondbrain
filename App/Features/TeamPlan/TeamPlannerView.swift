@@ -1843,6 +1843,12 @@ struct ScheduleImportSheet: View {
     }
 
     private var chosenCount: Int { groups.reduce(0) { $0 + chosen($1).count } }
+    /// Shifts read with a time but no name (the text reader couldn't make it out); they start unticked.
+    private var namelessCount: Int {
+        groups.reduce(0) { total, group in
+            total + group.rows.filter { $0.shift.name.trimmingCharacters(in: .whitespaces).isEmpty }.count
+        }
+    }
     private var rowCount: Int { groups.reduce(0) { $0 + $1.rows.count } }
 
     var body: some View {
@@ -1859,6 +1865,16 @@ struct ScheduleImportSheet: View {
                     } footer: {
                         Text("New names go on your Associates list with their job as the role. Someone already there isn't added twice, and a role you've set isn't changed. Only names and jobs are added.")
                     }
+                    if namelessCount > 0 {
+                        Section {
+                            Label(namelessCount == 1
+                                  ? "One shift has a time but no name that could be read. Type the name in to add it."
+                                  : "\(namelessCount) shifts have a time but no name that could be read. Type the names in to add them.",
+                                  systemImage: "exclamationmark.triangle.fill")
+                                .foregroundStyle(Theme.warning)
+                                .accessibilityIdentifier("teamImportNameless")
+                        }
+                    }
                     ForEach($groups) { $group in
                     Section {
                         DatePicker("Day", selection: $group.day, displayedComponents: .date)
@@ -1873,9 +1889,16 @@ struct ScheduleImportSheet: View {
                                     }
                                     .buttonStyle(.borderless)
                                     .accessibilityLabel(row.include ? "Will be added" : "Won't be added")
-                                    TextField("Name", text: $row.shift.name)
+                                    TextField(row.shift.name.isEmpty ? "Name (couldn't be read)" : "Name", text: $row.shift.name)
                                         .textInputAutocapitalization(.words)
                                         .autocorrectionDisabled()
+                                        .onChange(of: row.shift.name) { old, new in
+                                            // Typing a name into a row that had none adds it.
+                                            if old.trimmingCharacters(in: .whitespaces).isEmpty,
+                                               !new.trimmingCharacters(in: .whitespaces).isEmpty {
+                                                row.include = true
+                                            }
+                                        }
                                 }
                                 HStack {
                                     DatePicker("Starts", selection: startBinding($row.shift), displayedComponents: .hourAndMinute)

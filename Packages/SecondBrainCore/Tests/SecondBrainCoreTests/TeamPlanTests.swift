@@ -385,3 +385,36 @@ final class TeamPlanTests: XCTestCase {
                        "No title: the area imported for; a title that says: its own area")
     }
 }
+
+/// The text reader sometimes reads a letter in a name as a look-alike digit (a "B" initial as "8").
+final class ScreenshotNameRepairTests: XCTestCase {
+    func testAMiddleInitialReadAsADigitIsStillAName() {
+        // The first person under the date heading had "B" read as "8" and came through with no name.
+        let lines = ["Stocking Day 2 Schedule", "Today", "Tomorrow", "Mon 12/14", "Tue 12/15", "Wed",
+                     "Sunday, Dec 13",
+                     "Dana 8 Whitfield", "2:00pm - 11:00pm", "Stocking 2 TA",
+                     "Marcus D Lee Jr", "2:00pm - 9:00pm", "Stocking 2 TA",
+                     "Priya Sha5h", "2:00pm - 11:00pm", "Stocking 2 TA",
+                     "Luis Ortega", "Not scheduled", "Replen ta 1"]
+        let shifts = ScheduleScreenshot.parse(lines: lines, team: .cap2)
+        XCTAssertEqual(shifts.map(\.name), ["Dana B Whitfield", "Marcus D Lee Jr", "Priya Shash"])
+        XCTAssertTrue(shifts.allSatisfy { $0.note == nil }, "Nobody is left without a name")
+        XCTAssertEqual(shifts.first?.job, "Stocking 2 TA")
+    }
+
+    func testNumbersThatArentNamesStayOut() {
+        XCTAssertNil(ScheduleScreenshot.nameLine("Mon 12/14"))
+        XCTAssertNil(ScheduleScreenshot.nameLine("Aisle 5"), "One word with a number isn't a name")
+        XCTAssertNil(ScheduleScreenshot.nameLine("Sunday, Dec 13"))
+        XCTAssertNil(ScheduleScreenshot.nameLine("Team 2 Lead 4"))
+        XCTAssertNil(ScheduleScreenshot.nameLine("8:58"))
+        XCTAssertEqual(ScheduleScreenshot.nameLine("Dana 8 Whitfield"), "Dana B Whitfield")
+        XCTAssertEqual(ScheduleScreenshot.nameLine("Keisha J0nes"), "Keisha Jones")
+        XCTAssertEqual(ScheduleScreenshot.nameLine("Dana B Whitfield"), "Dana B Whitfield", "A real name is untouched")
+    }
+
+    func testRosterImportRepairsTheSameWay() {
+        let people = ScheduleScreenshot.people(lines: ["Dana 8 Whitfield", "Stocking 2 TA"], jobs: [])
+        XCTAssertEqual(people.map(\.name), ["Dana B Whitfield"])
+    }
+}

@@ -324,6 +324,8 @@ Plan who's working and who's on what, a day at a time, for each of your teams. P
 
 **Coverage goals.** **More › Coverage goals** sets simple minimums per team, like "Stocking 2 TL: at least 1 every day" or "Unloader TA: at least 3 on Mon, Wed, Fri". **Heads up** says when a job is short ("Stocking 2 TL: 0 of 1 working"), not counting call-offs or people who've left. The **Week view** marks planned days below a goal before they come, and the cover sheet says when a call-off or early leave drops a job below its goal. Goals only warn: they never change anyone's assignment. They're in backups, and Delete all data removes them.
 
+**Names the screenshot reader misreads.** A letter read as a look-alike digit ("Dana 8 Whitfield" for Dana B Whitfield, "J0nes" for Jones) is put back, so that person isn't left without a name. If a shift still comes through with a time but no name, the import review says so at the top, the row says "Name (couldn't be read)", and typing the name in ticks it to be added.
+
 ## Planning
 
 **My day and week** (Home's calendar icon, or **More tools › My day and week**) plans your own tasks; the **Planner tab** plans your teams. It used to be called the task planner.
