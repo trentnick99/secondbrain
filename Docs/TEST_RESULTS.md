@@ -1,5 +1,16 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-12 (builds 37 and 38: left early, coverage goals, your own start-of-shift steps, Settings search, setup files)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 350 / 350 (was 316): left early and cover, hand-overs (someone else's same-named piece never takes theirs), coverage goals, start-of-shift step lists and suggestions, Settings search index (every entry points at a real row), setup file opening |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 48954740155, adding Planner2Tests, Shift2Tests (fixed schedule), Settings2Tests |
+| **SecondBrainUITests** | ✅ 50 / 50 on the first try (run 48954740155, Apple silicon), adding left early with cover and Back on the floor, coverage goals in Heads up and the week, Edit steps, Settings search jumping to Appearance and opening screens, and Discard closing Capture. Where the list lands after a search jump is marked as checked on a device |
+| Code review | An independent agent reviewed the round: 7 findings, all fixed (left-early pieces lost when someone else had the same piece name; lock window not taking the keyboard and VoiceOver; Back on the floor and Call-off on closed or left-early rows; templates giving work to people who left; Settings search notes; start-of-shift tests depending on the simulator's schedule). The lead also moved App Lock and the app-switcher cover into their own window above sheets |
+| Signed release + TestFlight upload | ✅ **Build 37** (run 48950606759) and ✅ **Build 38** (run 48955665269). Build 38 puts Settings search results back in place of the list, because the layered list in 37 could still be reached with VoiceOver while searching |
+| On-device checks still to do | Open a setup file from AirDrop and from Files; the start-of-shift widget's tick and the Watch section; App Lock with a sheet open (lock covers it; keyboard doesn't come back); Settings search jump to a far row |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-11 (build 36: five-area pass, SwiftUI review fixes, code review fixes)
 
 | Suite | Result |
