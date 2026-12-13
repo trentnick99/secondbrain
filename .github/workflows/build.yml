@@ -16,6 +16,10 @@ on:
         description: "Run the SwiftData integration tests"
         type: boolean
         default: true
+      ui_only:
+        description: "Run only these UI tests (comma-separated test names; empty = all)"
+        type: string
+        default: ""
       runner:
         description: "Cloud Mac type (Intel is used by default because Apple-silicon capacity is often queued)"
         type: choice
@@ -88,12 +92,23 @@ jobs:
         if: github.event_name == 'workflow_dispatch' && inputs.ui_tests
         continue-on-error: true
         timeout-minutes: 90
+        env:
+          UI_ONLY: ${{ inputs.ui_only }}
         run: |
+          ONLY=(-only-testing:SecondBrainUITests)
+          if [ -n "$UI_ONLY" ]; then
+            ONLY=()
+            IFS=',' read -ra NAMES <<< "$UI_ONLY"
+            for n in "${NAMES[@]}"; do
+              n="$(echo "$n" | tr -cd 'A-Za-z0-9_')"
+              [ -n "$n" ] && ONLY+=("-only-testing:SecondBrainUITests/SecondBrainUITests/$n")
+            done
+          fi
           scripts/ci/xcodebuild_step.sh "UI tests" xcodebuild test-without-building \
             -project SecondBrain.xcodeproj -scheme SecondBrain \
             -destination "id=${{ steps.sim.outputs.udid }}" \
             -derivedDataPath build/DerivedData \
-            -only-testing:SecondBrainUITests \
+            "${ONLY[@]}" \
             -collect-test-diagnostics never \
             -retry-tests-on-failure -test-iterations 2 \
             -resultBundlePath build/UITests.xcresult

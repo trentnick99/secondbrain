@@ -14,6 +14,7 @@ extension SecondBrainUITests {
         openTodayTasks()
         let row = element(containing: "Reprint missing shelf labels")
         XCTAssertTrue(scrollTo(row), "The sample task is due today")
+        bringAboveBottomBar(row)
         row.swipeRight()
         let complete = app.buttons["Complete"].firstMatch
         if complete.waitForExistence(timeout: 2) && complete.isHittable { complete.tap() }

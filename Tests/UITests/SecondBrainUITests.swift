@@ -354,6 +354,7 @@ final class SecondBrainUITests: XCTestCase {
         // Someone with Stocking 2 TA sees that job's key tasks.
         let tasha = app.descendants(matching: .any)["teamPerson-Tasha Green"].firstMatch
         XCTAssertTrue(scrollTo(tasha))
+        bringAboveBottomBar(tasha)
         tasha.tap()
         XCTAssertTrue(app.buttons["teamAssignmentChip-Zone"].firstMatch.waitForExistence(timeout: 5), "Stocking 2 TA's key tasks")
         XCTAssertFalse(app.buttons["teamAssignmentChip-Unload truck"].exists, "Not another job's")
@@ -376,7 +377,7 @@ final class SecondBrainUITests: XCTestCase {
         let cap2 = app.buttons["CAP 2"].firstMatch
         XCTAssertTrue(cap2.waitForExistence(timeout: 5))
         cap2.tap()
-        XCTAssertTrue(element(containing: "Dev Kumar").waitForExistence(timeout: 5))
+        XCTAssertTrue(scrollTo(element(containing: "Dev Kumar")), "The sample person is on CAP 2")
         app.buttons["teamMore"].firstMatch.tap()
         let add = app.buttons["Add to Associates"].firstMatch
         XCTAssertTrue(add.waitForExistence(timeout: 5))
@@ -663,6 +664,18 @@ final class SecondBrainUITests: XCTestCase {
             count += 1
         }
         return element.waitForExistence(timeout: 3)
+    }
+
+    /// Scrolls a little until the element's middle is clear of the bottom action bar and tab bar,
+    /// so a tap lands on it rather than on a bar button drawn over it.
+    func bringAboveBottomBar(_ element: XCUIElement) {
+        let limit = app.frame.maxY - 260
+        var count = 0
+        while element.exists && element.frame.midY > limit && count < 4 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -200)))
+            count += 1
+        }
     }
 
     /// Hides the keyboard so rows underneath it are built.
