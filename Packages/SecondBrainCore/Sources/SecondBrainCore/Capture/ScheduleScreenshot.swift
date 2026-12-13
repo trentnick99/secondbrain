@@ -420,7 +420,7 @@ public enum ScheduleScreenshot {
     /// Takes off what sits around a name on screen: a status dot (often read as "•", "o" or "e"),
     /// and a ">" chevron at the end of a row.
     static func stripMarks(_ raw: String) -> String {
-        var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        var text = latinLookalikes(raw).trimmingCharacters(in: .whitespacesAndNewlines)
         while let first = text.unicodeScalars.first, "•◦▪‣●○■□*·∙⦁-–—".unicodeScalars.contains(first) {
             text = String(text.unicodeScalars.dropFirst()).trimmingCharacters(in: .whitespaces)
         }
@@ -432,6 +432,31 @@ public enum ScheduleScreenshot {
         }
         return text
     }
+
+    /// The text reader sometimes picks a Cyrillic or Greek letter that looks like a Latin one: "pm" read
+    /// as "pт" (Cyrillic te), so a shift time wasn't seen and that person's name went to the next time.
+    /// Schedules here are in English, so look-alikes become the Latin letter.
+    static func latinLookalikes(_ text: String) -> String {
+        guard text.unicodeScalars.contains(where: { (0x0370...0x03FF).contains($0.value) || (0x0400...0x04FF).contains($0.value) })
+        else { return text }
+        var out = String.UnicodeScalarView()
+        for scalar in text.unicodeScalars {
+            if let latin = lookalikes[scalar] { out.append(contentsOf: latin.unicodeScalars) } else { out.append(scalar) }
+        }
+        return String(out)
+    }
+
+    private static let lookalikes: [Unicode.Scalar: String] = [
+        // Cyrillic
+        "а": "a", "в": "B", "е": "e", "к": "k", "м": "m", "н": "H", "о": "o", "р": "p", "с": "c", "т": "m",
+        "у": "y", "х": "x", "ѕ": "s", "і": "i", "ј": "j", "ԁ": "d", "ԛ": "q", "ԝ": "w",
+        "А": "A", "В": "B", "Е": "E", "К": "K", "М": "M", "Н": "H", "О": "O", "Р": "P", "С": "C", "Т": "T",
+        "У": "Y", "Х": "X", "Ѕ": "S", "І": "I", "Ј": "J",
+        // Greek
+        "α": "a", "ο": "o", "ρ": "p", "μ": "m", "ν": "v", "τ": "t", "ι": "i", "κ": "k",
+        "Α": "A", "Β": "B", "Ε": "E", "Η": "H", "Ι": "I", "Κ": "K", "Μ": "M", "Ν": "N", "Ο": "O", "Ρ": "P",
+        "Τ": "T", "Χ": "X", "Υ": "Y", "Ζ": "Z",
+    ]
 
     /// The line as a name, if it is one, with letters the text reader mistook for look-alike digits put
     /// back: "Dana 8 Whitfield" (B read as 8) → "Dana B Whitfield", "J0nes" → "Jones". Lines with times,

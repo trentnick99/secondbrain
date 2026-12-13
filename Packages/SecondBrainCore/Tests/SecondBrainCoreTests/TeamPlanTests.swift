@@ -4,6 +4,20 @@ import XCTest
 /// Reading a daily schedule screenshot (name on one line, shift time on the next) and planning
 /// Stock 1 and CAP 2 in time blocks. All names are fictional.
 final class ScheduleScreenshotTests: XCTestCase {
+    /// The text reader read the first row's "pm" as "pт" (a Cyrillic letter), so its time was missed and
+    /// the top person's name went to the next person's time: the first person was dropped.
+    func testATimeReadWithLookAlikeLettersStillCounts() {
+        let lines = ["12:55 1", "8= 0/3", "9:04:...", "Stocking Day 2 Schedule", "Today", "Tomorrow", "Tue 12/15",
+                     "Wed 12/16", "Thu", "Sunday, Dec 13", "• Dana B Whitfield", "2:00pт –11:00pт >", "Stocking 2 TA",
+                     "• Marco D Reyes Jr", "2:00pm - 9:00pm >", "Stocking 2 TA",
+                     "• Kim Oduya", "2:00рm - 11:00рm", "Stocking 2 TA"]
+        let shifts = ScheduleScreenshot.parse(lines: lines, team: .cap2, jobs: ["Stocking 2 TA"])
+        XCTAssertEqual(shifts.map(\.name), ["Dana B Whitfield", "Marco D Reyes Jr", "Kim Oduya"])
+        XCTAssertEqual(shifts.map(\.start), [840, 840, 840])
+        XCTAssertEqual(shifts.map(\.end), [1380, 1260, 1380])
+        XCTAssertEqual(ScheduleScreenshot.latinLookalikes("Dana"), "Dana", "Plain text is left alone")
+    }
+
     func testNameThenTimeOvernightWithAMealAndNoise() {
         let lines = ["Stocking 1", "Wed, Dec 2", "ML", "Maria Lopez", "Stocker", "10:00 PM - 7:00 AM",
                      "Meal 2:00 AM - 3:00 AM", "8.0 hrs", "Jay Patel", "10:00p – 7:00a", "Sam Rivera", "11:00 PM - 8:00 AM",
