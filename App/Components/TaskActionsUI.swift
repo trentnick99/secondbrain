@@ -38,7 +38,7 @@ struct TaskInteractions: ViewModifier {
                         let tomorrow = QuickDates.tomorrow(now: Date(), calendar: .current, schedule: AppSettings.shiftSchedule)
                         UndoableAction.push(task, to: tomorrow, in: context)
                     } label: { Label("Tomorrow", systemImage: "sunrise") }
-                        .tint(Theme.accent)
+                        .tint(Theme.accentStrong)   // iOS draws swipe labels in white
                     Button {
                         showReschedule = true
                     } label: { Label("Reschedule", systemImage: "calendar") }
@@ -191,6 +191,7 @@ struct RescheduleSheet: View {
                     DatePicker("Date", selection: $customDate,
                                displayedComponents: includeTime ? [.date, .hourAndMinute] : [.date])
                         .datePickerStyle(.graphical)
+                        .tint(Theme.accentStrong)  // white on lime is unreadable: today's selected day
                     Button("Move to this date") {
                         if includeTime {
                             let original = task.dueDate

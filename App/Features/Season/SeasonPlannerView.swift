@@ -72,7 +72,7 @@ struct SeasonPlannerView: View {
                                         SeasonPlanStore.setHidden(moment.key, !isHidden)
                                         hiddenRaw = SeasonPlanStore.joined(SeasonPlanStore.hiddenKeys)
                                     }
-                                    .tint(isHidden ? Theme.accent : .gray)
+                                    .tint(isHidden ? Theme.accentStrong : .gray)
                                 }
                         }
                     }

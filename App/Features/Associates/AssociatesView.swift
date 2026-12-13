@@ -125,7 +125,7 @@ struct AssociatesView: View {
             } description: {
                 Text("Capture “Sarah needs help with her schedule — talk to her tomorrow” and it lands here.")
             } actions: {
-                Button("New Follow-up") { showNewFollowUp = true }.buttonStyle(.borderedProminent)
+                Button("New Follow-up") { showNewFollowUp = true }.buttonStyle(.floorProminent)
             }
             .listRowBackground(Color.clear)
         }
@@ -173,7 +173,7 @@ struct AssociatesView: View {
             } description: {
                 Text("Add your team leads and associates, or they're added automatically when you capture a follow-up.")
             } actions: {
-                Button("Add Several People") { showTeamSetup = true }.buttonStyle(.borderedProminent)
+                Button("Add Several People") { showTeamSetup = true }.buttonStyle(.floorProminent)
             }
             .listRowBackground(Color.clear)
         } else {
@@ -255,7 +255,7 @@ struct AssociatesView: View {
         NavigationLink { AssociateDetailView(associate: person) } label: { PersonRow(person: person) }
             .swipeActions(edge: .leading) {
                 Button { logTalkWith = person } label: { Label("Log talk", systemImage: "bubble.left.and.bubble.right") }
-                    .tint(Theme.accent)
+                    .tint(Theme.accentStrong)
             }
             .swipeActions(edge: .trailing) {
                 Button { followUpFor = person } label: { Label("Follow-up", systemImage: "person.crop.circle.badge.clock") }

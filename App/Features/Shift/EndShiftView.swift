@@ -248,7 +248,7 @@ struct ShiftItemRow: View {
             Button { complete() } label: { Label("Done", systemImage: "checkmark") }.tint(Theme.success)
         }
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            Button { moveToNextShift() } label: { Label("Next shift", systemImage: "sunrise") }.tint(Theme.accent)
+            Button { moveToNextShift() } label: { Label("Next shift", systemImage: "sunrise") }.tint(Theme.accentStrong)
             Button { showReschedule = true } label: { Label("Pick date", systemImage: "calendar") }
         }
         .sensoryFeedback(.success, trigger: completed)

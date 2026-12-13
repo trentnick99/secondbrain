@@ -84,6 +84,7 @@ struct CaptureAdjustSheet: View {
                                 get: { draft.dueDate ?? Date() },
                                 set: { draft.dueDate = $0; draft.locked.insert(.due) }),
                                        displayedComponents: draft.hasDueTime ? [.date, .hourAndMinute] : [.date])
+                                .tint(Theme.accentStrong)  // white on lime is unreadable: today's selected day
                         }
                         Toggle("Reminder", isOn: Binding(
                             get: { draft.reminderDate != nil },
@@ -97,6 +98,7 @@ struct CaptureAdjustSheet: View {
                                 get: { draft.reminderDate ?? Date() },
                                 set: { draft.reminderDate = $0; draft.reminderIsDefault = false; draft.locked.insert(.reminder) }),
                                        in: Date()..., displayedComponents: [.date, .hourAndMinute])
+                                .tint(Theme.accentStrong)
                         }
                     }
 
@@ -218,8 +220,8 @@ struct RecurrenceEditor: View {
                     Text(symbols[day - 1])
                         .font(.subheadline.weight(.semibold))
                         .frame(width: 36, height: 36)
-                        .background(selected ? Theme.accent : Theme.surfaceRaised, in: Circle())
-                        .foregroundStyle(selected ? Color.black : Color.primary)
+                        .background(selected ? Theme.signal : Theme.surfaceRaised, in: Circle())
+                        .foregroundStyle(selected ? Theme.onSignal : Color.primary)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(Calendar.current.weekdaySymbols[day - 1])

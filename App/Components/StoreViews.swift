@@ -82,7 +82,7 @@ struct ScheduleEditor: View {
                 Button("Save") {
                     update(weekday, ShiftTime(startMinutes: customStart, endMinutes: customEnd))
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.floorProminent)
                 .disabled(customEnd <= customStart)
                 .accessibilityIdentifier("customShiftSave")
             }

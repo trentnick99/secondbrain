@@ -215,9 +215,9 @@ struct QuickCaptureView: View {
                 .overlay(alignment: .topTrailing) {
                     if !pendingPhotos.isEmpty {
                         Text("\(pendingPhotos.count)")
-                            .font(.caption2.weight(.bold)).foregroundStyle(.white)
+                            .font(.caption2.weight(.bold)).foregroundStyle(Theme.onSignal)
                             .frame(minWidth: 18, minHeight: 18)
-                            .background(Theme.accent, in: Circle())
+                            .background(Theme.signal, in: Circle())
                     }
                 }
         }
@@ -330,8 +330,8 @@ struct QuickCaptureView: View {
             Image(systemName: speech.isListening ? "stop.fill" : "mic.fill")
                 .font(.title3)
                 .frame(width: circle, height: circle)
-                .background(speech.isListening ? Theme.danger : Theme.surfaceRaised, in: Circle())
-                .foregroundStyle(speech.isListening ? Color.white : Color.primary)
+                .background(speech.isListening ? Theme.dangerFill : Theme.surfaceRaised, in: Circle())
+                .foregroundStyle(speech.isListening ? Theme.ink : Color.primary)
         }
         .accessibilityLabel(speech.isListening ? "Stop voice capture" : "Start voice capture")
     }
@@ -360,7 +360,7 @@ struct QuickCaptureView: View {
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity, minHeight: barButtonHeight)
         }
-        .buttonStyle(.borderedProminent)
+        .buttonStyle(.floorProminent)
         .disabled(draft.isEmpty)
         .accessibilityIdentifier("captureSaveButton")
     }

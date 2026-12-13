@@ -38,7 +38,7 @@ struct OnboardingView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 52)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.floorProminent)
             .padding(.horizontal)
             .padding(.top)
             .accessibilityIdentifier("onboardingContinue")

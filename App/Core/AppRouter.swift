@@ -18,10 +18,10 @@ enum AppTab: String, Hashable, CaseIterable {
 
     var systemImage: String {
         switch self {
-        case .home: return "house"
+        case .home: return "house.fill"
         case .tasks: return "checklist"
-        case .planner: return "person.3.sequence"
-        case .associates: return "person.2"
+        case .planner: return "list.bullet.clipboard.fill"
+        case .associates: return "person.2.fill"
         case .notes: return "note.text"
         }
     }

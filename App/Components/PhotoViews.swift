@@ -24,12 +24,21 @@ struct PhotosSection: View {
                         Button { viewing = PhotoRef(url: url) } label: {
                             PhotoThumbnail(url: url, hidden: scenePhase != .active)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.borderless)
                         .accessibilityLabel("Photo \(index + 1) of \(photos.count)")
                         .accessibilityIdentifier("photo-\(index)")
                     }
                 }
                 .padding(.vertical, 4)
+                // Presented from the grid, not the Section: a modifier on a List section can be
+                // lost when its rows are rebuilt, so the viewer opened and closed straight away.
+                .fullScreenCover(item: $viewing) { ref in
+                    PhotoViewer(url: ref.url) {
+                        PhotoStore.delete(ref.url)
+                        reload()
+                        onChange()
+                    }
+                }
             }
             PhotosPicker(selection: $pickerItems, maxSelectionCount: 6, matching: .images) {
                 Label("Add from library", systemImage: "photo.on.rectangle")
@@ -69,13 +78,6 @@ struct PhotosSection: View {
                 onChange()
             }
             .ignoresSafeArea()
-        }
-        .sheet(item: $viewing) { ref in
-            PhotoViewer(url: ref.url) {
-                PhotoStore.delete(ref.url)
-                reload()
-                onChange()
-            }
         }
     }
 

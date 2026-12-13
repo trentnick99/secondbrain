@@ -464,7 +464,7 @@ struct InboxTriageSheet: View {
             } label: {
                 Text(draft.needsReview ? "Confirm & apply" : "Apply").font(.headline).frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.floorProminent)
             .accessibilityIdentifier("triageApply")
         }
         .padding(.horizontal)

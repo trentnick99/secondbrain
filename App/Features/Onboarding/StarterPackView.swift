@@ -133,7 +133,7 @@ struct StarterPackView: View {
                     .font(.headline)
                     .frame(maxWidth: .infinity, minHeight: 44)
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.floorProminent)
             .disabled(chosenTaskCount + chosenRoutines.count == 0)
             .accessibilityIdentifier("starterPackAdd")
             if let lastResult {

@@ -153,9 +153,10 @@ struct CaptureButtonModifier: ViewModifier {
             } label: {
                 Image(systemName: "plus")
                     .font(.title2.weight(.semibold))
-                    .foregroundStyle(.black)
+                    .foregroundStyle(Theme.onSignal)
                     .frame(width: 60, height: 60)
-                    .background(Theme.accent, in: Circle())
+                    .background(Theme.signal, in: Circle())
+                    .overlay(Circle().strokeBorder(Theme.signalEdge, lineWidth: 1.5))
                     .shadow(color: .black.opacity(0.35), radius: 10, y: 4)
             }
             .padding(.trailing, 20)
@@ -201,8 +202,8 @@ struct StoreWarningBanner: View {
                 .font(.footnote.weight(.medium))
                 .padding(12)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Theme.warning.opacity(0.9))
-                .foregroundStyle(.black)
+                .background(Theme.warningFill)
+                .foregroundStyle(Theme.ink)
         }
     }
 }
@@ -238,7 +239,7 @@ struct LockScreenView: View {
                     Label("Unlock with \(lock.biometryName)", systemImage: "faceid")
                         .frame(maxWidth: 280)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.floorProminent)
                 .controlSize(.large)
             }
             .padding()

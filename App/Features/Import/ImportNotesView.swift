@@ -154,7 +154,7 @@ struct ImportNotesView: View {
                     } label: {
                         Label("Paste", systemImage: "doc.on.clipboard")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.floorProminent)
                     .accessibilityIdentifier("importPasteButton")
                     if DocumentScanner.isSupported {
                         Button { showScanner = true } label: { Label("Scan", systemImage: "doc.viewfinder") }
@@ -321,7 +321,7 @@ struct ImportNotesView: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.floorProminent)
                 .disabled(chosen.isEmpty && !saveOriginal)
                 .accessibilityIdentifier("importAddButton")
             } footer: {

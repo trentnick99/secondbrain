@@ -217,7 +217,7 @@ private struct WalkReviewView: View {
                         .font(.headline)
                         .frame(maxWidth: .infinity, minHeight: 44)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.floorProminent)
                 .accessibilityIdentifier("walkAddTasksButton")
             }
         }

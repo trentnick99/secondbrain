@@ -157,6 +157,7 @@ struct TaskDetailView: View {
                 Toggle("Specific time", isOn: $task.hasDueTime)
                 DatePicker("Due", selection: Binding(get: { task.dueDate ?? Date() }, set: { task.dueDate = $0 }),
                            displayedComponents: task.hasDueTime ? [.date, .hourAndMinute] : [.date])
+                    .tint(Theme.accentStrong)  // white on lime is unreadable: today's selected day
                 Button("Reschedule…") { showReschedule = true }
             }
             Toggle("Reminder", isOn: Binding(
@@ -165,6 +166,7 @@ struct TaskDetailView: View {
             if task.reminderDate != nil {
                 DatePicker("Remind at", selection: Binding(get: { task.reminderDate ?? Date() }, set: { task.reminderDate = $0 }),
                            displayedComponents: [.date, .hourAndMinute])
+                    .tint(Theme.accentStrong)
                 Menu {
                     ForEach(SnoozeOption.allCases) { option in
                         Button(option.title) { TaskActions.snooze(task, option: option, in: context) }

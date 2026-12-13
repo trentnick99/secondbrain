@@ -143,7 +143,8 @@ public enum SettingsSearch {
                             place: .screen(.shareSetup)),
         // Display
         SettingsSearchEntry("Appearance", in: "Display",
-                            keywords: ["dark mode", "light mode", "theme", "night", "system", "colors"],
+                            keywords: ["dark mode", "light mode", "theme", "night", "system", "colors",
+                                       "graphite", "concrete", "match iphone"],
                             place: .row(.appearance)),
         SettingsSearchEntry("Shift on Lock Screen", in: "Display",
                             keywords: ["live activity", "dynamic island", "time left", "countdown"],

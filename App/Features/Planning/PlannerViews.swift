@@ -121,8 +121,8 @@ struct DailyPlannerView: View {
                         }
                         .padding(.horizontal, 4)
                         .frame(minWidth: dayTileWidth, minHeight: dayTileHeight)
-                        .background(selected ? Theme.accent : Theme.surface, in: RoundedRectangle(cornerRadius: 12))
-                        .foregroundStyle(selected ? Color.black : Color.primary)
+                        .background(selected ? Theme.signal : Theme.surface, in: RoundedRectangle(cornerRadius: 12))
+                        .foregroundStyle(selected ? Theme.onSignal : Color.primary)
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel(RelativeDateText.mediumDate(d, calendar: cal))

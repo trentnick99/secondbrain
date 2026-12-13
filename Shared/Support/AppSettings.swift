@@ -110,8 +110,8 @@ enum AppearanceMode: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .system: return "Match iPhone"
-        case .dark: return "Dark"
-        case .light: return "Light"
+        case .dark: return "Graphite (dark)"
+        case .light: return "Concrete (light)"
         }
     }
 }

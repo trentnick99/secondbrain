@@ -151,7 +151,8 @@ struct Chip: View {
     let title: String
     var systemImage: String? = nil
     var isSelected: Bool = false
-    var tint: Color = Theme.accent
+    /// Selected fill. Lime by default; any solid signal fill works (the text is ink).
+    var tint: Color = Theme.signal
     var action: () -> Void = {}
 
     var body: some View {
@@ -163,9 +164,9 @@ struct Chip: View {
             .font(.subheadline.weight(isSelected ? .semibold : .regular))
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .foregroundStyle(isSelected ? Color.black : Color.primary)
+            .foregroundStyle(isSelected ? Theme.onSignal : Color.primary)
             .background(isSelected ? tint : Theme.surfaceRaised, in: Capsule())
-            .overlay(Capsule().strokeBorder(Theme.stroke))
+            .overlay(Capsule().strokeBorder(isSelected ? Theme.signalEdge : Theme.stroke))
             .frame(minHeight: 44)
         }
         .buttonStyle(.plain)

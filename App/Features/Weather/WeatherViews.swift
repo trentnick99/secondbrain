@@ -13,20 +13,20 @@ struct WeatherAlertBanner: View {
                 HStack(spacing: 12) {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.title3)
-                        .foregroundStyle(.white)
+                        .foregroundStyle(Theme.ink)
                     VStack(alignment: .leading, spacing: 2) {
                         Text(WeatherAlerts.title(alert, now: Date(), calendar: .current))
                             .font(.headline)
-                            .foregroundStyle(.white)
+                            .foregroundStyle(Theme.ink)
                         Text(alerts.count > 1 ? "+\(alerts.count - 1) more · Tap for what to do" : "Tap for what to do")
                             .font(.caption)
-                            .foregroundStyle(.white.opacity(0.85))
+                            .foregroundStyle(Theme.ink.opacity(0.85))
                     }
                     Spacer()
-                    Image(systemName: "chevron.right").foregroundStyle(.white.opacity(0.8))
+                    Image(systemName: "chevron.right").foregroundStyle(Theme.ink.opacity(0.8))
                 }
                 .padding(14)
-                .background(alert.severity == "Extreme" ? Theme.danger : Theme.warning,
+                .background(alert.severity == "Extreme" ? Theme.dangerFill : Theme.warningFill,
                             in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             }
             .buttonStyle(.plain)
