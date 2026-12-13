@@ -123,15 +123,19 @@ struct TaskListView: View {
         .selectionDisabled(!task.isOpen)
     }
 
-    /// "Overdue · 3" in red, so late work stands out from what's due later today.
+    /// Sections carry their counts; Overdue's is a solid red badge, so it's read before the rows.
     private func groupHeader(_ group: TaskGroup) -> some View {
-        HStack(spacing: 6) {
-            if group.title == "Overdue" {
-                Image(systemName: "exclamationmark.circle.fill").accessibilityHidden(true)
-            }
-            Text(group.title == "Overdue" ? "Overdue · \(group.tasks.count)" : group.title)
+        let overdue = group.title == "Overdue"
+        return HStack(spacing: 8) {
+            Text(group.title)
+                .font(.title3.weight(.heavy))
+                .foregroundStyle(overdue ? Theme.danger : Theme.textPrimary)
+                .textCase(nil)
+            CountBadge(group.tasks.count, tone: overdue ? .danger : .neutral)
         }
-        .foregroundStyle(group.title == "Overdue" ? Theme.danger : Color.secondary)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("\(group.title), \(group.tasks.count)")
+        .accessibilityAddTraits(.isHeader)
     }
 
     @ToolbarContentBuilder
@@ -183,7 +187,8 @@ struct TaskListView: View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
                 ForEach(availableFilters) { f in
-                    Chip(title: label(for: f), systemImage: f.systemImage, isSelected: filter == f) { filter = f }
+                    // VoiceOver reads "Today 5": the label always starts with the filter's name.
+                    FilterChip(f.title, count: chipCount(for: f), isSelected: filter == f) { filter = f }
                 }
             }
             .padding(.horizontal)
@@ -199,11 +204,13 @@ struct TaskListView: View {
         return TaskFilter.allCases
     }
 
-    private func label(for f: TaskFilter) -> String {
-        let count = tasks.filter { matches($0, f, now: Date()) }.count
+    /// The count shown on a chip, or nil for lists where a count isn't useful (or there's nothing).
+    private func chipCount(for f: TaskFilter) -> Int? {
         switch f {
-        case .completed, .archived, .someday, .upcoming: return f.title
-        default: return count > 0 ? "\(f.title) \(count)" : f.title
+        case .completed, .archived, .someday, .upcoming: return nil
+        default:
+            let count = tasks.filter { matches($0, f, now: Date()) }.count
+            return count > 0 ? count : nil
         }
     }
 

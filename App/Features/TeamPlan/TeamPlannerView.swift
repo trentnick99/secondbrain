@@ -73,7 +73,6 @@ struct TeamPlannerView: View {
                 if !teamInfo.note.isEmpty { Text(teamInfo.note) }
             }
             headsUpSection
-            dayActionsSection
             peopleSection
             carrySection
             blocksSection
@@ -81,6 +80,7 @@ struct TeamPlannerView: View {
         }
         .scrollContentBackground(.hidden)
         .background(Theme.background)
+        .safeAreaInset(edge: .bottom, spacing: 0) { dayActionBar }
         .navigationTitle("Planner")
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -383,8 +383,9 @@ struct TeamPlannerView: View {
             .accessibilityLabel("Previous day")
             Spacer(minLength: 0)
             VStack(spacing: 2) {
-                Text(day.formatted(.dateTime.weekday(.wide).month(.abbreviated).day()))
-                    .font(.headline)
+                Text((calendar.isDateInToday(day) ? "Today · " : "") + day.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day()))
+                    .font(.headline.weight(.heavy))
+                    .foregroundStyle(Theme.textPrimary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 if !calendar.isDateInToday(day) {
@@ -401,7 +402,9 @@ struct TeamPlannerView: View {
             }
             .accessibilityLabel("Next day")
         }
+        .font(.headline.weight(.bold))
         .buttonStyle(.borderless)
+        .background(Theme.fill, in: Capsule())
     }
 
     private var peopleSection: some View {
@@ -442,7 +445,7 @@ struct TeamPlannerView: View {
             }
             .accessibilityIdentifier("teamAddPerson")
         } header: {
-            Text(peopleHeader)
+            peopleHeaderView
         } footer: {
             Text("Tap someone to give them an assignment for the day. Swipe right to mark a call-off, or that someone left early; you'll be offered who can pick up their work.\n\nImport screenshots of \(teamInfo.name)'s daily schedule, up to 10 at once: each goes to the day in its heading (a scrolled-down one goes with the one before it). It's read on this iPhone and the pictures aren't kept. Only use a screenshot you're allowed to keep on your phone.")
         }
@@ -567,43 +570,30 @@ struct TeamPlannerView: View {
     private var showsCheckIn: Bool { !plan.assigned.isEmpty && !plan.isClosedOut }
     private var showsTimeline: Bool { !plan.working.isEmpty }
 
-    @ViewBuilder
-    private var dayActionsSection: some View {
-        if showsPlanDay || showsCheckIn || showsTimeline {
-            Section {
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 8) { dayActionButtons }
-                    VStack(alignment: .leading, spacing: 8) { dayActionButtons }
-                }
-                .padding(.vertical, 2)
-            }
-        }
-    }
-
-    @ViewBuilder
-    private var dayActionButtons: some View {
-        if showsPlanDay {
-            Button { planningDay = true } label: {
-                Label("Plan the day", systemImage: "sparkles").frame(minHeight: 32)
-            }
-            .buttonStyle(.bordered)
-            .accessibilityIdentifier("teamPlanDay")
-        }
+    /// Check in is the main action mid-shift; when it isn't offered, the first of the others takes its place.
+    private var dayActionItems: [ActionBarItem] {
+        var items: [ActionBarItem] = []
         if showsCheckIn {
-            Button { checkingIn = true } label: {
-                Label("Check in", systemImage: "checklist").frame(minHeight: 32)
-            }
-            .buttonStyle(.bordered)
-            .accessibilityLabel("Check in on the team")
-            .accessibilityIdentifier("teamCheckIn")
+            items.append(ActionBarItem("Check in", systemImage: "person.badge.clock", accessibilityIdentifier: "teamCheckIn",
+                                       accessibilityHint: "Mark what each person has done or is behind on") { checkingIn = true })
+        }
+        if showsPlanDay {
+            items.append(ActionBarItem("Plan the day", systemImage: "calendar.badge.checkmark",
+                                       accessibilityIdentifier: "teamPlanDay") { planningDay = true })
         }
         if showsTimeline {
-            Button { showingTimeline = true } label: {
-                Label("Timeline", systemImage: "chart.bar.xaxis").frame(minHeight: 32)
-            }
-            .buttonStyle(.bordered)
-            .accessibilityLabel("Coverage timeline")
-            .accessibilityIdentifier("teamTimeline")
+            items.append(ActionBarItem("Timeline", systemImage: "chart.bar.xaxis", accessibilityIdentifier: "teamTimeline",
+                                       accessibilityHint: "Shows the coverage timeline") { showingTimeline = true })
+        }
+        return items
+    }
+
+    /// The thumb-zone bar: one lime button and up to two squares (labels never break mid-word).
+    @ViewBuilder
+    private var dayActionBar: some View {
+        let items = dayActionItems
+        if let first = items.first {
+            ActionBar(primary: first, secondary: Array(items.dropFirst()), wideSecondary: true)
         }
     }
 
@@ -676,11 +666,11 @@ struct TeamPlannerView: View {
         let warnings = plan.coverageWarnings(keyTasks: keyTasks, skills: skills, goals: teamGoals, at: nowMinute, calendar: calendar)
         if !warnings.isEmpty {
             Section {
-                ForEach(warnings) { warning in
-                    warningRow(warning)
-                }
-            } header: {
-                Text("Heads up")
+                HeadsUpBanner(rows: warnings.map(headsUpRow))
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("teamHeadsUp")
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
             } footer: {
                 if warnings.contains(where: { $0.kind == .uncovered }) {
                     Text("Every-day key tasks are starred under More › Key tasks by job.")
@@ -690,51 +680,21 @@ struct TeamPlannerView: View {
                     Text("From More › Coverage goals. Goals only warn; tap one to change it.")
                 }
             }
-            .accessibilityIdentifier("teamHeadsUp")
         }
     }
 
-    @ViewBuilder
-    private func warningRow(_ warning: CoverageWarning) -> some View {
+    /// Board warnings open Who can run what, goal warnings open Coverage goals (with a GOAL tag).
+    private func headsUpRow(_ warning: CoverageWarning) -> HeadsUpBanner.Row {
         if Self.isFromBoard(warning.kind) {
-            // Tap to open Who can run what.
-            Button { showingSkills = true } label: { warningLabel(warning) }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens Who can run what")
+            return HeadsUpBanner.Row(warning.text) { showingSkills = true }
         } else if warning.kind == .belowGoal {
-            Button { showingGoals = true } label: { warningLabel(warning) }
-                .buttonStyle(.plain)
-                .accessibilityHint("Opens Coverage goals")
-        } else {
-            warningLabel(warning)
+            return HeadsUpBanner.Row(warning.text, isGoal: true) { showingGoals = true }
         }
-    }
-
-    private func warningLabel(_ warning: CoverageWarning) -> some View {
-        Label(warning.text, systemImage: icon(for: warning.kind))
-            .font(.subheadline)
-            .foregroundStyle(warning.kind == .carryOver || warning.kind == .canCover ? Color.primary : Theme.warning)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
+        return HeadsUpBanner.Row(warning.text)
     }
 
     private static func isFromBoard(_ kind: CoverageWarning.Kind) -> Bool {
         kind == .noOneCanRun || kind == .canCover || kind == .notMarked
-    }
-
-    private func icon(for kind: CoverageWarning.Kind) -> String {
-        switch kind {
-        case .noOne: return "person.fill.questionmark"
-        case .behind: return "exclamationmark.triangle.fill"
-        case .uncovered: return "star.slash"
-        case .idle: return "person.fill.questionmark"
-        case .lunches: return "fork.knife"
-        case .carryOver: return "arrow.turn.down.right"
-        case .noOneCanRun: return "person.crop.circle.badge.exclamationmark"
-        case .canCover: return "arrow.triangle.swap"
-        case .notMarked: return "person.crop.circle.badge.questionmark"
-        case .belowGoal: return "person.2.slash"
-        }
     }
 
     /// "Last check-in 5:40 PM: 4 of 11 done · 2 behind. At the end of the shift, …"
@@ -752,6 +712,24 @@ struct TeamPlannerView: View {
         if left > 0 { text += " · \(left) left early" }
         if !plan.isClosedOut, let progress = plan.progress.text { text += " · " + progress }
         return text
+    }
+
+    /// The Working header: counts and progress, with one bar segment per piece (green done, red behind, grey open).
+    private var peopleHeaderView: some View {
+        let progress = plan.progress
+        return VStack(alignment: .leading, spacing: 8) {
+            Text(peopleHeader)
+                .font(.headline)
+                .foregroundStyle(Theme.textPrimary)
+                .textCase(nil)
+                .fixedSize(horizontal: false, vertical: true)
+            if !plan.isClosedOut && progress.total > 0 {
+                SegmentedProgressBar(done: progress.done, behind: progress.behind,
+                                     open: max(0, progress.total - progress.done - progress.behind))
+                    .accessibilityHidden(true)
+            }
+        }
+        .padding(.bottom, 4)
     }
 
     private var removingBinding: Binding<Bool> {
@@ -1086,53 +1064,83 @@ struct TeamPersonRow: View {
         return person.unfinishedParts.filter { !handed.contains($0.lowercased()) }
     }
 
+    private var pieces: [String] { RosterEntry.parts(of: person.assignment) }
+    private var showsRing: Bool { !closedOut && !person.calledOff && !pieces.isEmpty }
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text(person.name.isEmpty ? "No name" : person.name)
-                    .font(.body.weight(.semibold))
-                    .strikethrough(person.calledOff)
-                    .foregroundStyle(person.name.isEmpty || person.calledOff ? Color.secondary : Color.primary)
-                if let left = person.leftText {
-                    HStack(spacing: 4) {
-                        Image(systemName: "figure.walk.departure").accessibilityHidden(true)
-                        Text(left)
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.blue)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(person.name.isEmpty ? "No name" : person.name)
+                        .font(.title3.weight(.heavy))
+                        .strikethrough(person.calledOff)
+                        .foregroundStyle(person.name.isEmpty || person.calledOff ? Theme.textSecondary : Theme.textPrimary)
+                    tags
                 }
-                if person.calledOff {
-                    HStack(spacing: 4) {
-                        Image(systemName: "person.fill.xmark").accessibilityHidden(true)
-                        Text("Called off")
-                    }
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(Theme.warning)
-                } else {
-                    if let assignment = person.assignmentText {
-                        Text(assignment)
-                            .font(.subheadline.weight(.medium))
-                            .foregroundStyle(Theme.blue)
-                            .fixedSize(horizontal: false, vertical: true)
-                        if !closedOut, let progress = person.progressText {
-                            Label(progress, systemImage: person.behindParts.isEmpty ? "checkmark.circle" : "exclamationmark.triangle.fill")
-                                .font(.caption.weight(.semibold))
-                                .foregroundStyle(person.behindParts.isEmpty ? Theme.success : Theme.warning)
-                        }
-                        if closedOut { closedOutLabel }
-                    }
-                    let details = [person.jobText, person.lunchText].compactMap { $0 }
-                    if !details.isEmpty {
-                        Text(details.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary)
-                    }
+                Spacer(minLength: 8)
+                if showsRing {
+                    ProgressRing(done: person.finishedParts.count, total: pieces.count, size: 48, lineWidth: 5)
                 }
             }
-            Spacer(minLength: 8)
-            Text(person.shiftText).font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+            if !person.calledOff {
+                assignmentChips
+                if !closedOut, let progress = person.progressText {
+                    Label(progress, systemImage: person.behindParts.isEmpty ? "checkmark.circle" : "exclamationmark.triangle.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(person.behindParts.isEmpty ? Theme.success : Theme.danger)
+                }
+                if closedOut && person.assignmentText != nil { closedOutLabel }
+            }
         }
+        .padding(.vertical, 6)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("teamPerson-\(person.name)")
+    }
+
+    /// Job code, shift time, lunch, and "Left 7:30 PM" or "Called off" as small tags.
+    private var tags: some View {
+        FlowLayout(spacing: 6) {
+            if let job = person.jobText { tag(job, systemImage: nil) }
+            tag(person.shiftText, systemImage: "clock")
+            if !person.calledOff, let lunch = person.lunchText { tag(lunch, systemImage: "fork.knife") }
+            if let left = person.leftText { tag(left, systemImage: "figure.walk.departure") }
+            if person.calledOff { tag("Called off", systemImage: "person.fill.xmark") }
+        }
+    }
+
+    private func tag(_ text: String, systemImage: String?) -> some View {
+        HStack(spacing: 4) {
+            if let systemImage { Image(systemName: systemImage).accessibilityHidden(true) }
+            Text(text).monospacedDigit().lineLimit(1)
+        }
+        .font(.footnote.weight(.bold))
+        .foregroundStyle(Theme.textSecondary)
+        .padding(.horizontal, 8)
+        .padding(.vertical, 4)
+        .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Theme.separator, lineWidth: 1.5))
+    }
+
+    /// One chip per piece of the assignment (done / open / behind), or a dashed "Assign work" (tap the card to assign).
+    @ViewBuilder
+    private var assignmentChips: some View {
+        if pieces.isEmpty {
+            AssignmentChip("Assign work", state: .unassigned)
+        } else {
+            FlowLayout(spacing: 8) {
+                ForEach(Array(pieces.enumerated()), id: \.offset) { item in
+                    AssignmentChip(item.element, state: chipState(item.element))
+                }
+            }
+        }
+    }
+
+    private func chipState(_ piece: String) -> AssignmentChip.Status {
+        switch person.status(of: piece) {
+        case .done: return .done
+        case .behind: return .behind
+        case .open: return .open
+        }
     }
 
     /// After the close-out: all done, what's not finished, or (someone who left early) the rest was taken over.

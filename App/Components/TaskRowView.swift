@@ -6,6 +6,8 @@ import SecondBrainCore
 struct TaskRowView: View {
     let task: TaskItem
     var showAssociate: Bool = true
+    /// Off when the card around the row draws the urgency edge itself (Home's Top 3).
+    var showsEdge: Bool = true
     @Environment(\.modelContext) private var context
 
     var body: some View {
@@ -14,32 +16,36 @@ struct TaskRowView: View {
             VStack(alignment: .leading, spacing: 4) {
                 // The title always starts at the same place; the item's type sits in the line below.
                 Text(task.displayTitle)
-                    .font(.body)
+                    .font(.body.weight(.semibold))
                     .strikethrough(task.isCompleted)
-                    .foregroundStyle(task.isCompleted ? .secondary : .primary)
+                    .foregroundStyle(task.isCompleted ? Theme.textSecondary : Theme.textPrimary)
                     .lineLimit(2)
+                if urgency == .safety { SafetyChip() }
                 metaLine
             }
             Spacer(minLength: 4)
             VStack(alignment: .trailing, spacing: 6) {
                 if task.priority == .critical || task.priority == .high {
                     Image(systemName: "flag.fill")
-                        .font(.caption2)
-                        .foregroundStyle(Theme.color(for: task.priority))
+                        .font(.caption)
+                        .foregroundStyle(Theme.textTertiary)
                         .accessibilityLabel("\(task.priority.title) priority")
                 }
             }
         }
         .padding(.vertical, 4)
-        .padding(.leading, urgency != nil ? 12 : 0)
+        .padding(.leading, edge != .none ? edge.edgeWidth + 10 : 0)
         .background(alignment: .leading) {
-            // A stripe only when it matters: red for overdue or critical, amber for high priority.
-            if let urgency {
-                Capsule().fill(urgency).frame(width: 4).padding(.vertical, 2)
+            // One urgency signal per row: red overdue, amber due within the hour, hazard stripes for safety.
+            if edge != .none {
+                UrgencyEdge(urgency: edge)
+                    .clipShape(RoundedRectangle(cornerRadius: 3, style: .continuous))
+                    .padding(.vertical, 2)
             }
         }
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
+        .accessibilityValue(urgency == .safety ? "" : (urgency.spokenLabel ?? ""))
         // The row is read as one item, so the circle's action isn't reachable on its own with VoiceOver.
         // These put Complete and Next shift in the rotor's Actions wherever a task row shows.
         .accessibilityActions {
@@ -51,7 +57,8 @@ struct TaskRowView: View {
         }
     }
 
-    private var urgency: Color? { TaskUrgency.color(for: task) }
+    private var urgency: Urgency { Urgency.of(task) }
+    private var edge: Urgency { showsEdge ? urgency : .none }
 
     private func toggleComplete() {
         if task.isCompleted {
@@ -91,7 +98,7 @@ struct TaskRowView: View {
             Image(systemName: item.icon).imageScale(.small).accessibilityHidden(true)
             Text(item.text)
         }
-        .font(.caption)
+        .font(.subheadline)
         .foregroundStyle(item.color)
         .lineLimit(1)
     }
@@ -103,27 +110,27 @@ struct TaskRowView: View {
         let now = Date()
         if task.kind != .task {
             items.append(Meta(text: task.kind.shortTitle, icon: task.kind.systemImage,
-                              color: task.kind == .issue ? Theme.warning : Theme.accent))
+                              color: task.kind == .issue ? Theme.warning : (task.kind == .followUp ? Theme.info : Theme.accent)))
         }
         if let due = task.dueDate, task.isOpen {
             let overdue = task.isOverdue(now: now)
             items.append(Meta(text: RelativeDateText.dueText(due: due, hasTime: task.hasDueTime, now: now, calendar: .current),
                               icon: overdue ? "exclamationmark.circle" : "calendar",
-                              color: overdue ? Theme.danger : .secondary))
+                              color: overdue ? Theme.danger : Theme.textSecondary))
         } else if let done = task.completedAt, task.isCompleted {
-            items.append(Meta(text: "Done \(RelativeDateText.timeText(done, calendar: .current))", icon: "checkmark", color: .secondary))
+            items.append(Meta(text: "Done \(RelativeDateText.timeText(done, calendar: .current))", icon: "checkmark", color: Theme.textSecondary))
         }
         if showAssociate, let name = task.associate?.name {
-            items.append(Meta(text: name, icon: "person", color: .secondary))
+            items.append(Meta(text: name, icon: "person", color: Theme.textSecondary))
         }
         if task.isAwaitingConfirmation {
             items.append(Meta(text: task.delegatedTo.isEmpty ? "Waiting" : "Waiting on \(task.delegatedTo)", icon: "hourglass", color: Theme.warning))
         }
         if task.isRecurring {
-            items.append(Meta(text: "Repeats", icon: "repeat", color: .secondary))
+            items.append(Meta(text: "Repeats", icon: "repeat", color: Theme.textSecondary))
         }
         if let reminder = task.reminderDate, task.isOpen, reminder > now, task.dueDate == nil {
-            items.append(Meta(text: RelativeDateText.dueText(due: reminder, hasTime: true, now: now, calendar: .current), icon: "bell", color: .secondary))
+            items.append(Meta(text: RelativeDateText.dueText(due: reminder, hasTime: true, now: now, calendar: .current), icon: "bell", color: Theme.textSecondary))
         }
         return items
     }
@@ -143,7 +150,8 @@ struct CompletionButton: View {
         } label: {
             Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
                 .font(.title2)
-                .foregroundStyle(task.isCompleted ? Theme.success : (TaskUrgency.color(for: task) ?? .secondary).opacity(task.isOpen ? 0.9 : 0.4))
+                // Always neutral: the urgency edge carries the signal.
+                .foregroundStyle(task.isCompleted ? Theme.success : Theme.textTertiary)
                 .frame(width: 44, height: 44, alignment: .topLeading)
                 .contentShape(Rectangle())
         }

@@ -31,20 +31,22 @@ struct DashboardView: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 16) {
-                    header(agenda)
+                    header
                     WeatherAlertBanner(alerts: weather.current)
                     statusLine
-                    toolsGrid
+                    shiftCard
+                    statusTiles(agenda)
                     if !offDuty { ShiftStartCard(now: now, hasTopThree: !agenda.topPriorities.isEmpty) }
                     focusCard(agenda, items: items)
                     nextUpCard(agenda, items: items)
                     if !pinnedNotes.isEmpty { notesCard }
                 }
-                .padding(.horizontal, 20)
+                .padding(.horizontal, 16)
                 .padding(.top, 4)
-                .padding(.bottom, 96)
+                .padding(.bottom, 16)
             }
             .background(Theme.background)
+            .floorActionBar(primary: captureItem, secondary: [walkItem, huddleItem])
             .sheet(isPresented: $showMoreTools, onDismiss: {
                 // Open the chosen tool once this sheet is gone, so two sheets never overlap.
                 if let route = pendingTool { router.open(route) }
@@ -56,15 +58,20 @@ struct DashboardView: View {
                 }
             }
             .navigationTitle("Today")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     Button { router.open(.planner) } label: { Image(systemName: "calendar") }
                         .accessibilityLabel("My day and week")
                 }
-                ToolbarItem(placement: .topBarTrailing) {
+                ToolbarItemGroup(placement: .topBarTrailing) {
                     Button { router.open(.settings) } label: { Image(systemName: "gearshape") }
                         .accessibilityLabel("Settings")
                         .accessibilityIdentifier("settingsButton")
+                    Button { showMoreTools = true } label: { Image(systemName: "square.grid.2x2.fill") }
+                        .accessibilityLabel("More tools")
+                        .accessibilityHint("Standards, timeline, import")
+                        .accessibilityIdentifier("tool-more")
                 }
             }
             .refreshable {
@@ -81,24 +88,21 @@ struct DashboardView: View {
 
     // MARK: Sections
 
-    private func header(_ agenda: DayAgenda) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Text(greeting)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(Theme.heroText)
-                .accessibilityAddTraits(.isHeader)
+    /// Date eyebrow over a large greeting (App Store style).
+    private var header: some View {
+        VStack(alignment: .leading, spacing: 2) {
             Text(dateLine)
-                .font(.subheadline)
-                .foregroundStyle(Theme.heroSecondary)
-            Text(summary(agenda))
-                .font(.subheadline)
-                .foregroundStyle(Theme.heroText)
-                .accessibilityIdentifier("homeSummary")
-            headerActions
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(Theme.textSecondary)
+                .textCase(.uppercase)
+            Text(greeting)
+                .font(.largeTitle.weight(.heavy))
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(2)
+                .minimumScaleFactor(0.7)
+                .accessibilityAddTraits(.isHeader)
         }
-        .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Theme.heroFill, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 
     /// End My Shift leads from 90 minutes before your shift ends until 3 hours after (yesterday's shift
@@ -115,43 +119,124 @@ struct DashboardView: View {
         return false
     }
 
+    // MARK: Action bar (Capture stays the main action all shift)
+
+    private var captureItem: ActionBarItem {
+        ActionBarItem("Capture", systemImage: "bolt.fill", accessibilityIdentifier: "tool-capture",
+                      accessibilityHint: "Task, note or follow-up") { router.open(.capture(nil)) }
+    }
+    private var walkItem: ActionBarItem {
+        ActionBarItem("Floor walk", systemImage: "figure.walk", accessibilityIdentifier: "tool-floorwalk",
+                      accessibilityHint: "Check your areas") { router.open(.floorWalk) }
+    }
+    private var huddleItem: ActionBarItem {
+        ActionBarItem("Huddle", systemImage: "megaphone", accessibilityIdentifier: "tool-huddle",
+                      accessibilityHint: "Built from today") { router.open(.huddle) }
+    }
+
+    // MARK: Shift card
+
+    /// The shift going on now (yesterday's counts, for overnight shifts).
+    private var currentShift: (start: Date, end: Date)? {
+        let calendar = Calendar.current
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: now) ?? now
+        for day in [now, yesterday] {
+            if let window = AppSettings.shiftWindow(on: day, calendar: calendar), now >= window.start, now < window.end {
+                return window
+            }
+        }
+        return nil
+    }
+
+    /// Time left is the hero on shift; otherwise the shift line. End shift is always here, and turns lime near the end.
+    private var shiftCard: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if let shift = currentShift {
+                shiftProgress(shift)
+            } else {
+                Text(shiftLine)
+                    .font(.title3.bold())
+                    .foregroundStyle(Theme.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            endShiftButton
+        }
+        .floorCard(padding: 16)
+    }
+
+    private func shiftProgress(_ shift: (start: Date, end: Date)) -> some View {
+        let total = max(1, shift.end.timeIntervalSince(shift.start))
+        let fraction = min(1, max(0, now.timeIntervalSince(shift.start) / total))
+        return VStack(alignment: .leading, spacing: 10) {
+            Text("ON SHIFT · ENDS " + shift.end.formatted(date: .omitted, time: .shortened).uppercased())
+                .font(.footnote.weight(.bold))
+                .foregroundStyle(Theme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+            Text(Self.timeLeft(until: shift.end, now: now))
+                .font(.system(size: heroSize, weight: .heavy))
+                .monospacedDigit()
+                .foregroundStyle(Theme.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Theme.track)
+                    Capsule().fill(Theme.accentBar).frame(width: proxy.size.width * fraction)
+                }
+            }
+            .frame(height: 10)
+            .accessibilityHidden(true)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// "1h 19m left", "25m left".
+    private static func timeLeft(until end: Date, now: Date) -> String {
+        let minutes = max(0, Int(end.timeIntervalSince(now) / 60))
+        let hours = minutes / 60, rest = minutes % 60
+        return hours > 0 ? "\(hours)h \(rest)m left" : "\(rest)m left"
+    }
+
+    @ScaledMetric(relativeTo: .largeTitle) private var heroSize: CGFloat = 46
+
     @ViewBuilder
-    private var headerActions: some View {
+    private var endShiftButton: some View {
         if isNearShiftEnd {
-            heroButton("End My Shift", systemImage: "moon.stars") { router.open(.shift) }
-                .accessibilityIdentifier("endShiftButton")
-            smallHeroButton("Capture", systemImage: "plus.circle") { router.open(.capture(nil)) }
-                .accessibilityIdentifier("homeCaptureButton")
+            Button { router.open(.shift) } label: {
+                Label("End My Shift", systemImage: "moon.fill").lineLimit(1).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.floorProminent)
+            .accessibilityIdentifier("endShiftButton")
         } else {
-            heroButton("Capture", systemImage: "plus.circle.fill") { router.open(.capture(nil)) }
-                .accessibilityIdentifier("homeCaptureButton")
-            smallHeroButton("End My Shift", systemImage: "moon.stars") { router.open(.shift) }
-                .accessibilityIdentifier("endShiftButton")
+            Button { router.open(.shift) } label: {
+                Label("End shift", systemImage: "moon.fill")
+            }
+            .buttonStyle(.floorSecondary)
+            .accessibilityIdentifier("endShiftButton")
         }
     }
 
-    private func heroButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.headline)
-                .foregroundStyle(Theme.heroFill)
-                .frame(maxWidth: .infinity, minHeight: 48)
-                .background(Theme.heroText, in: Capsule())
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .padding(.top, 4)
-    }
+    // MARK: Status tiles
 
-    private func smallHeroButton(_ title: String, systemImage: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Label(title, systemImage: systemImage)
-                .font(.subheadline.weight(.semibold))
-                .foregroundStyle(Theme.heroText)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .contentShape(Rectangle())
+    /// Overdue is the only solid tile (act now); each tile opens Tasks on that filter.
+    private func statusTiles(_ agenda: DayAgenda) -> some View {
+        let done = agenda.completedToday.count
+        let total = done + agenda.dueToday.count + agenda.overdue.count
+        return StatusTileGrid {
+            StatusTile(count: agenda.overdue.count, label: "Overdue", tone: .danger,
+                       style: agenda.overdue.isEmpty ? .outlined : .solid,
+                       accessibilityHint: "Shows overdue tasks") { openTasks(.overdue) }
+            StatusTile(count: agenda.dueToday.count, label: "Due", tone: .warning,
+                       accessibilityHint: "Shows today's tasks") { openTasks(.today) }
+            StatusTile(count: agenda.followUpsDue.count, label: "Follow-up", tone: .info,
+                       accessibilityHint: "Shows today's tasks") { openTasks(.today) }
+            StatusTile(count: done, of: total, label: "Done", tone: .success,
+                       accessibilityHint: "Shows finished tasks") { openTasks(.completed) }
         }
-        .buttonStyle(.plain)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("homeSummary")
     }
 
     /// "4 due · 3 overdue · 1 follow-up · 1 of 8 done", with the overdue count in bold.
@@ -197,28 +282,6 @@ struct DashboardView: View {
     private static func keepTogether(_ text: String) -> String {
         text.replacingOccurrences(of: " ", with: "\u{00A0}")
             .replacingOccurrences(of: "–", with: "\u{2060}–\u{2060}")
-    }
-
-    /// Four tools in a compact 2×2 grid (one column at accessibility text sizes). Everything else is
-    /// one tap away in More tools.
-    @ViewBuilder
-    private var toolsGrid: some View {
-        let capture = ToolTile(id: "capture", title: "Capture", subtitle: "Task, note or follow-up",
-                               systemImage: "bolt.fill", tint: Theme.accent) { router.open(.capture(nil)) }
-        let walk = ToolTile(id: "floorwalk", title: "Floor walk", subtitle: "Check your areas",
-                            systemImage: "figure.walk", tint: Theme.success) { router.open(.floorWalk) }
-        let huddle = ToolTile(id: "huddle", title: "Huddle", subtitle: "Built from today",
-                              systemImage: "megaphone.fill", tint: Theme.warning) { router.open(.huddle) }
-        let more = ToolTile(id: "more", title: "More tools", subtitle: "Standards, timeline, import",
-                            systemImage: "square.grid.2x2.fill", tint: Theme.purple) { showMoreTools = true }
-        if typeSize.isAccessibilitySize {
-            VStack(spacing: 10) { capture; walk; huddle; more }
-        } else {
-            Grid(horizontalSpacing: 10, verticalSpacing: 10) {
-                GridRow { capture; walk }
-                GridRow { huddle; more }
-            }
-        }
     }
 
     /// At most one line under the header: Off duty when the Focus is on, otherwise what's planned now.
@@ -362,35 +425,52 @@ struct DashboardView: View {
         router.open(.tab(.tasks))
     }
 
+    /// Top 3 as big cards: rank, title, one urgency edge and a completion circle.
     @ViewBuilder
     private func focusCard(_ agenda: DayAgenda, items: ([TaskSnapshot]) -> [TaskItem]) -> some View {
         let chosen = items(agenda.topPriorities)
         let suggested = items(agenda.suggestedPriorities)
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                SectionTitle(title: chosen.isEmpty ? "Suggested priorities" : "Today's top 3", systemImage: "star.fill", tint: Theme.warning)
+        let list = chosen.isEmpty ? suggested : chosen
+        VStack(alignment: .leading, spacing: 10) {
+            FloorSectionHeader(chosen.isEmpty ? "Suggested priorities" : "Top 3") {
                 Button(chosen.isEmpty ? "Choose" : "Change") { router.open(.planner) }
                     .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(Theme.accent)
+                    .frame(minHeight: 44)
             }
-            let list = chosen.isEmpty ? suggested : chosen
             if list.isEmpty {
-                Text("You're clear. Capture something new or plan ahead.").font(.subheadline).foregroundStyle(.secondary)
+                Text("You're clear. Capture something new or plan ahead.")
+                    .font(.body.weight(.semibold))
+                    .foregroundStyle(Theme.textSecondary)
             }
             ForEach(Array(list.enumerated()), id: \.element.id) { index, task in
-                Button { router.open(.task(task.id)) } label: {
-                    HStack(alignment: .top) {
-                        Text("\(index + 1)")
-                            .font(.headline.monospacedDigit())
-                            .foregroundStyle(Theme.warning)
-                            .frame(width: 22)
-                        TaskRowView(task: task)
-                    }
-                }
-                .buttonStyle(.plain)
-                .contextMenu { TaskQuickMenu(task: task) }
+                Button { router.open(.task(task.id)) } label: { TopTaskCard(rank: index + 1, task: task) }
+                    .buttonStyle(.floorPress)
+                    .contextMenu { TaskQuickMenu(task: task) }
             }
         }
-        .card()
+    }
+}
+
+/// One Top 3 card: the rank numeral, the task row (completion circle, title, details) and its urgency edge.
+private struct TopTaskCard: View {
+    let rank: Int
+    let task: TaskItem
+
+    var body: some View {
+        let urgency = Urgency.of(task)
+        FloorCard(edge: urgency, padding: 12) {
+            HStack(alignment: .top, spacing: 8) {
+                Text(verbatim: "\(rank)")
+                    .font(.title2.weight(.heavy))
+                    .monospacedDigit()
+                    .foregroundStyle(Theme.textTertiary)
+                    .frame(minWidth: 22)
+                    .padding(.top, 8)
+                    .accessibilityLabel("Priority \(rank)")
+                TaskRowView(task: task, showsEdge: false)
+            }
+        }
     }
 }
 
@@ -421,43 +501,6 @@ struct StatPill: View {
         .padding(.vertical, 9)
         .background(Theme.tint(color, value > 0 ? 0.18 : 0.10), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .combine)
-    }
-}
-
-/// A compact tool button on Home: icon and name. The subtitle is read out by VoiceOver.
-struct ToolTile: View {
-    let id: String
-    let title: String
-    let subtitle: String
-    let systemImage: String
-    var tint: Color = Theme.accent
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: systemImage)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 32, height: 32)
-                    .background(Theme.tint(tint, 0.16), in: Circle())
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 0)
-            }
-            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(Theme.surface, in: RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous).strokeBorder(Theme.stroke))
-            .contentShape(RoundedRectangle(cornerRadius: Theme.cornerRadius, style: .continuous))
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(title)
-        .accessibilityHint(subtitle)
-        .accessibilityIdentifier("tool-\(id)")
     }
 }
 

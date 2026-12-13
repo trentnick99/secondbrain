@@ -211,7 +211,8 @@ struct QuickCaptureView: View {
                 .font(.title3)
                 .frame(width: circle, height: circle)
                 .background(Theme.surfaceRaised, in: Circle())
-                .foregroundStyle(Color.primary)
+                .overlay(Circle().strokeBorder(Theme.stroke))
+                .foregroundStyle(Theme.textPrimary)
                 .overlay(alignment: .topTrailing) {
                     if !pendingPhotos.isEmpty {
                         Text("\(pendingPhotos.count)")
@@ -236,16 +237,20 @@ struct QuickCaptureView: View {
                 .focused($focused)
                 .submitLabel(.done)
                 .onSubmit(handleReturn)
-                .padding(14)
-                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(speech.isListening ? Theme.accent : Theme.stroke, lineWidth: speech.isListening ? 2 : 1))
+                .foregroundStyle(Theme.textPrimary)
+                .padding(16)
+                .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                // Accent focus ring while typing or listening (lime in Graphite, olive in Concrete).
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .strokeBorder(focused || speech.isListening ? Theme.accent : Theme.stroke,
+                                  lineWidth: focused || speech.isListening ? 2.5 : 1))
                 .accessibilityIdentifier("captureTextField")
             if speech.isListening {
                 Label(speech.isOnDevice ? "Listening (on-device)…" : "Listening…", systemImage: "waveform")
-                    .font(.footnote).foregroundStyle(Theme.accent)
+                    .font(.footnote.weight(.semibold)).foregroundStyle(Theme.accent)
                     .symbolEffect(.variableColor.iterative, options: .repeating)
             } else if case .unavailable(let message) = speech.state {
-                Label(message, systemImage: "mic.slash").font(.footnote).foregroundStyle(.secondary)
+                Label(message, systemImage: "mic.slash").font(.footnote).foregroundStyle(Theme.textSecondary)
             }
         }
     }
@@ -319,7 +324,12 @@ struct QuickCaptureView: View {
         }
         .padding(.horizontal)
         .padding(.vertical, 10)
-        .background(.bar)
+        .background(alignment: .top) {
+            // Thumb-zone bar above the keyboard: page color with a hairline on top.
+            Theme.background
+                .overlay(alignment: .top) { Rectangle().fill(Theme.separator).frame(height: 1) }
+                .ignoresSafeArea(edges: .bottom)
+        }
     }
 
     private var micButton: some View {
@@ -331,7 +341,8 @@ struct QuickCaptureView: View {
                 .font(.title3)
                 .frame(width: circle, height: circle)
                 .background(speech.isListening ? Theme.dangerFill : Theme.surfaceRaised, in: Circle())
-                .foregroundStyle(speech.isListening ? Theme.ink : Color.primary)
+                .overlay(Circle().strokeBorder(Theme.stroke))
+                .foregroundStyle(speech.isListening ? Theme.ink : Theme.textPrimary)
         }
         .accessibilityLabel(speech.isListening ? "Stop voice capture" : "Start voice capture")
     }
@@ -340,12 +351,17 @@ struct QuickCaptureView: View {
         Button {
             saveToInbox()
         } label: {
-            Label("Inbox", systemImage: "tray.and.arrow.down")
+            Label("Inbox", systemImage: "tray")
+                .font(.headline)
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
+                .foregroundStyle(draft.isEmpty ? Theme.textTertiary : Theme.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: barButtonHeight)
+                .background(Theme.surfaceRaised, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).strokeBorder(Theme.stroke))
+                .contentShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(.floorPress)
         .disabled(draft.isEmpty)
         .accessibilityHint("Saves exactly what you typed to sort later")
     }
@@ -355,12 +371,13 @@ struct QuickCaptureView: View {
             save()
         } label: {
             Text(saveLabel)
-                .font(.headline)
+                .font(.title3.weight(.heavy))
                 .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(maxWidth: .infinity, minHeight: barButtonHeight)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.floorProminent)
+        .buttonStyle(.floorProminent(minHeight: barButtonHeight))
+        .layoutPriority(1)
         .disabled(draft.isEmpty)
         .accessibilityIdentifier("captureSaveButton")
     }
