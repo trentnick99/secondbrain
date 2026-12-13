@@ -347,7 +347,7 @@ struct TeamPlannerView: View {
         }
         .sheet(isPresented: $showingJobs, onDismiss: { keyTasks = JobKeyTasksStore.all() }) { JobKeyTasksView() }
         .sheet(item: $review) { review in
-            ScheduleImportSheet(days: review.days, teamName: teamInfo.name) { batches, alsoAssociates in
+            ScheduleImportSheet(days: review.days, readLines: review.readLines, teamName: teamInfo.name) { batches, alsoAssociates in
                 addImported(batches, alsoAssociates: alsoAssociates)
             }
         }
@@ -957,6 +957,7 @@ struct TeamPlannerView: View {
             }
             let jobs = JobKeyTasksStore.all().map(\.job)
             var shots: [(date: Date?, shifts: [ImportedShift])] = []
+            var readLines: [String] = []
             var unreadable = 0
             for item in items {
                 guard let data = try? await item.loadTransferable(type: Data.self), let image = UIImage(data: data) else {
@@ -964,6 +965,7 @@ struct TeamPlannerView: View {
                     continue
                 }
                 let lines = await TextRecognizer.lines(in: image)
+                readLines += lines
                 shots.append((date: ScheduleScreenshot.scheduleDate(in: lines, now: Date(), calendar: calendar),
                               shifts: ScheduleScreenshot.parse(lines: lines, team: team, jobs: jobs, hours: teamInfo.hours)))
             }
@@ -972,7 +974,7 @@ struct TeamPlannerView: View {
                 router.showToast("Couldn't open \(unreadable) picture\(unreadable == 1 ? "" : "s")")
             }
             guard !days.isEmpty else { return }
-            review = ImportReview(days: days)
+            review = ImportReview(days: days, readLines: readLines)
         }
     }
 
@@ -1047,6 +1049,8 @@ private struct LeftEarlyDraft: Identifiable {
 
 private struct ImportReview: Identifiable {
     let days: [ScreenshotDay]
+    /// Every piece of text read from the screenshots, in order, for "What was read". Only in memory.
+    var readLines: [String] = []
     let id = UUID()
 }
 
@@ -1815,6 +1819,7 @@ struct ScheduleImportSheet: View {
     @AppStorage("teamImportAddsAssociates", store: AppGroup.defaults) private var alsoAssociates = false
     @State private var groups: [DayGroup]
     let teamName: String
+    let readLines: [String]
     let onAdd: ([(day: Date, entries: [RosterEntry])], Bool) -> Void
     private let day = Calendar.current.startOfDay(for: Date())   // only for the time pickers
 
@@ -1832,12 +1837,13 @@ struct ScheduleImportSheet: View {
         var rows: [Row]
     }
 
-    init(days: [ScreenshotDay], teamName: String, onAdd: @escaping ([(day: Date, entries: [RosterEntry])], Bool) -> Void) {
+    init(days: [ScreenshotDay], readLines: [String] = [], teamName: String, onAdd: @escaping ([(day: Date, entries: [RosterEntry])], Bool) -> Void) {
         _groups = State(initialValue: days.map { imported in
             DayGroup(day: imported.day, dateRead: imported.dateRead,
                   rows: imported.shifts.map { Row(include: !$0.name.isEmpty, shift: $0) })
         })
         self.teamName = teamName
+        self.readLines = readLines
         self.onAdd = onAdd
     }
 
@@ -1946,6 +1952,21 @@ struct ScheduleImportSheet: View {
                     Section {
                     } footer: {
                         Text("Check each name, job and time. Nothing is added to \(teamName) until you tap Add. Someone already on that day gets these times.")
+                    }
+                }
+                if !readLines.isEmpty {
+                    // Someone missing? This shows exactly what the text reader saw, in the order it was read.
+                    Section {
+                        DisclosureGroup("What was read (\(readLines.count) pieces)") {
+                            ForEach(Array(readLines.enumerated()), id: \.offset) { item in
+                                Text(verbatim: item.element)
+                                    .font(.footnote.monospaced())
+                                    .foregroundStyle(Theme.textSecondary)
+                            }
+                        }
+                        .accessibilityIdentifier("teamImportReadText")
+                    } footer: {
+                        Text("If someone is missing, this shows what the text reader saw. It isn't saved.")
                     }
                 }
             }
