@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A 44 pt filter chip. Selected = lime with ink; otherwise a card-colored pill. An optional count
+/// A 44 pt filter chip. Selected = accent with ink; otherwise a card-colored pill. An optional count
 /// sits in a bubble. VoiceOver reads "Today 5" (title, space, count), like the older `Chip`.
 ///
 ///     FilterChip("Today", count: 5, isSelected: filter == .today) { filter = .today }
@@ -32,7 +32,7 @@ struct FilterChip: View {
                         .monospacedDigit()
                         .padding(.horizontal, 6)
                         .frame(minWidth: 24, minHeight: 24)
-                        .background(isSelected ? Theme.ink.opacity(0.14) : Theme.fill, in: Capsule())
+                        .background(isSelected ? Theme.onSignal.opacity(0.2) : Theme.fill, in: Capsule())
                 }
             }
             .font(.callout.weight(.bold))

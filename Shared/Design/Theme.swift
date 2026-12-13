@@ -4,14 +4,15 @@ import SecondBrainCore
 
 /// Visual language: "Floor Ready". Bold and high-contrast for a coach glancing at the phone on the sales
 /// floor. Two themes from one set of tokens:
-/// - **Graphite** (dark appearance): deep charcoal with a hi-vis lime signal.
-/// - **Concrete** (light appearance): warm light grey. Lime is only ever a *fill* here, with ink on it;
-///   lime-colored text, lines and icons switch to a dark olive.
+/// - **Graphite** (dark appearance): deep charcoal with a calm slate-blue signal.
+/// - **Concrete** (light appearance): warm light grey. Accent is only ever a *fill* here, with ink on it;
+///   accent-colored text, lines and icons switch to a dark olive.
 ///
 /// Rules:
-/// - `signal` (lime) is the fill for the thing you tap: primary buttons, selected chips. Anything drawn
-///   ON a solid signal fill (lime, red, amber, orange, green, violet) uses `ink` / `onSignal`, never white.
-/// - `accent` is the accent TEXT color (lime in Graphite, olive in Concrete): links, icons, tints.
+/// - `signal` (slate blue) is the fill for the thing you tap: primary buttons, selected chips. Text on it
+///   is `onSignal` (ink in Graphite, white in Concrete). On the other solid fills (red, amber, orange,
+///   green, violet) text is always `ink`.
+/// - `accent` is the accent TEXT color (accent in Graphite, olive in Concrete): links, icons, tints.
 /// - `danger` / `warning` / `success` / `info` are the TEXT variants (readable on cards and the page).
 ///   Their `…Fill` twins are for solid blocks with ink on top, and `tint(_:)` gives the see-through wash.
 /// - Safety is orange with black hazard stripes. Red = overdue, amber = due soon, green = done,
@@ -63,25 +64,25 @@ enum Theme {
     /// Kept for older call sites: the same as `textSecondary`.
     static let secondaryText = textSecondary
 
-    // MARK: Signal (lime) and accent
+    // MARK: Signal (accent) and accent
 
     /// Accent TEXT color: links ("Edit"), icons, focus rings, tints, toggles, the tab bar.
-    /// Lime in Graphite, dark olive in Concrete (lime text is unreadable on a light background).
-    static let accent = dynamic(light: hex(0x3D5500), dark: hex(0xC6F432))
-    /// Hi-vis lime FILL for the thing you tap: primary buttons, the selected chip. Always put
-    /// `onSignal` on it. In Concrete, give it an edge (`signalEdge`): lime barely shows on the light page.
-    static let signal = Color(uiColor: hex(0xC6F432))
+    /// Accent in Graphite, dark olive in Concrete (accent text is unreadable on a light background).
+    static let accent = dynamic(light: hex(0x2C5592), dark: hex(0x8FB3E8))
+    /// Hi-vis accent FILL for the thing you tap: primary buttons, the selected chip. Always put
+    /// `onSignal` on it. In Concrete, give it an edge (`signalEdge`): accent barely shows on the light page.
+    static let signal = dynamic(light: hex(0x2F5DA0), dark: hex(0x8FB3E8))
     /// Text and icons on `signal` (ink).
-    static let onSignal = dynamic(light: hex(0x141518), dark: hex(0x0F1012))
-    /// The shift progress bar: lime in Graphite, ink in Concrete.
-    static let accentBar = dynamic(light: hex(0x141518), dark: hex(0xC6F432))
+    static let onSignal = dynamic(light: .white, dark: hex(0x0F1012))
+    /// The shift progress bar: accent in Graphite, ink in Concrete.
+    static let accentBar = dynamic(light: hex(0x2F5DA0), dark: hex(0x8FB3E8))
     /// A deeper accent that can carry WHITE text or icons, for system-drawn controls that always use
     /// white on their tint: swipe actions and the selected day in a calendar DatePicker.
-    static let accentStrong = dynamic(light: hex(0x3D5500), dark: hex(0x5A7F00))
-    /// Thin ring around lime fills in Concrete (none in Graphite).
-    static let signalEdge = dynamic(light: hex(0x141518, 0.22), dark: .clear)
-    /// Soft glow under lime buttons.
-    static let signalGlow = dynamic(light: rgb(80, 110, 0, 0.25), dark: rgb(198, 244, 50, 0.22))
+    static let accentStrong = dynamic(light: hex(0x2F5DA0), dark: hex(0x3F6DB5))
+    /// Thin ring around accent fills in Concrete (none in Graphite).
+    static let signalEdge = Color.clear
+    /// Soft glow under accent buttons.
+    static let signalGlow = dynamic(light: rgb(47, 93, 160, 0.22), dark: rgb(143, 179, 232, 0.18))
 
     // MARK: Status colors
 
@@ -110,7 +111,7 @@ enum Theme {
     /// Readable orange text for "Safety" written on a card or the page (not on the orange fill).
     static let safetyText = dynamic(light: hex(0x9A3D00), dark: hex(0xFF9A4D))
 
-    /// Text and icons on every solid signal fill (lime, red, amber, orange, green, violet).
+    /// Text and icons on every solid signal fill (accent, red, amber, orange, green, violet).
     static let ink = dynamic(light: hex(0x141518), dark: hex(0x101114))
 
     // MARK: Older names, mapped onto the Floor Ready palette
@@ -128,7 +129,7 @@ enum Theme {
     static let heroText = Color(uiColor: hex(0xF6F7F8))
     static let heroSecondary = Color(uiColor: hex(0xC4C9CF))
     static let heroTrack = Color(uiColor: hex(0x3A3E45))
-    static let heroProgress = Color(uiColor: hex(0xC6F432))
+    static let heroProgress = Color(uiColor: hex(0x8FB3E8))
 
     // MARK: Shadows
 
@@ -187,7 +188,7 @@ enum FloorTone: Hashable, Sendable {
     case success
     /// Follow-ups (violet).
     case info
-    /// The lime "tap me" signal.
+    /// The accent "tap me" signal.
     case signal
     /// Safety (orange).
     case safety

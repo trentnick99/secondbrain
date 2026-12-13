@@ -84,7 +84,7 @@ struct CaptureAdjustSheet: View {
                                 get: { draft.dueDate ?? Date() },
                                 set: { draft.dueDate = $0; draft.locked.insert(.due) }),
                                        displayedComponents: draft.hasDueTime ? [.date, .hourAndMinute] : [.date])
-                                .tint(Theme.accentStrong)  // white on lime is unreadable: today's selected day
+                                .tint(Theme.accentStrong)  // white on accent is unreadable: today's selected day
                         }
                         Toggle("Reminder", isOn: Binding(
                             get: { draft.reminderDate != nil },

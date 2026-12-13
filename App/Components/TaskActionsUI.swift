@@ -191,7 +191,7 @@ struct RescheduleSheet: View {
                     DatePicker("Date", selection: $customDate,
                                displayedComponents: includeTime ? [.date, .hourAndMinute] : [.date])
                         .datePickerStyle(.graphical)
-                        .tint(Theme.accentStrong)  // white on lime is unreadable: today's selected day
+                        .tint(Theme.accentStrong)  // white on accent is unreadable: today's selected day
                     Button("Move to this date") {
                         if includeTime {
                             let original = task.dueDate

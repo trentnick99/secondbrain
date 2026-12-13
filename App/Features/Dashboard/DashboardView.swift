@@ -148,7 +148,7 @@ struct DashboardView: View {
         return nil
     }
 
-    /// Time left is the hero on shift; otherwise the shift line. End shift is always here, and turns lime near the end.
+    /// Time left is the hero on shift; otherwise the shift line. End shift is always here, and turns accent near the end.
     private var shiftCard: some View {
         VStack(alignment: .leading, spacing: 12) {
             if let shift = currentShift {

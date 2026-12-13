@@ -588,7 +588,7 @@ struct TeamPlannerView: View {
         return items
     }
 
-    /// The thumb-zone bar: one lime button and up to two squares (labels never break mid-word).
+    /// The thumb-zone bar: one accent button and up to two squares (labels never break mid-word).
     @ViewBuilder
     private var dayActionBar: some View {
         let items = dayActionItems

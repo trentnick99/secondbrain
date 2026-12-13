@@ -157,7 +157,7 @@ struct TaskDetailView: View {
                 Toggle("Specific time", isOn: $task.hasDueTime)
                 DatePicker("Due", selection: Binding(get: { task.dueDate ?? Date() }, set: { task.dueDate = $0 }),
                            displayedComponents: task.hasDueTime ? [.date, .hourAndMinute] : [.date])
-                    .tint(Theme.accentStrong)  // white on lime is unreadable: today's selected day
+                    .tint(Theme.accentStrong)  // white on accent is unreadable: today's selected day
                 Button("Reschedule…") { showReschedule = true }
             }
             Toggle("Reminder", isOn: Binding(

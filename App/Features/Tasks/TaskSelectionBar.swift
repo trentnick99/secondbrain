@@ -119,7 +119,7 @@ struct TaskSelectionBar: View {
         NavigationStack {
             DatePicker("Move to", selection: $pickedDate, in: Calendar.current.startOfDay(for: Date())..., displayedComponents: [.date])
                 .datePickerStyle(.graphical)
-                .tint(Theme.accentStrong)  // white on lime is unreadable: today's selected day
+                .tint(Theme.accentStrong)  // white on accent is unreadable: today's selected day
                 .padding()
                 .navigationTitle("Move \(selected.count) to…")
                 .navigationBarTitleDisplayMode(.inline)

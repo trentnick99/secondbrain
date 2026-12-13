@@ -1,7 +1,7 @@
 import SwiftUI
 
 // Floor Ready button styles.
-// - `.floorProminent`: the lime "do it" button with ink text (Capture, Save, Check in, Continue).
+// - `.floorProminent`: the accent "do it" button with ink text (Capture, Save, Check in, Continue).
 // - `.floorTool`: a raised square with the icon above a short label (Floor walk, Huddle, Speak).
 // - `.floorSecondary`: a raised pill for a quieter action beside content (End shift, Inbox).
 // - `.floorPress`: no chrome, just a press effect, for tappable tiles, chips and cards.
@@ -17,7 +17,7 @@ import SwiftUI
 /// extra large 62 pt. 56 pt and up use a heavy title3 font; smaller ones use headline (a font set on
 /// the label wins). Disabled buttons turn grey with tertiary text.
 struct FloorProminentButtonStyle: ButtonStyle {
-    /// The solid fill. Lime by default; any other solid signal fill (`Theme.dangerFill`,
+    /// The solid fill. Accent by default; any other solid signal fill (`Theme.dangerFill`,
     /// `Theme.warningFill`…) also works, because the text is always ink.
     var fill: Color = Theme.signal
     /// Fixed minimum height; nil picks one from the control size.
@@ -70,10 +70,10 @@ private struct FloorProminentButton: View {
 }
 
 extension ButtonStyle where Self == FloorProminentButtonStyle {
-    /// Lime fill, ink label, 50 pt (or by control size).
+    /// Accent fill, ink label, 50 pt (or by control size).
     static var floorProminent: FloorProminentButtonStyle { FloorProminentButtonStyle() }
 
-    /// Lime (or another solid signal fill) with ink label, at a fixed minimum height.
+    /// Accent (or another solid signal fill) with ink label, at a fixed minimum height.
     static func floorProminent(fill: Color = Theme.signal, minHeight: CGFloat? = nil) -> FloorProminentButtonStyle {
         FloorProminentButtonStyle(fill: fill, minHeight: minHeight)
     }

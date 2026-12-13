@@ -240,7 +240,7 @@ struct QuickCaptureView: View {
                 .foregroundStyle(Theme.textPrimary)
                 .padding(16)
                 .background(Theme.surface, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-                // Accent focus ring while typing or listening (lime in Graphite, olive in Concrete).
+                // Accent focus ring while typing or listening (accent in Graphite, olive in Concrete).
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .strokeBorder(focused || speech.isListening ? Theme.accent : Theme.stroke,
                                   lineWidth: focused || speech.isListening ? 2.5 : 1))

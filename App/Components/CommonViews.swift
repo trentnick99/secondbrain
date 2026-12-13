@@ -151,7 +151,7 @@ struct Chip: View {
     let title: String
     var systemImage: String? = nil
     var isSelected: Bool = false
-    /// Selected fill. Lime by default; any solid signal fill works (the text is ink).
+    /// Selected fill. The accent by default; with another solid fill, the text is ink.
     var tint: Color = Theme.signal
     var action: () -> Void = {}
 

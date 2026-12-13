@@ -23,7 +23,7 @@ struct ActionBarItem: Identifiable {
     }
 }
 
-/// The thumb-zone bar just above the tab bar: one big lime button plus up to two raised squares.
+/// The thumb-zone bar just above the tab bar: one big accent button plus up to two raised squares.
 /// Content scrolls under it behind a short fade (like the iOS 26 scroll-edge effect).
 ///
 ///     ScrollView { … }
