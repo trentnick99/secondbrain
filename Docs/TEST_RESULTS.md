@@ -1,5 +1,15 @@
 # Test results
 
+## Cloud Mac (GitHub Actions) — 2026-12-13 (build 40: Floor Ready redesign)
+
+| Suite | Result |
+|---|---|
+| **SecondBrainCoreTests** (engine) | ✅ 354 / 354 (adds a Settings search test for "graphite", "concrete", "match iphone") |
+| **SecondBrainTests** (SwiftData integration) | ✅ run 49072815091 |
+| **SecondBrainUITests** | ✅ 50 / 50: 47 in run 49072815091; the other 3 (two Planner tests and the Undo test) tapped under the new bottom action bar and pass after scrolling clear of it (run 49077635624, using the new `ui_only` input) |
+| Signed release + TestFlight upload | ✅ **Build 40** (run 49077543438) |
+| On-device checks still to do | Both themes on a real phone; tap a photo in a note (viewer now opens full screen); Planner action bar at large text sizes |
+
 ## Cloud Mac (GitHub Actions) — 2026-12-12 (build 39: names misread in schedule screenshots)
 
 | Suite | Result |
